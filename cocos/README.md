@@ -159,3 +159,19 @@ From the repository root, run:
 GitHub Actions are intentionally not used in this project workflow; these checks are run locally.
 
 The Cocos Creator editor remains the source of truth for the final platform build. A passing TypeScript check does not replace WeChat DevTools and physical-device testing.
+
+
+## First playable runtime adapter
+
+The repository now includes `assets/scripts/BattleSceneController.ts`. It creates an asset-free vector battlefield at runtime and connects the existing simulation to touch input, card selection, lane deployment, pause/resume, province selection, tutorial progression and result-chest claiming. This is the first playable integration layer; it intentionally uses original vector shapes instead of placeholder third-party art.
+
+1. Open or create a **Cocos Creator 3.x TypeScript** project.
+2. Copy the complete `cocos/assets/scripts/` directory into the project's `assets/scripts/` directory (including `game/`).
+3. Create a portrait scene with a Canvas and Camera. Add `BattleSceneController` to the Canvas node.
+4. Set the Canvas design resolution to **750 × 1334**, portrait, with a fit policy appropriate for your target devices.
+5. Preview in Creator. Complete the tutorial, choose one of the local simulation factions, start a defense run, select a card in the bottom tray, then tap the left or right lane to deploy it.
+6. Pause/resume, allow the match to finish, and claim the base result chest. Rewarded ads remain optional and are not required for this playable checkpoint.
+
+The repository's `cc-shim.d.ts` exists only so the engine-independent repository typecheck can resolve the Cocos module in a plain Node environment. The Cocos Creator editor supplies the real `cc` module declarations during an editor build. Do not copy the shim into a Cocos project if the editor reports duplicate declarations; the actual editor project should use its bundled Cocos typings.
+
+**Not yet verified:** Creator editor compilation, generated WeChat package, device touch scaling, rendering performance or physical-device behavior. Those require opening the project in the installed Cocos Creator version and testing through WeChat DevTools.
