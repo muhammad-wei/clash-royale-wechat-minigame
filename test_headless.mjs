@@ -103,7 +103,8 @@ test('unaffordable card cannot be deployed', () => {
   assert.equal(world.player.elixir, 2);
   assert.deepEqual(world.player.hand, ['knight']);
 });
-\n// Out-of-lane drop is rejected too.
+
+// Out-of-lane drop is rejected too.
 test('drop outside lane bands is rejected', () => {
   const { engine, world } = createWorld();
   world.player.hand = ['knight'];
