@@ -1,0 +1,141 @@
+# Cocos Creator / TypeScript implementation
+
+This folder is the new runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness until the Cocos port has passed device testing; it is not the production runtime for this architecture.
+
+## Recommended project setup
+
+1. Create a new **Cocos Creator 3.x TypeScript** project in the Cocos Creator editor.
+2. Copy cocos/assets/scripts/game/ into the new project's assets/scripts/game/ directory.
+3. Keep the game modules engine-independent. Create the scene and visuals in Cocos Creator and call BattleManager.update(dt) from a scene component's update(dt).
+4. Use the project editor's **Build** panel and choose **WeChat Mini Game**. Set your real WeChat AppID there; do not use the sample AppID supplied by an engine template.
+5. Preview the generated package in WeChat DevTools and test on physical devices before submitting.
+
+Cocos Creator's WeChat workflow generates the platform package and configuration from the editor's Build panel; the exact UI options depend on your installed Creator version. See the [Cocos Creator WeChat Mini Game publishing guide](https://docs.cocos.com/creator/3.7/manual/zh/editor/publish/publish-wechatgame.html).
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| BattleManager.ts | Simulation update, battle state, lanes, bridges, tower HP, energy, hand rotation, pause/resume, win/loss |
+| WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions |
+| AdManager.ts | Rewarded-video lifecycle, completion-only grants, one daily local fallback pass, optional share invocation |
+| RewardedBattleHooks.ts | Maps rewarded placements to revive, overdrive, Mythic hand replacement and chest multiplier |
+| DeckAndCardData.ts | Typed 12-card catalogue, 8-card baseline deck, Mythic options and JSON-schema-like validation contract |
+| ProvinceLeaderboard.ts | Local device contribution points and clearly labelled simulated rival scores |
+| BattleTypes.ts | Shared state/event contracts and 2-bridge board layout |
+
+## Cocos scene and prefab wiring
+
+Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. Suggested prefab keys:
+
+- bridge-left, bridge-right
+- tower-princess-left, tower-princess-right, tower-king
+- unit-squire, unit-shieldbearer, unit-ranger, unit-longbow
+- unit-spear-trio, unit-bombardier, unit-bridge-runner, unit-field-medic
+- building-ballista, building-frost-turret
+- unit-tempest-titan, effect-meteor-fall
+
+These are logical keys, not existing art files. Add the actual Prefabs/Sprites/AnimationClips in the Cocos editor and write a scene controller that maps a BattleManager.getSnapshot() result to Node positions and prefab instances. Do not put asset loading, Node transforms, or rendering code in the battle simulation.
+
+### Minimal scene-controller pattern
+
+    import { Component, sys } from 'cc';
+    import { BattleManager } from './game/BattleManager';
+    import { AdManager } from './game/AdManager';
+    import { RewardedBattleHooks } from './game/RewardedBattleHooks';
+
+    export class BattleSceneController extends Component {
+      private battle!: BattleManager;
+      private rewarded = new RewardedBattleHooks();
+
+      onLoad() {
+        const storage = {
+          getItem: (key: string) => sys.localStorage.getItem(key),
+          setItem: (key: string, value: string) => sys.localStorage.setItem(key, value),
+        };
+
+        this.battle = new BattleManager({ storage });
+        const wxApi = (globalThis as unknown as { wx?: unknown }).wx;
+        AdManager.instance.configure({
+          wxApi: wxApi as never,
+          storage,
+          adUnitId: 'YOUR_REWARDED_VIDEO_AD_UNIT_ID',
+        });
+
+        this.battle.onEvent((event) => {
+          if (event.type === 'last-stand-offer') {
+            // Open the Last Stand modal. Primary button:
+            // void this.rewarded.offerLastStand(this.battle);
+            // Continue-without-ad button: this.battle.resume().
+          }
+          if (event.type === 'tutorial-completed') {
+            // Show the starter chest, then ask the player to select a province/city.
+          }
+          if (event.type === 'province-selection-required') {
+            // After selection: this.battle.selectProvince(provinceId);
+            // then this.battle.startDefenseRun().
+          }
+        });
+
+        this.battle.startTutorial();
+      }
+
+      update(dt: number) {
+        this.battle.update(dt);
+        const snapshot = this.battle.getSnapshot();
+        // TODO: map snapshot.bridges, snapshot.towers, snapshot.playerUnits,
+        // snapshot.enemyUnits, snapshot.hand and snapshot.energy to Cocos Nodes.
+      }
+
+      async onOverdriveButtonTapped() {
+        // Bind this method to an actual Button click.
+        await this.rewarded.offerOverdrive(this.battle);
+      }
+    }
+
+The snippet is a scene-integration template, not a complete scene. Add Node/prefab properties and render synchronization in your actual scene controller. Cocos lifecycle events should also pause/resume the simulation appropriately when the app is backgrounded.
+
+## WeChat rewarded video integration
+
+In AdManager.ts, replace YOUR_REWARDED_VIDEO_AD_UNIT_ID with the rewarded-video Ad Unit ID configured in the WeChat Mini Game console. Or pass it to AdManager.instance.configure() as shown above.
+
+Reward rules:
+- Only an onClose event with isEnded === true counts as a completed rewarded view.
+- Closing/skipping early gives no ad reward.
+- SDK unavailable, load failure or no-fill may consume at most one local daily free pass.
+- Once that daily pass has been consumed, the UI may offer an optional share challenge; the user can also continue without the bonus.
+- A share action never grants a rewarded-ad benefit automatically.
+- The post-match base chest remains claimable even when the video is skipped or unavailable.
+
+The four placements are intentionally non-mandatory:
+1. **Last Stand Revive:** one offer per run when King Tower HP falls below 15%; successful completion wipes current enemies and restores at least 50% King HP.
+2. **Overdrive Elixir:** one use per run; doubles energy regeneration for 45 simulation seconds.
+3. **Emergency Mythic Drop:** one use per run; replaces the current hand with the high-cost Tempest Titan / Meteor Fall options.
+4. **Post-match chest:** one rewarded completion may multiply the base chest by three. Base rewards are still claimable without an ad.
+
+The daily free pass is client-side convenience logic, not a secure entitlement. Do not attach real-money value, transferable assets, or competitive ranking power to it.
+
+## Social sharing and province board
+
+AdManager.requestChallengeShare() calls wx.shareAppMessage after the user explicitly taps a challenge button. Modern WeChat builds must not assume that share callbacks or a group ID will be returned in a way that can verify a completed group share. Therefore:
+- Sharing is voluntary and does not block core gameplay.
+- The tactical card slot is unlocked by an in-game objective through BattleManager.unlockTacticalSlotFromObjective(), not a forced/unverifiable group-share condition.
+- Incoming challenge parameters can seed a local challenge run, but are not proof that a user shared a card to a group.
+
+ProvinceLeaderboard stores the player's contribution only on the current device and generates deterministic ghost competitors. Its UI must show the local-simulation disclaimer. It is **not** a real province-wide leaderboard. A real shared board needs a small serverless data service (for example, a CloudBase/Cloud Function aggregation endpoint); that is separate from—and much cheaper than—real-time multiplayer networking.
+
+## Timing and IAA policy note
+
+- The onboarding tutorial is 45 seconds and is not treated as a normal monetized battle.
+- Standard defense runs are 150 seconds by default and must remain inside the strict 90–180 second design range. The choke-point wave phase begins at 60 seconds into the run.
+- Do not prolong a match artificially to chase an ad incentive. Public reporting on the August 2026 WeChat IAA update describes a **historical cumulative active-time threshold above three minutes for qualifying paid-acquired or reactivated users**, not a universal per-match requirement for every organic user. Verify the current eligibility, source attribution, incentive programme and revenue share in the live developer/advertising console before making business decisions.
+- Balance Stage 2 so a skilled player can win without watching ads. Rewarded ads should offer recovery or convenience, not be the only viable route through a deliberately impossible wall.
+
+## Type checking
+
+From the repository root, run:
+
+    npm install
+    npm run typecheck:cocos
+
+The Cocos Creator editor remains the source of truth for the final platform build. A passing TypeScript check does not replace WeChat DevTools and physical-device testing.
