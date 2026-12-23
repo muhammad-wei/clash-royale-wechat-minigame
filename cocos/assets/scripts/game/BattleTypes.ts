@@ -49,6 +49,8 @@ export interface EnemySpawn {
   attackRange: number;
   ghostFaction: string;
   elite: boolean;
+  waveSize: number;
+  memberIndex: number;
 }
 
 export interface BattleChest {
