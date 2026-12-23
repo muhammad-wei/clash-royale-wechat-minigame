@@ -12,6 +12,7 @@
 
 import { CARD_BY_ID, MYTHIC_HAND_IDS, STARTER_DECK_IDS, type CardDefinition } from './DeckAndCardData';
 import { WaveSpawner } from './WaveSpawner';
+import { TWO_BRIDGE_LAYOUT } from './BattleTypes';
 import type {
   BattleChest,
   BattleEvent,
@@ -22,7 +23,6 @@ import type {
   CombatUnit,
   EnemySpawn,
   LaneId,
-  TWO_BRIDGE_LAYOUT,
 } from './BattleTypes';
 
 export interface BattleManagerOptions {
@@ -98,7 +98,7 @@ export class BattleManager {
 
   constructor(options: BattleManagerOptions = {}) {
     const requestedDuration = options.runDurationSeconds ?? DEFAULT_RUN_SECONDS;
-    this.runDurationSeconds = clamp(Number.isFinite(requestedDuration) ? requestedDuration : DEFAULT_RUN_SECONDS, 90, 180);
+    this.runDurationSeconds = clamp(Number.isFinite(requestedDuration) ? requestedDuration : DEFAULT_RUN_SECONDS, 91, 179);
     this.baseEnergyRegen = Math.max(0.1, options.energyRegenerationPerSecond ?? 0.72);
     this.storage = options.storage;
     this.walletGold = this.readStoredNumber('lane-strategy:wallet-gold');
