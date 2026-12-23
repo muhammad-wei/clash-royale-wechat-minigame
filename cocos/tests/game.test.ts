@@ -301,6 +301,43 @@ test('rewarded ad grants only when WeChat reports isEnded true', async () => {
   assert.deepEqual(result, { status: 'completed', source: 'ad' });
 });
 
+
+test('post-match chest double tap cannot claim during an active ad request', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  const fakeAd = {
+    async load() {},
+    async show() {},
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  const ads = AdManager.instance;
+  ads.configure({
+    wxApi: { createRewardedVideoAd: () => fakeAd },
+    storage,
+    adUnitId: 'test-ad-unit-chest',
+  });
+
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  const finish = (battle as unknown as { finishRun(kind: 'victory'): void }).finishRun.bind(battle);
+  finish('victory');
+
+  const hooks = new (await import('../assets/scripts/game/RewardedBattleHooks')).RewardedBattleHooks(ads);
+  const firstRequest = hooks.claimPostMatchChest(battle);
+  const secondRequest = await hooks.claimPostMatchChest(battle);
+  assert.equal(secondRequest.outcome.status, 'busy');
+  assert.equal(secondRequest.chest, null);
+
+  closeHandler?.({ isEnded: true });
+  const firstResult = await firstRequest;
+  assert.equal(firstResult.outcome.status, 'completed');
+  assert.deepEqual(firstResult.chest, { gold: 180, cardShards: 18, multiplier: 3 });
+});
+
 test('skipping a rewarded video does not grant an ad reward or daily pass', async () => {
   const storage = createMemoryStorage();
   let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
