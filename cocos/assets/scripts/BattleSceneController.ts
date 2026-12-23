@@ -1,4 +1,4 @@
-import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, EventTouch, sys } from 'cc';
+import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, sys } from 'cc';
 import { BattleManager } from './game/BattleManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
@@ -13,13 +13,13 @@ const { ccclass } = _decorator;
 @ccclass('BattleSceneController')
 export class BattleSceneController extends Component {
   private battle!: BattleManager;
-  private graphics!: Graphics;
-  private labels = new Map<string, Label>();
+  private graphics: any;
+  private labels = new Map<string, any>();
   private selectedCard: string | null = null;
   private provincePicker = false;
   private lastStandPrompt = false;
   private resultChestText = '';
-  private touchHandler = (event: EventTouch) => this.handleTouch(event);
+  private touchHandler = (event: any) => this.handleTouch(event);
 
   onLoad(): void {
     const storage = {
@@ -61,7 +61,7 @@ export class BattleSceneController extends Component {
     this.render();
   }
 
-  private label(key: string, value: string, x: number, y: number, size = 24, color = new Color(245, 245, 238)): void {
+  private label(key: string, value: string, x: number, y: number, size = 24, color: any = new Color(245, 245, 238)): void {
     let label = this.labels.get(key);
     if (!label) {
       const node = new Node('Text_' + key);
@@ -83,13 +83,13 @@ export class BattleSceneController extends Component {
     for (const [key, label] of this.labels) label.node.active = used.has(key);
   }
 
-  private box(x: number, y: number, w: number, h: number, color: Color, radius = 14): void {
+  private box(x: number, y: number, w: number, h: number, color: any, radius = 14): void {
     this.graphics.fillColor = color;
     this.graphics.roundRect(x, y, w, h, radius);
     this.graphics.fill();
   }
 
-  private circle(x: number, y: number, radius: number, color: Color): void {
+  private circle(x: number, y: number, radius: number, color: any): void {
     this.graphics.fillColor = color;
     this.graphics.circle(x, y, radius);
     this.graphics.fill();
