@@ -1,238 +1,236 @@
-# Game Product SPEC — Three-Stage Delivery Plan
+# Game Product SPEC — Three-Stage IAA-First Delivery Plan
 
-**Status:** Draft for implementation  
-**Version:** 1.0  
-**Target platform:** WeChat Mini-game, with a browser prototype for fast iteration  
-**Implementation branch:** `feat/stage-1-playable-mvp`
+**Version:** 2.0  
+**Status:** Active implementation direction  
+**Target runtime:** WeChat Mini Game  
+**Game engine:** Cocos Creator 3.x + TypeScript  
+**Architecture:** Offline-first single-player PvE; no real-time multiplayer server  
+**Implementation source:** cocos/assets/scripts/game/
 
 ## 1. Product intent
 
-Build an original, mobile-first real-time lane strategy card battler. Players spend regenerating energy to deploy units and defensive structures, defend their own towers, and destroy the opponent's towers before time expires.
+Build an original two-lane tower-defense card battler. The player protects two Princess Towers and one King Tower against escalating waves crossing two bridges. The player deploys a rotating hand of cards, spends regenerating energy, and uses tactical decisions to survive a short defensive run.
 
-The game may be inspired by the broad genre conventions of real-time lane battlers, but must use its own name, fictional world, characters, illustrations, sound, text, UI identity, and balance. It must not use Supercell/Clash Royale assets, characters, logos, UI artwork, names, or other protected expressive material.
+The design borrows broad genre conventions only. Use an original title, world, faction names, characters, illustrations, animation, sound, text, UI, and balance. Do not use Supercell / Clash Royale names, logos, characters, art, sounds, or copied screen layouts.
+
+### Business goal
+
+Reach the first 1,000 genuine users, validate repeat play and organic distribution, then add restrained in-app advertising (IAA). AI may accelerate implementation and content creation, but it cannot guarantee distribution, retention, ad fill, approval, or revenue.
 
 ### Product principles
 
-1. **Fun before monetization.** A complete, understandable match must be enjoyable without watching an ad or spending money.
-2. **Small scope, high finish.** Ship one polished core loop before adding PvP, social systems, collections, or live operations.
-3. **Mobile-first controls.** Card selection and deployment must be reliable with touch input on WeChat devices.
-4. **Fair IAA.** Ads are optional or shown only at natural breaks; never interrupt live combat or determine match outcomes.
-5. **Measure before scaling.** Validate retention and acquisition quality before investing in paid traffic.
+1. **Offline-first gameplay.** Match simulation and rival ghost decks run locally. No real-time PvP, matchmaking, player accounts, or multiplayer servers.
+2. **Retention before ad volume.** A player must be able to finish a run without watching an ad.
+3. **Monetization is optional.** Rewarded ads offer recovery or convenience; they must not become the only viable route through an intentionally impossible wall.
+4. **Truthful social features.** Local simulated province scores must be labelled as local simulation, not represented as a real cross-device leaderboard.
+5. **Deterministic core.** Given the same seed, province selection and wave schedule, the simulation should reproduce the same enemy composition.
+6. **Human approval at release gates.** AI-generated code and assets require automated checks and a WeChat DevTools / physical-device review.
 
-## 2. Target player and core loop
+## 2. Core game loop
 
-**Target player:** Casual strategy players who enjoy short, readable, competitive matches and can learn the game in under two minutes.
+1. Complete a one-time 45-second tutorial skirmish.
+2. Earn the starter chest and select a province/city allegiance.
+3. Start a 150-second defensive run.
+4. Defend the left and right lanes; enemies cross one bridge per lane and approach the corresponding Princess Tower.
+5. Deploy cards from a four-card hand using regenerating energy.
+6. The wave pressure increases at 60 seconds into the defensive run.
+7. Survive until the timer expires to win; lose if the King Tower is destroyed.
+8. Claim the base match chest, then optionally watch a rewarded video to triple its gold and card shards.
 
-**Core loop:**
+## 3. Battlefield and match rules
 
-1. Enter a match against an AI opponent.
-2. Observe three battle lanes and the state of both sides' towers.
-3. Select a card from a four-card hand.
-4. Drag it to a valid deployment area and spend energy.
-5. Units advance, engage enemies, and attack towers automatically.
-6. Earn a win/loss result, then immediately replay or return to the menu.
+### 3.1 Battlefield
 
-**Match format (Stage 1 baseline):**
-- One human player versus one rule-based AI.
-- Three horizontal battle lanes (upper, middle, lower).
-- Eight-card deck, four-card hand, cards cycle after deployment.
-- Energy starts at 3, regenerates at 1 energy/second, and is capped at 10.
-- Base match duration is 2:00. If crowns are tied, play up to 1:00 overtime.
-- Destroying the King tower ends the match immediately. Otherwise, the side with more crowns at the end wins; equal crowns after overtime produce a draw.
+- Two lanes: left and right.
+- Two bridges: one bridge crossing per lane, represented at normalized progress 0.5.
+- Player defenses: two Princess Towers (one per lane) and one central King Tower.
+- Enemies are generated by the WaveSpawner from deterministic local templates.
+- Enemy units advance from progress 0 toward player defenses at progress 1.
+- Player units advance from the defensive side toward enemies; defensive buildings remain stationary.
+- An enemy attacks its lane's Princess Tower while it is alive; after that Princess Tower falls, it targets the King Tower.
+- The King Tower may defend both lanes when enemies enter its range.
 
-The final rules and tuning may change after playtesting, but they must remain deterministic, documented, and covered by tests.
+### 3.2 Duration
 
----
+- The first-time tutorial is 45 seconds. It is an onboarding milestone, not a standard monetized battle.
+- Standard defensive runs default to 150 seconds.
+- Configurable standard battle duration must remain strictly between 90 and 180 seconds (91–179 seconds).
+- Stage 2's elite-wave phase starts at 60 seconds into the standard run.
+- Do not artificially prolong the game to chase an ad incentive.
 
-## 3. Stage 1 — Playable core and technical foundation
+### 3.3 Tutorial guarantee
 
-**Objective:** Turn the current prototype into a complete, stable, understandable game that can be tested with real WeChat Mini-game users.
+- First-time players receive a 45-second easy skirmish with low-pressure waves.
+- Tutorial towers cannot be destroyed during the tutorial.
+- At 45 seconds, the tutorial completes, awards a starter chest once, and asks for province/city selection.
+- Tutorial completion and starter chest receipt persist locally.
+- Tutorial reward must not be duplicated by replaying the tutorial or restarting the app.
 
-### Included
+### 3.4 Defensive run
 
-- A branded menu with a clear start action and concise instructions.
-- A complete single-player match against a rule-based AI.
-- Three visually distinct horizontal lanes with correct touch-to-lane mapping.
-- A battlefield with correctly positioned player and AI towers; no overlapping or mirrored placement errors.
-- A working four-card hand and eight-card cycling deck.
-- Energy costs, regeneration, maximum energy, and rejection of unaffordable plays.
-- Correct deployment areas: player units/structures cannot be deployed in the opponent's half.
-- Working unit movement, target selection, melee attacks, ranged projectiles, damage, death, tower damage, and crown scoring.
-- Defensive structures remain stationary and attack valid enemies; they do not march as ordinary units.
-- Projectile impact applies damage once, to the intended target only.
-- AI deploys valid affordable cards and does not share or mutate the player's hand/deck state.
-- Match timer, overtime, win/loss/draw resolution, replay, and clean match reset.
-- Browser prototype and WeChat Mini-game runtime support.
-- Deterministic headless tests for core battle rules and regression cases.
+- The selected province/city seeds the local ghost faction and deterministic wave roster.
+- The first 60 seconds are a warm-up phase with light waves.
+- At 60 seconds the choke-point phase begins. Enemy composition, group size, and cadence increase gradually.
+- A run ends in victory if the player survives to the timer; it ends in defeat if the King Tower reaches zero HP.
+- Pause must freeze battle time, energy regeneration, wave scheduling, unit movement, and attack cooldowns.
 
-### Explicitly excluded
+## 4. Cards and energy
 
-- Real-time PvP, matchmaking, player accounts, chat, guilds, leaderboards, and cloud saves.
-- Card rarity progression, card upgrades, loot boxes, paid currency, or a collection economy.
-- Advertising SDK integration, paid acquisition, and ad-based rewards.
-- A large content campaign, elaborate narrative, or extensive cosmetics.
-- Final production art/audio. Stage 1 may use original procedural placeholder art, but the interface must be legible and coherent.
+- Catalogue: 12 data-driven starter/progression cards.
+- Starter deck: eight card IDs; four cards visible in hand.
+- A played card spends its cost once and draws one replacement.
+- Energy starts at 4, caps at 10, and regenerates at the configured baseline rate.
+- Card data defines cost, kind, rarity, prefab key, stats and/or spell effect.
+- Defensive structures are stationary. Spell cards resolve their lane effect once.
+- Mythic options are high-cost emergency cards and are not part of the normal starter deck.
+- The temporary fourth tactical slot is unlocked through an in-game objective for the current run, not by a forced or unverifiable group-share check.
 
-### Stage 1 acceptance criteria
+## 5. Rewarded-video placements
 
-**Gameplay correctness**
-- Both sides' towers render in distinct, correct positions and remain attached to the correct owner.
-- A touch dropped in each of the three visible lane bands selects that lane; horizontal position does not accidentally change lane.
-- A card dropped outside a valid player deployment area is returned to the hand and consumes no energy.
-- An unaffordable card cannot be deployed and consumes no energy.
-- A successfully deployed card consumes its cost exactly once and draws exactly one replacement card.
-- Melee damage is applied once per attack interval.
-- Ranged damage is applied once when the projectile reaches its original target; it is not also applied at launch and cannot hit an unrelated nearby target.
-- Defensive structures do not move from their deployment position and can attack enemies in range.
-- Destroyed towers award exactly one crown.
-- King-tower destruction ends the match immediately.
-- At 2:00, an unequal crown score resolves the match. A tie enters overtime.
-- At 3:00, a still-tied match resolves as a draw; overtime cannot run forever.
-- Replay resets timers, overtime, crowns, units, projectiles, energy, hands, and AI state.
+All placements are optional, user-initiated, frequency-capped per run, and applied only after a confirmed completed video or the explicitly defined daily technical-failure pass.
 
-**Runtime and input**
-- No uncaught exceptions during a full match, a replay, or repeated card drag/drop.
-- Input coordinates map correctly in the browser and WeChat simulator at supported portrait aspect ratios.
-- The game loop uses a bounded fixed timestep and does not enter an unbounded catch-up loop after a background/resume pause.
-- A developer can run the documented headless test command and receive a non-zero exit code on failure.
+### 5.1 Last Stand Revive
 
-**Playtest gate**
-- At least five external testers can start, understand, and finish a match without developer assistance.
-- No known blocker prevents a complete match from being played on a WeChat simulator/device.
-- The build is suitable for a small closed test; it is not yet considered ready for broad promotion.
+- Trigger one offer when the King Tower first drops below 15% HP and remains alive.
+- Pause all simulation clocks and combat while the modal is open.
+- On successful ad completion: remove all current enemies and restore King Tower HP to at least 50% of max.
+- On skip, failure, or user dismissal: resume the run without granting the revive.
+- One offer per run.
 
-### Stage 1 deliverables
+### 5.2 Overdrive Elixir
 
-- Working prototype and source code.
-- Updated `SDD.md` describing the actual architecture and rules.
-- Headless regression tests and documented run instructions.
-- A short playtest checklist and a known-issues list.
+- Player may request once per run.
+- On successful ad completion: double energy regeneration for the next 45 simulation seconds.
+- The timer pauses while ads/modals are open and resumes with the battle.
 
----
+### 5.3 Emergency Mythic Drop
 
-## 4. Stage 2 — Retention, progression, and content quality
+- Player may request once per run.
+- On successful ad completion: replace the current hand with high-cost Tempest Titan / Meteor Fall options.
+- This is a hand replacement, not a guaranteed free deployment; the player still manages energy.
 
-**Objective:** Give players a reason to return after the first match, without introducing systems that distract from the battle loop.
+### 5.4 Post-match chest multiplier
 
-### Included
+- Victory and defeat both provide a base consolation/reward chest.
+- One completed rewarded video may multiply gold and card shards by 3.
+- Base chest remains claimable if the user skips, no ad is available, or the daily free pass has already been used.
+- The result chest is idempotent; duplicate callbacks or repeated taps must not grant multiple chests.
 
-- A short interactive first-match tutorial that teaches energy, card deployment, lanes, and towers.
-- A readable result summary with replay and return-to-menu actions.
-- Lightweight progression based on play, such as player level or a small set of unlockable cards/arenas. Progression must not create an unfair pay-to-win advantage.
-- A small set of daily/rotating objectives that encourage varied play rather than repetitive grinding.
-- A modest content expansion: enough distinct units/cards and AI behaviors to create meaningful choices.
-- Basic, privacy-conscious product analytics for funnel, match completion, retention, match duration, card usage, and stability. Events must not contain unnecessary personal data.
-- Performance, accessibility, localization readiness, and visual/audio polish based on observed playtests.
+### 5.5 Ad failures and daily fallback
 
-### Explicitly excluded unless separately approved
+- AdManager wraps wx.createRewardedVideoAd.
+- Only an onClose result with isEnded === true confirms a completed rewarded view.
+- If the SDK is unavailable, the ad fails to load, or no fill is returned, the user may receive one local daily free pass.
+- If that pass is used, an optional share challenge may be offered instead. The player may also continue without the optional reward.
+- Skipping a video after it starts does not consume the technical-failure fallback and does not grant the ad reward.
+- The local daily pass is convenience logic, not a tamper-proof entitlement. Do not attach cash value or competitive integrity to it.
 
-- Real-time PvP and matchmaking infrastructure.
-- User-generated content, chat, guilds, or social moderation systems.
-- Complex gacha/loot-box economies or aggressive monetization.
-- Large-scale paid acquisition.
+## 6. Asynchronous ghost decks and province allegiance
 
-### Stage 2 acceptance criteria
+- Ghost decks are local deterministic faction templates selected from the province/city ID and daily seed.
+- They are not actual recorded player matches or live user decks.
+- Province selection affects the ghost profile/faction shown and can seed the local wave schedule.
+- ProvinceLeaderboard stores the local player's contribution on the current device and generates simulated rival entries.
+- The board must visibly state that it is a local simulation. It must not claim a real province-wide Top 3 ranking.
+- A true shared leaderboard can later use a small serverless aggregation endpoint; that is not a real-time multiplayer server and is a separate Stage 3 decision.
 
-- First-time players can complete the tutorial and start a normal match without external instructions.
-- Tutorial completion, match starts, match completions, replay actions, and crashes can be measured reliably.
-- Core progression persists across ordinary app restarts using an appropriate WeChat-supported storage mechanism.
-- A returning player has a clear next objective without being forced to watch an ad.
-- The game retains a stable frame rate and input response on the agreed target-device range.
-- No progression reward can silently corrupt the deck, match state, or card definitions.
+## 7. Social sharing
 
-### Stage 2 validation gate
+- Use wx.shareAppMessage only from an explicit player action, such as "Challenge a friend with this wave seed".
+- Include a challenge ID in the share query so a recipient can open a seeded challenge.
+- Do not assume that current WeChat builds provide a reliable completed-share callback or group ID. Do not grant rewards or unlock a slot based on an unverifiable group-share claim.
+- Sharing is voluntary and must never block core gameplay.
 
-Use a closed cohort and review retention and qualitative feedback before beginning broad acquisition. Initial working targets (not guarantees or platform requirements):
-- D1 retention: at least 25%.
-- D7 retention: at least 8%.
-- At least 70% of started matches reach a valid result rather than ending due to an error or abandonment.
-- Crash-free sessions: at least 99%.
+## 8. Stage plan and release gates
 
-Targets may be revised with cohort size and traffic source clearly recorded. Do not optimize for a metric by harming the actual play experience.
+### Stage 1 — Playable core and technical foundation
 
-### Stage 2 deliverables
+**Objective:** Deliver a complete, stable Cocos Creator PvE game loop.
 
-- Onboarding/tutorial.
-- Lightweight progression and repeatable objectives.
-- Additional balanced content.
-- Analytics event dictionary and privacy notes.
-- A playtest report summarizing cohort size, retention, completion, stability, and player feedback.
+Included:
+- Cocos Creator 3.x TypeScript runtime and WeChat Mini Game build path.
+- Two-lane / two-bridge battlefield, two Princess Towers, one King Tower.
+- 45-second guaranteed-clear tutorial, one-time starter chest, province selection.
+- 150-second standard defense run; warm-up then choke-point at 60 seconds.
+- Deterministic WaveSpawner and local ghost faction selection.
+- Twelve-card data catalogue, eight-card deck, four-card hand, energy and deployment.
+- Tower combat, enemy waves, pause/resume, result handling, and replay reset.
+- AdManager wrapper, technical-failure daily pass, and RewardedBattleHooks.
+- Device-local simulated province board and optional challenge share entry point.
+- Headless or unit tests for deterministic rules and reward idempotency.
 
----
+Excluded:
+- Real-time PvP, matchmaking, cloud accounts, chat, guilds, or player-vs-player server state.
+- Real shared leaderboards.
+- Aggressive ads, forced sharing, or mandatory rewarded-video gates.
+- Paid user acquisition.
 
-## 5. Stage 3 — First 1,000 users, distribution, and IAA
+Acceptance:
+- Tutorial completes at 45 seconds and awards its chest once only.
+- Selecting a province starts a standard run and selects a deterministic local ghost faction.
+- Exactly two lanes and two bridge definitions are exposed to the Cocos renderer.
+- Standard run duration is 91–179 seconds, default 150 seconds.
+- Choke-point event fires at exactly 60 simulation seconds.
+- Pause freezes elapsed time, wave spawner, energy and all combat.
+- Tower damage, Princess-to-King targeting, King defeat, and victory-on-survival work.
+- Each rewarded placement can grant at most once per run; skipped ads never grant the ad reward.
+- A no-fill technical fallback is limited to one per local day.
+- A result chest can be claimed once only.
+- The local province board clearly discloses that it is not shared.
+- WeChat DevTools and at least one physical device complete tutorial, defense, ad-modal pause/resume, result and replay flows.
 
-**Objective:** Reach the first 1,000 genuine users, learn which acquisition channels produce retained players, and introduce compliant in-app advertising only after the core experience is validated.
+### Stage 2 — Retention and progression
 
-### Growth approach
+**Objective:** Improve repeat play and long-term content variety before scaling acquisition.
 
-Prioritize low-cost organic distribution first:
-- WeChat group/community sharing with a clear invitation and a playable reason to share.
-- Short gameplay clips and demonstrations on relevant Chinese social/video platforms.
-- Creator/community playtests and feedback loops.
-- Shareable match outcomes or challenges only when they provide real social value and respect platform rules.
+Included:
+- Refined tutorial and card deployment feedback.
+- Progressive card unlocks and balanced deck presets.
+- Daily objectives and fair session-only tactical slot unlocks.
+- More wave/faction variations, elite modifiers and challenge seeds.
+- Privacy-conscious analytics: tutorial completion, run start/completion, duration, tower health, card use, rewarded-ad availability/opt-in/completion, retention and crash rate.
+- UI/audio/animation polish and low-end-device performance tuning.
 
-Do not use fake users, incentivized traffic that violates platform rules, misleading claims, automated engagement, or spam invitations. Distinguish cumulative unique users from daily active users and installs where the platform reports different definitions.
+Acceptance and validation:
+- First-time players can understand deployment and both lanes without developer help.
+- Stage 2 is winnable without ads; ads improve recovery/convenience rather than unlock the only viable path.
+- Tutorial completion, match funnel, retention and rewarded-ad outcomes are measurable.
+- Initial working targets (not guarantees): D1 retention ≥25%, D7 ≥8%, crash-free sessions ≥99%, and ≥70% of started runs reach a valid result.
+- Metrics are segmented by acquisition channel and cohort size; no metric is improved by hiding losses or interrupting play.
 
-### IAA scope
+### Stage 3 — First 1,000 users, distribution and IAA
 
-- Start with optional rewarded video for a clearly disclosed, non-essential benefit (for example, a cosmetic token or an extra daily challenge attempt).
-- Consider an interstitial only at a natural break after a match or when returning to the menu, subject to WeChat policies and frequency controls.
-- Never show an ad during a live match, during a card drag, immediately before a decisive combat action, or as a requirement to claim a basic match result.
-- Provide an ad-free path through the core game loop.
-- Handle unavailable ads, skipped ads, and failed callbacks without blocking gameplay or granting an unearned reward.
-- Do not add banner ads over the battlefield.
+**Objective:** Reach 1,000 genuine users, validate distribution, and monetize only after the core loop has passed the Stage 2 gate.
 
-All ad placements, eligibility rules, user disclosures, consent flows, and revenue settings must be checked against the current WeChat Mini-game console and applicable policies immediately before release. This SPEC does not hard-code a platform eligibility threshold.
+Included:
+- Voluntary challenge sharing and short gameplay clips for WeChat groups, WeChat Channels, Douyin and relevant communities.
+- Measure new users and retained users by channel.
+- Add the approved WeChat rewarded-video placements and, only after testing, conservative interstitials at natural breaks.
+- Ad frequency caps, remote kill switch, fill/error telemetry, and rollback plan.
+- Revenue and cohort dashboard: impressions, completed views, opt-in, fill rate, eCPM, ARPDAU, retention and acquisition cost.
 
-### Stage 3 acceptance criteria
+Acceptance:
+- Reach 1,000 genuine cumulative users with the platform's user metric explicitly recorded.
+- No fraudulent traffic, spam sharing, artificial activity, or misleading leaderboard claims.
+- Ad integration is approved/enabled in the live WeChat console.
+- No ad appears during live combat; no mandatory ad blocks the basic result or next run.
+- Reward callbacks are idempotent and ad failure never soft-locks the game.
+- Core retention and valid-run completion do not materially degrade after ad launch.
+- Scale only channels whose retained-user value justifies their acquisition cost.
 
-- Reach 1,000 genuine cumulative users as reported by the relevant platform analytics, with the measurement definition recorded.
-- Attribute users to acquisition channels where permitted, and compare retention by source.
-- IAA only becomes active after the game passes Stage 2 validation and the platform approves/enables the required monetization capability.
-- Rewarded ad rewards are granted once, only after a successful completion callback, and are idempotent against duplicate callbacks.
-- Ad failures never crash, soft-lock, or prevent a user from continuing the game.
-- Interstitial frequency is capped and can be remotely disabled or quickly rolled back.
-- Core retention and match completion do not materially degrade after IAA release.
-- Revenue, impressions, opt-in rate, ad failures, retention, and match completion are reviewed together; revenue alone is not a success measure.
+## 9. Three-minute IAA incentive verification
 
-### Stage 3 validation gate
+Do not treat "three minutes" as a universal per-match requirement. Public reporting on the August 2026 WeChat IAA update describes a historical cumulative active-time threshold above three minutes for qualifying users acquired or reactivated through specified paid-acquisition channels. That is conditional programme eligibility, not a guarantee for every organic user or every match. Verify the current channel rules, user attribution, selected incentive plan and revenue-share terms in the live WeChat / Tencent Ads console before relying on it.
 
-Treat 1,000 users as an acquisition milestone, not proof of product-market fit or a guaranteed IAA approval condition. Verify eligibility in the live WeChat console. Scale only those channels whose users show acceptable retention and match completion.
+Reference: [2026 WeChat IAA incentive update reporting, Sina Finance (14 Nov 2026)](https://finance.sina.com.cn/jjxw/2026-11-14/doc-iniysrcf2977841.shtml).
 
-### Stage 3 deliverables
+## 10. Platform constraints and truthfulness
 
-- Acquisition experiment log and channel report.
-- IAA placement specification, frequency caps, callback handling, and rollback switch.
-- Monetization and retention dashboard.
-- Post-release report for the first 1,000 users.
+- WeChat sharing must not be used as a forced gate. Publicly reported platform changes restrict reliable detection of a completed group share for newly submitted builds; confirm behavior against the current official base-library documentation.
+- A localStorage leaderboard is local to one device. It is not a real shared leaderboard.
+- The client-side daily fallback can be modified by a user and is not security-grade.
+- Publishing, privacy, ad eligibility and creative-game incentive status must be verified in the developer console and current platform rules before release.
 
----
+## 11. Definition of done
 
-## 6. Cross-stage quality requirements
-
-### Security and platform compliance
-- Use only the official WeChat Mini-game APIs and approved monetization interfaces.
-- Keep app identifiers and environment-specific configuration accurate; do not commit secrets.
-- Respect platform review, privacy, data collection, advertising, and sharing policies.
-- Do not claim that an ad was watched or a reward was granted without the platform's successful completion signal.
-
-### Maintainability
-- Keep game rules in the simulation layer, separate from rendering and platform input.
-- Keep platform-specific APIs behind the adapter.
-- Keep card definitions data-driven.
-- Add regression tests for every confirmed gameplay bug.
-- Update this SPEC when scope or acceptance criteria change; update `SDD.md` when implementation architecture changes.
-
-### Definition of done for a stage
-A stage is complete only when all of its acceptance criteria are met, tests pass, the relevant documentation is updated, and no known critical blocker remains. A feature being coded is not the same as a stage being complete.
-
-## 7. Delivery order
-
-1. **Stage 1A — Correctness:** repair battlefield geometry, deployment input, combat resolution, AI state separation, and match end conditions.
-2. **Stage 1B — Testability:** add deterministic tests, reset/replay coverage, runtime checks, and clear run instructions.
-3. **Stage 1C — Playability:** polish feedback and UI, run device/simulator playtests, resolve blocking feedback.
-4. **Stage 2 — Retention:** tutorial, lightweight progression, daily objectives, analytics, and quality improvements.
-5. **Stage 3 — Growth and IAA:** reach 1,000 genuine users, validate channels, then introduce compliant and restrained advertising.
-
-**Current implementation priority:** Stage 1A. No ad SDK or growth mechanics should be added before Stage 1 and Stage 2 gates are met.
+A stage is complete only when its acceptance criteria pass, documentation is updated, and there is no known critical blocker. Code being present is not the same as a stage being complete.
