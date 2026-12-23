@@ -218,6 +218,7 @@ export class BattleManager {
 
     if (this.phase === 'tutorial') {
       this.waveSpawner.update(this.elapsedSeconds, (spawn) => this.addEnemy(spawn));
+      this.tickEnergy(dt);
       this.tickFriendlyUnits(dt, true);
       this.tickEnemyUnits(dt, true);
       this.tickTowerAttacks(dt, true);
@@ -332,7 +333,7 @@ export class BattleManager {
   }
 
   deployCard(cardId: string, lane: LaneId): boolean {
-    if (this.phase !== 'battle') return false;
+    if (this.phase !== 'battle' && this.phase !== 'tutorial') return false;
     const card: CardDefinition | undefined = CARD_BY_ID.get(cardId);
     if (!card || this.energy < card.cost) return false;
 
