@@ -1,0 +1,79 @@
+/** Shared, engine-independent battle contracts for Cocos Creator. */
+
+export type LaneId = 'left' | 'right';
+export type BattlePhase = 'idle' | 'tutorial' | 'intermission' | 'battle' | 'paused' | 'result';
+export type BattleResultKind = 'victory' | 'defeat' | 'draw';
+export type EnemyKind = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
+
+export interface BattleTower {
+  id: 'princess-left' | 'princess-right' | 'king';
+  lane: LaneId | 'center';
+  hp: number;
+  maxHp: number;
+  attackDamage: number;
+  attackInterval: number;
+  attackCooldown: number;
+  attackRange: number;
+  alive: boolean;
+}
+
+export interface CombatUnit {
+  id: number;
+  cardId?: string;
+  side: 'player' | 'enemy';
+  lane: LaneId;
+  role: 'melee' | 'ranged' | 'building' | 'support';
+  hp: number;
+  maxHp: number;
+  damage: number;
+  attackInterval: number;
+  attackCooldown: number;
+  attackRange: number;
+  moveSpeed: number;
+  progress: number;
+  splashRadius?: number;
+  towerDamageMultiplier?: number;
+  isBuilding: boolean;
+  isDead: boolean;
+}
+
+export interface EnemySpawn {
+  id: string;
+  wave: number;
+  kind: EnemyKind;
+  lane: LaneId;
+  hp: number;
+  damage: number;
+  attackInterval: number;
+  moveSpeed: number;
+  attackRange: number;
+  ghostFaction: string;
+  elite: boolean;
+}
+
+export interface BattleChest {
+  gold: number;
+  cardShards: number;
+  multiplier: 1 | 3;
+}
+
+export interface BattleResult {
+  kind: BattleResultKind;
+  elapsedSeconds: number;
+  towersRemaining: number;
+  chest: BattleChest;
+}
+
+export type BattleEvent =
+  | { type: 'tutorial-completed'; starterChest: BattleChest }
+  | { type: 'province-selection-required' }
+  | { type: 'siege-started'; provinceId: string; ghostFaction: string }
+  | { type: 'wave-spawned'; wave: number; count: number; elite: boolean; ghostFaction: string }
+  | { type: 'last-stand-offer'; kingHpRatio: number }
+  | { type: 'overdrive-expired' }
+  | { type: 'tower-damaged'; towerId: BattleTower['id']; hp: number; maxHp: number }
+  | { type: 'unit-deployed'; cardId: string; lane: LaneId }
+  | { type: 'stage-changed'; stage: 'warmup' | 'choke-point' }
+  | { type: 'match-ended'; result: BattleResult };
+
+export type BattleEventListener = (event: BattleEvent) => void;
