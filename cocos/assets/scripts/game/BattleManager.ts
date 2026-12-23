@@ -22,6 +22,7 @@ import type {
   CombatUnit,
   EnemySpawn,
   LaneId,
+  TWO_BRIDGE_LAYOUT,
 } from './BattleTypes';
 
 export interface BattleManagerOptions {
@@ -79,6 +80,7 @@ export class BattleManager {
   tutorialCompleted = false;
   walletGold = 0;
   walletCardShards = 0;
+  readonly bridges = TWO_BRIDGE_LAYOUT;
 
   private pausedFrom: 'tutorial' | 'battle' | null = null;
   private nextEntityId = 1;
@@ -96,9 +98,11 @@ export class BattleManager {
 
   constructor(options: BattleManagerOptions = {}) {
     const requestedDuration = options.runDurationSeconds ?? DEFAULT_RUN_SECONDS;
-    this.runDurationSeconds = clamp(requestedDuration, 90, 180);
+    this.runDurationSeconds = clamp(Number.isFinite(requestedDuration) ? requestedDuration : DEFAULT_RUN_SECONDS, 90, 180);
     this.baseEnergyRegen = Math.max(0.1, options.energyRegenerationPerSecond ?? 0.72);
     this.storage = options.storage;
+    this.walletGold = this.readStoredNumber('lane-strategy:wallet-gold');
+    this.walletCardShards = this.readStoredNumber('lane-strategy:wallet-shards');
     this.tutorialCompleted = this.storage?.getItem('lane-strategy:tutorial-completed') === '1';
     this.tutorialChestClaimed = this.storage?.getItem('lane-strategy:tutorial-chest') === '1';
     const savedProvince = this.storage?.getItem('lane-strategy:province');
@@ -160,6 +164,8 @@ export class BattleManager {
   private resetBattleState(): void {
     this.elapsedSeconds = 0;
     this.energy = STARTING_ENERGY;
+    this.currentStage = 'warmup';
+    this.currentGhostFaction = '';
     this.playerUnits.length = 0;
     this.enemyUnits.length = 0;
     this.towers.length = 0;
@@ -249,19 +255,37 @@ export class BattleManager {
     this.playerUnits.length = 0;
 
     const alreadyGranted = this.storage?.getItem('lane-strategy:tutorial-chest') === '1';
+    let starterChest: BattleChest = { gold: 0, cardShards: 0, multiplier: 1 };
     if (!alreadyGranted && !this.tutorialChestClaimed) {
-      this.walletGold += 100;
-      this.walletCardShards += 10;
+      starterChest = { gold: 100, cardShards: 10, multiplier: 1 };
+      this.walletGold += starterChest.gold;
+      this.walletCardShards += starterChest.cardShards;
+      this.persistWallet();
       this.storage?.setItem('lane-strategy:tutorial-chest', '1');
       this.tutorialChestClaimed = true;
     } else {
       this.tutorialChestClaimed = true;
     }
-    this.emit({
-      type: 'tutorial-completed',
-      starterChest: { gold: 100, cardShards: 10, multiplier: 1 },
-    });
+    this.emit({ type: 'tutorial-completed', starterChest });
     this.emit({ type: 'province-selection-required' });
+  }
+
+  private readStoredNumber(key: string): number {
+    try {
+      const value = Number(this.storage?.getItem(key) ?? 0);
+      return Number.isFinite(value) ? Math.max(0, value) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private persistWallet(): void {
+    try {
+      this.storage?.setItem('lane-strategy:wallet-gold', String(this.walletGold));
+      this.storage?.setItem('lane-strategy:wallet-shards', String(this.walletCardShards));
+    } catch {
+      // Local progression must never block a match.
+    }
   }
 
   private addEnemy(spawn: EnemySpawn): void {
@@ -573,6 +597,7 @@ export class BattleManager {
     };
     this.walletGold += chest.gold;
     this.walletCardShards += chest.cardShards;
+    this.persistWallet();
     return chest;
   }
 
@@ -593,6 +618,7 @@ export class BattleManager {
     hand: readonly string[];
     ghostFaction: string;
     provinceId: string;
+    bridges: typeof TWO_BRIDGE_LAYOUT;
     tutorialCompleted: boolean;
     tacticalSlotUnlocked: boolean;
     alivePrincessTowers: number;
@@ -611,6 +637,7 @@ export class BattleManager {
       hand: this.hand,
       ghostFaction: this.currentGhostFaction,
       provinceId: this.provinceId,
+      bridges: this.bridges,
       tutorialCompleted: this.tutorialCompleted,
       tacticalSlotUnlocked: this.tacticalSlotUnlocked,
       alivePrincessTowers: this.getAlivePrincessCount(),
