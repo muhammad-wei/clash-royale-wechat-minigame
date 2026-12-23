@@ -47,6 +47,20 @@ test('tutorial completes at 45 seconds and grants the starter chest only once', 
   assert.equal(battle.walletCardShards, 10);
 });
 
+
+test('tutorial supports card deployment and regenerates energy', () => {
+  const battle = new BattleManager();
+  battle.startTutorial();
+  const startingEnergy = battle.energy;
+
+  assert.equal(battle.deployCard('squire', 'left'), true);
+  assert.equal(battle.energy, startingEnergy - 3);
+  assert.equal(battle.playerUnits.length, 1);
+
+  battle.update(1);
+  assert.ok(battle.energy > startingEnergy - 3);
+});
+
 test('tutorial progression and wallet survive a manager restart', () => {
   const storage = createMemoryStorage();
   const first = new BattleManager({ storage });
