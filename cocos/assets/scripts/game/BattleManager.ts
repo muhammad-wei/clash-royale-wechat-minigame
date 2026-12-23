@@ -341,13 +341,15 @@ export class BattleManager {
     this.energy = Math.min(this.energyCap, this.energy + this.baseEnergyRegen * multiplier * dt);
   }
 
-  deployCard(cardId: string, lane: LaneId): boolean {
+  deployCard(cardId: string, lane: LaneId, source: 'hand' | 'reserve' = 'hand'): boolean {
     if (this.phase !== 'battle' && this.phase !== 'tutorial') return false;
     const card: CardDefinition | undefined = CARD_BY_ID.get(cardId);
     if (!card || this.energy < card.cost) return false;
 
-    const handIndex = this.hand.indexOf(cardId);
-    const isTacticalCard = this.tacticalSlotUnlocked && this.tacticalSlotCardId === cardId;
+    const handIndex = source === 'hand' ? this.hand.indexOf(cardId) : -1;
+    const isTacticalCard = source === 'reserve'
+      && this.tacticalSlotUnlocked
+      && this.tacticalSlotCardId === cardId;
     if (handIndex < 0 && !isTacticalCard) return false;
 
     if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
