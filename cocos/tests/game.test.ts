@@ -190,18 +190,22 @@ test('Emergency Mythic Drop replaces the hand once per run', () => {
   assert.equal(battle.activateEmergencyMythicDrop(), false);
 });
 
-test('fourth tactical slot requires the Stage 2 survival milestone', () => {
+test('bonus tactical slot automatically unlocks and refills after 90 seconds', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
   battle.startDefenseRun('zhejiang', '2026-12-23');
+  for (const tower of battle.towers) {
+    tower.hp = 1_000_000;
+    tower.maxHp = 1_000_000;
+  }
 
-  assert.equal(battle.unlockTacticalSlotFromObjective(), false);
-  // Exercise the objective gate independently of the current tuning curve.
-  battle.elapsedSeconds = 90;
-  battle.currentStage = 'choke-point';
-  assert.equal(battle.unlockTacticalSlotFromObjective(), true);
+  for (let step = 0; step < 900; step++) battle.update(0.1);
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.currentStage, 'choke-point');
+  assert.equal(battle.tacticalSlotUnlocked, true);
   assert.ok(battle.tacticalSlotCardId);
   assert.equal(battle.getSnapshot().tacticalSlotCardId, battle.tacticalSlotCardId);
+
   const reserveCard = battle.tacticalSlotCardId!;
   assert.equal(battle.deployCard(reserveCard, 'left'), true);
   assert.notEqual(battle.tacticalSlotCardId, reserveCard);
@@ -342,4 +346,26 @@ test('challenge sharing invokes WeChat share but does not verify a group share',
     challengeId: 'zhejiang-2026-12-23',
   }), true);
   assert.equal(invoked, true);
+});
+
+
+test('rewarded-video load failure falls back without blocking the run', async () => {
+  const storage = createMemoryStorage();
+  const fakeAd = {
+    async load() {
+      throw new Error('no fill');
+    },
+    async show() {},
+    onClose() {},
+    onError() {},
+  };
+  const ads = AdManager.instance;
+  ads.configure({
+    wxApi: { createRewardedVideoAd: () => fakeAd },
+    storage,
+    adUnitId: 'test-ad-unit-no-fill',
+  });
+
+  const result = await ads.showRewarded('overdrive-elixir');
+  assert.deepEqual(result, { status: 'completed', source: 'daily-free-pass' });
 });
