@@ -199,6 +199,13 @@ export class BattleSceneController extends Component {
       this.label('pause', '暂停', 295, 420, 18); used.add('pause');
     }
 
+    if (snapshot.phase === 'paused' && !this.lastStandPrompt) {
+      this.box(-250, -65, 500, 150, new Color(18, 31, 39), 22);
+      this.label('pause-title', '战斗已暂停', 0, 45, 26, new Color(255, 220, 159)); used.add('pause-title');
+      this.box(-120, -45, 240, 58, new Color(73, 125, 102), 12);
+      this.label('pause-resume', '继续', 0, -16, 20); used.add('pause-resume');
+    }
+
     if (this.provincePicker) {
       this.box(-300, -110, 600, 330, new Color(18, 31, 39), 24);
       this.label('province-title', '选择你的守护阵营', 0, 165, 28, new Color(255, 220, 159)); used.add('province-title');
@@ -239,6 +246,11 @@ export class BattleSceneController extends Component {
     const x = local.x;
     const y = local.y;
     const phase = this.battle.phase;
+
+    if (phase === 'paused' && !this.lastStandPrompt) {
+      if (y >= -85 && y <= 25) this.battle.resume();
+      return;
+    }
 
     if (this.provincePicker) {
       if (y >= 0 && y <= 125) {
