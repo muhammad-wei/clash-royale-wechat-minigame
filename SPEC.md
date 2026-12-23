@@ -83,7 +83,7 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - Card data defines cost, kind, rarity, prefab key, stats and/or spell effect.
 - Defensive structures are stationary. Spell cards resolve their lane effect once.
 - Mythic options are high-cost emergency cards and are not part of the normal starter deck.
-- The temporary fourth tactical slot is unlocked through an in-game objective for the current run, not by a forced or unverifiable group-share check.
+- The bonus tactical reserve slot beyond the normal four-card hand unlocks after surviving 90 seconds of Stage 2. It draws one extra card from the deck and refills when played. It is not gated by a forced or unverifiable group-share check.
 
 ## 5. Rewarded-video placements
 
