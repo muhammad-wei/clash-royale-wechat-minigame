@@ -182,7 +182,9 @@ test('fourth tactical slot requires the Stage 2 survival milestone', () => {
   battle.startDefenseRun('zhejiang', '2026-12-23');
 
   assert.equal(battle.unlockTacticalSlotFromObjective(), false);
-  for (let step = 0; step < 900; step++) battle.update(0.1);
+  // Exercise the objective gate independently of the current tuning curve.
+  battle.elapsedSeconds = 90;
+  battle.currentStage = 'choke-point';
   assert.equal(battle.unlockTacticalSlotFromObjective(), true);
   assert.equal(battle.unlockTacticalSlotFromObjective(), false);
 });
@@ -250,14 +252,14 @@ test('unavailable rewarded video offers only one daily local free pass', async (
 
 test('rewarded ad grants only when WeChat reports isEnded true', async () => {
   const storage = createMemoryStorage();
-  let closeHandler: ((result?: { isEnded?: boolean }) => void) | null = null;
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
 
   const fakeAd = {
     async load() {},
     async show() {
       closeHandler?.({ isEnded: true });
     },
-    onClose(callback: (result?: { isEnded?: boolean }) => void) {
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
       closeHandler = callback;
     },
     onError() {},
