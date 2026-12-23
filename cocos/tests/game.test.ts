@@ -207,7 +207,7 @@ test('bonus tactical slot automatically unlocks and refills after 90 seconds', (
   assert.equal(battle.getSnapshot().tacticalSlotCardId, battle.tacticalSlotCardId);
 
   const reserveCard = battle.tacticalSlotCardId!;
-  assert.equal(battle.deployCard(reserveCard, 'left'), true);
+  assert.equal(battle.deployCard(reserveCard, 'left', 'reserve'), true);
   assert.notEqual(battle.tacticalSlotCardId, reserveCard);
   assert.equal(battle.unlockTacticalSlotFromObjective(), false);
 });
