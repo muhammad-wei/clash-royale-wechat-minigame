@@ -5,6 +5,18 @@ export type BattlePhase = 'idle' | 'tutorial' | 'intermission' | 'battle' | 'pau
 export type BattleResultKind = 'victory' | 'defeat' | 'draw';
 export type EnemyKind = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
+export interface BridgeDefinition {
+  id: 'bridge-left' | 'bridge-right';
+  lane: LaneId;
+  normalizedProgress: 0.5;
+  prefabKey: string;
+}
+
+export const TWO_BRIDGE_LAYOUT: readonly BridgeDefinition[] = [
+  { id: 'bridge-left', lane: 'left', normalizedProgress: 0.5, prefabKey: 'bridge-left' },
+  { id: 'bridge-right', lane: 'right', normalizedProgress: 0.5, prefabKey: 'bridge-right' },
+] as const;
+
 export interface BattleTower {
   id: 'princess-left' | 'princess-right' | 'king';
   lane: LaneId | 'center';
