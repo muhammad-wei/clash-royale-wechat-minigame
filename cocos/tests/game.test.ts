@@ -114,6 +114,38 @@ test('choke-point phase activates at 60 simulation seconds', () => {
   assert.ok(battle.elapsedSeconds >= 60);
 });
 
+
+test('same seed gives the same battle state at 30 FPS and 60 FPS', () => {
+  const simulate = (frameDelta: number, frameCount: number) => {
+    const battle = new BattleManager();
+    completeTutorial(battle);
+    battle.startDefenseRun('zhejiang', '2026-12-23');
+    for (const tower of battle.towers) {
+      tower.hp = 1_000_000;
+      tower.maxHp = 1_000_000;
+    }
+    for (let frame = 0; frame < frameCount; frame++) battle.update(frameDelta);
+    return {
+      elapsed: battle.elapsedSeconds,
+      energy: battle.energy,
+      stage: battle.currentStage,
+      enemies: battle.enemyUnits.map((unit) => ({
+        id: unit.id,
+        lane: unit.lane,
+        hp: unit.hp,
+        progress: unit.progress,
+      })),
+    };
+  };
+
+  const at30 = simulate(1 / 30, 1800);
+  const at60 = simulate(1 / 60, 3600);
+  assert.ok(Math.abs(at30.elapsed - at60.elapsed) < 0.000001);
+  assert.equal(at30.energy, at60.energy);
+  assert.equal(at30.stage, at60.stage);
+  assert.deepEqual(at30.enemies, at60.enemies);
+});
+
 test('pause freezes time, wave spawning, and energy regeneration', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
