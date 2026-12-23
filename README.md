@@ -1,60 +1,52 @@
-# Lane Strategy Mini-game (working title)
+# Lane Strategy — WeChat Mini Game
 
-An original real-time lane strategy card battler for WeChat Mini-game, with a browser prototype for fast iteration. The three-stage product requirements and release gates live in [SPEC.md](./SPEC.md); implementation architecture lives in [SDD.md](./SDD.md).
+An original two-lane, two-bridge tower-defense card battler for WeChat Mini Game. The target runtime is **Cocos Creator 3.x + TypeScript** with offline-first PvE waves and deterministic local ghost factions.
 
-## Product and delivery docs
+## Product and technical specifications
 
-- [SPEC.md](./SPEC.md) — three-stage scope, requirements, acceptance criteria, KPIs, and release gates.
-- [SDD.md](./SDD.md) — current technical architecture and gameplay rules.
+- [SPEC.md](./SPEC.md) — three-stage product plan: playable core, retention, then first 1,000 users and IAA.
+- [SDD.md](./SDD.md) — Cocos Creator / TypeScript architecture and battle simulation design.
+- [cocos/README.md](./cocos/README.md) — Cocos project setup, scene/prefab wiring, WeChat ad integration and limitations.
 
-## Technology
+## Cocos TypeScript source
 
-- Vanilla JavaScript with ES modules.
-- HTML5 Canvas 2D.
-- WeChat Mini-game APIs behind a small platform adapter.
-- No runtime framework or build step.
+The new game modules live in cocos/assets/scripts/game/:
 
-## Project structure
+- BattleManager.ts — two-lane battle simulation, towers, units, energy, hand, pause/resume and results.
+- WaveSpawner.ts — guaranteed-clear tutorial, 60-second choke-point waves and deterministic local ghost factions.
+- AdManager.ts — rewarded-video wrapper, completion-only grants, one daily local fallback pass and optional challenge sharing.
+- RewardedBattleHooks.ts — revive, overdrive, Mythic hand replacement and post-match chest multiplier.
+- DeckAndCardData.ts — 12 data-driven cards and the JSON-schema-like card contract.
+- ProvinceLeaderboard.ts — local-only contribution board with simulated rival entries.
+- BattleTypes.ts — shared TypeScript state/event contracts and the two-bridge layout.
 
-```
-SPEC.md                  # Three-stage product requirements and acceptance criteria
-SDD.md                   # Technical design and implementation architecture
-game.js                  # WeChat Mini-game entry point
-index.html               # Browser prototype entry
-app.js                   # Browser/alternate entry
-project.config.json      # WeChat project configuration
-game.json / sitemap.json
-package.json
-src/
-  adapter.js              # WeChat/browser canvas, input, timing adapter
-  engine.js               # Game loop, match state machine, timer and results
-  world.js                # Battlefield, towers, units, projectiles and combat
-  cards.js                # Card catalog, unit stats and default decks
-  ai.js                   # AI opponent and energy regeneration
-  ui.js                   # Menus, HUD, card dragging and result screen
-test_headless.mjs         # Headless gameplay and regression tests
-setup_globals.mjs         # Minimal DOM/canvas shims for Node tests
-```
+The simulation modules are engine-independent TypeScript. Cocos Creator owns the scene, Nodes, Prefabs, art, animation, UI and WeChat build. The repository does **not yet contain a finished Cocos scene, art bundle or mapped Prefabs**; create a Cocos Creator 3.x TypeScript project and follow cocos/README.md to wire the scene.
 
-## Run locally
+## Gameplay direction
 
-- **Browser:** open `index.html` directly.
-- **WeChat DevTools:** import this directory as a WeChat Mini-game project using `project.config.json`.
-- **Automated checks:** `npm test` runs the headless regression suite; `npm run check` checks JavaScript syntax.
+- One player defends two Princess Towers and one King Tower.
+- Two lanes, with one bridge in each lane.
+- First-time 45-second tutorial with a one-time starter chest.
+- Province/city selection seeds a fictional local ghost faction.
+- Standard 150-second defense run; Stage 2 pressure begins at 60 seconds.
+- No real-time PvP server or matchmaking.
+- Optional rewarded-video recovery/convenience actions; core runs must remain winnable without ads.
+- Province rankings are explicitly labelled as local simulations until a shared serverless aggregation service exists.
 
-## Stage 1 gameplay
+## Checks
 
-- Three horizontal battle lanes.
-- One human player versus a rule-based AI.
-- Eight-card deck, four-card hand, energy regeneration (starts at 3, capped at 10).
-- Drag cards to the player's half of the battlefield to deploy units or defensive structures.
-- Princess and King towers, projectiles, crowns, a 2-minute match and up to 1 minute of overtime.
-- Ads and PvP are intentionally excluded from the first playable release.
+From the repository root:
 
-## Development status
+    npm install
+    npm run check
+    npm test
 
-The current branch is implementing **Stage 1 — Playable Core**. Stage 2 retention systems and Stage 3 acquisition/IAA work must not begin until the applicable SPEC acceptance gates are met.
+The CI workflow runs JavaScript syntax checks, TypeScript checks for the Cocos game modules, and the legacy prototype regression tests.
 
-## Originality and IP
+## Legacy prototype
 
-The project uses broad real-time lane-battler genre conventions only. The released game must have its own brand, characters, art, UI identity, writing, sound, and game balance. Do not use third-party game assets, logos, or characters.
+The root-level index.html, src/ JavaScript and old entry files are retained as a reference prototype during migration. They are not the target production runtime for the new Cocos architecture.
+
+## Originality and platform policy
+
+Use an original brand, characters, art, UI identity, writing, sound and game balance. Do not copy third-party game assets, logos or characters. Do not require users to share to a group to access core gameplay or rewards that depend on detecting an unverifiable group-share callback.
