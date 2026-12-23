@@ -89,6 +89,7 @@ export class BattleManager {
   private pausedFrom: 'tutorial' | 'battle' | null = null;
   private nextEntityId = 1;
   private accumulator = 0;
+  private simulationTick = 0;
   private deckCursor = 4;
   private readonly deck = [...STARTER_DECK_IDS];
   private overdriveEndsAt = 0;
@@ -170,6 +171,7 @@ export class BattleManager {
   private resetBattleState(): void {
     this.elapsedSeconds = 0;
     this.accumulator = 0;
+    this.simulationTick = 0;
     this.energy = STARTING_ENERGY;
     this.currentStage = 'warmup';
     this.currentGhostFaction = '';
@@ -245,7 +247,10 @@ export class BattleManager {
   }
 
   private simulateStep(dt: number): void {
-    this.elapsedSeconds += dt;
+    // Derive elapsed time from an integer tick counter rather than repeated
+    // floating-point addition. This keeps exact 60s/90s objectives stable.
+    this.simulationTick++;
+    this.elapsedSeconds = this.simulationTick * FIXED_STEP_SECONDS;
 
     if (this.phase === 'tutorial') {
       this.waveSpawner.update(this.elapsedSeconds, (spawn) => this.addEnemy(spawn));
