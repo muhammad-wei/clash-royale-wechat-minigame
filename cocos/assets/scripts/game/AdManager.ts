@@ -143,13 +143,14 @@ export class AdManager {
 
   private getAd(): RewardedVideoAd | null {
     if (this.ad) return this.ad;
-    const createAd = this.wxApi?.createRewardedVideoAd;
-    if (typeof createAd !== 'function' || !this.adUnitId || this.adUnitId.startsWith('YOUR_')) {
+    const api = this.wxApi;
+    if (!api || typeof api.createRewardedVideoAd !== 'function'
+      || !this.adUnitId || this.adUnitId.startsWith('YOUR_')) {
       return null;
     }
 
     try {
-      const ad = createAd({ adUnitId: this.adUnitId });
+      const ad = api.createRewardedVideoAd({ adUnitId: this.adUnitId });
       ad.onClose((result) => {
         // Strict completion check: closing/skipping early must not grant a reward.
         this.pendingClose?.({ status: result?.isEnded === true ? 'completed' : 'skipped' });
@@ -193,11 +194,11 @@ export class AdManager {
     imageUrl?: string;
     challengeId: string;
   }): boolean {
-    const share = this.wxApi?.shareAppMessage;
-    if (typeof share !== 'function') return false;
+    const api = this.wxApi;
+    if (!api || typeof api.shareAppMessage !== 'function') return false;
 
     try {
-      share({
+      api.shareAppMessage({
         title: options.title,
         imageUrl: options.imageUrl,
         query: `challengeId=${encodeURIComponent(options.challengeId)}`,
