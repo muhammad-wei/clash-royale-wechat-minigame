@@ -93,7 +93,7 @@ export class BattleManager {
   private mythicDropUsed = false;
   private resultChestClaimed = false;
   private tutorialChestClaimed = false;
-  private chestMultiplier: 1 | 3 = 1;
+  private postMatchTripleAuthorized = false;
   private lastResult: BattleResult | null = null;
 
   constructor(options: BattleManagerOptions = {}) {
@@ -184,7 +184,7 @@ export class BattleManager {
     this.lastStandUsed = false;
     this.mythicDropUsed = false;
     this.resultChestClaimed = false;
-    this.chestMultiplier = 1;
+    this.postMatchTripleAuthorized = false;
     this.tacticalSlotUnlocked = false;
     this.nextEntityId = 1;
   }
@@ -336,17 +336,19 @@ export class BattleManager {
     const card: CardDefinition | undefined = CARD_BY_ID.get(cardId);
     if (!card || this.energy < card.cost) return false;
 
+    const handIndex = this.hand.indexOf(cardId);
+    if (handIndex < 0) return false;
+
     if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
       const laneTargets = this.enemyUnits
         .filter((enemy) => !enemy.isDead && enemy.lane === lane)
         .sort((a, b) => b.progress - a.progress);
       const impactCenter = laneTargets[0]?.progress;
-      if (impactCenter !== undefined) {
-        for (const enemy of laneTargets) {
-          if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
-          enemy.hp -= card.effect.damage;
-          if (enemy.hp <= 0) enemy.isDead = true;
-        }
+      if (impactCenter === undefined) return false;
+      for (const enemy of laneTargets) {
+        if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
+        enemy.hp -= card.effect.damage;
+        if (enemy.hp <= 0) enemy.isDead = true;
       }
     } else if (card.stats) {
       const unit: CombatUnit = {
@@ -374,8 +376,7 @@ export class BattleManager {
     }
 
     this.energy = Math.max(0, this.energy - card.cost);
-    const handIndex = this.hand.indexOf(cardId);
-    if (handIndex >= 0) this.hand.splice(handIndex, 1);
+    this.hand.splice(handIndex, 1);
     this.hand.push(this.drawNextCard());
     this.emit({ type: 'unit-deployed', cardId, lane });
     return true;
@@ -537,7 +538,8 @@ export class BattleManager {
   }
 
   applyLastStandRevive(): boolean {
-    if (this.phase !== 'paused' || !this.lastStandOffered || this.lastStandUsed) return false;
+    if (this.phase !== 'paused' || this.pausedFrom !== 'battle'
+      || !this.lastStandOffered || this.lastStandUsed) return false;
     this.enemyUnits.length = 0;
     const king = this.getTower('king');
     king.hp = Math.max(king.hp, king.maxHp * 0.5);
@@ -548,7 +550,7 @@ export class BattleManager {
   }
 
   activateOverdrive(): boolean {
-    if (this.phase !== 'battle' && this.phase !== 'paused') return false;
+    if (this.phase !== 'battle' && !(this.phase === 'paused' && this.pausedFrom === 'battle')) return false;
     if (this.overdriveUsed) return false;
     this.overdriveUsed = true;
     this.overdriveEndsAt = this.elapsedSeconds + 45;
@@ -557,7 +559,7 @@ export class BattleManager {
   }
 
   activateEmergencyMythicDrop(): boolean {
-    if (this.phase !== 'battle' && this.phase !== 'paused') return false;
+    if (this.phase !== 'battle' && !(this.phase === 'paused' && this.pausedFrom === 'battle')) return false;
     if (this.mythicDropUsed) return false;
     this.mythicDropUsed = true;
     this.hand = [...MYTHIC_HAND_IDS];
@@ -567,7 +569,8 @@ export class BattleManager {
 
   /** A non-share-gated session slot; unlock it through a gameplay objective. */
   unlockTacticalSlotFromObjective(): boolean {
-    if (this.phase !== 'battle' || this.tacticalSlotUnlocked) return false;
+    // The slot unlocks for a run after reaching the Stage 2 survival milestone.
+    if (this.phase !== 'battle' || this.elapsedSeconds < 90 || this.tacticalSlotUnlocked) return false;
     this.tacticalSlotUnlocked = true;
     return true;
   }
@@ -593,11 +596,18 @@ export class BattleManager {
     return this.phase === 'result' && !this.resultChestClaimed;
   }
 
-  /** Called only after AdManager confirms a completed rewarded view/pass. */
-  claimResultChest(multiplier: 1 | 3): BattleChest | null {
+  /** Called only by the reward adapter after a completed video or daily fallback pass. */
+  authorizeTripledResultChest(): boolean {
+    if (this.phase !== 'result' || this.resultChestClaimed || this.postMatchTripleAuthorized) return false;
+    this.postMatchTripleAuthorized = true;
+    return true;
+  }
+
+  /** Claim the base chest; a confirmed rewarded completion may authorize x3. */
+  claimResultChest(): BattleChest | null {
     if (this.phase !== 'result' || this.resultChestClaimed) return null;
     this.resultChestClaimed = true;
-    this.chestMultiplier = multiplier;
+    const multiplier: 1 | 3 = this.postMatchTripleAuthorized ? 3 : 1;
     const base = this.lastResult?.kind === 'victory'
       ? { gold: 60, cardShards: 6 }
       : this.lastResult?.kind === 'draw'
