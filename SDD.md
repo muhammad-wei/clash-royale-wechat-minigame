@@ -1,139 +1,213 @@
-# Clash Royale-style WeChat Mini-game — Software Design Document (SDD)
+# Software Design Document (SDD)
 
-## 1. Overview
+**Product:** Lane Strategy Mini-game (working title)  
+**Platform:** WeChat Mini-game, with browser prototype  
+**Implementation status:** Stage 1 — Playable Core  
+**Product requirements:** [SPEC.md](./SPEC.md)
 
-| Item | Value |
-|------|-------|
-| Product | Clash Royale Mini — real-time lane card battler |
-| Platform | WeChat Mini-game (SDD) + browser prototype |
-| Tech stack | Vanilla JS, HTML5 Canvas API (WeChat `wx.createCanvas` compatible) |
-| Render resolution | 750 × 1334 (WeChat rpx design width 750) |
-| Players | 1 human (bottom) vs 1 AI (top) |
-| Match length | 3 minutes (2:00 base + 1:00 overtime if tied) |
-| Win condition | Destroy enemy King tower, or more crowns when time expires |
+## 1. Purpose and scope
 
-## 2. Core gameplay (Clash Royale-inspired)
+This document describes the technical design for the current implementation. The product scope, three-stage roadmap, acceptance criteria, and release gates are defined in `SPEC.md`.
 
-- **Lanes**: 3 horizontal lanes. Units march from their side toward the opponent's side within a lane.
-- **Elixir**: Starts at 3, regenerates to a max of 10 over time. Each card has an elixir cost.
-- **Deck**: 8 cards chosen before battle; 4 drawn in hand, refill after playing.
-- **Towers per side**: 1 King tower (center, high HP) + 2 Princess towers (left/right). A Princess tower is "active" until destroyed; units can only target the enemy King tower once the two Princess towers on that side are gone (simplified: units always target the nearest enemy building/tower in lane, falling back to King tower).
-- **Combat**: Units deal damage to the first enemy unit/building in range within their lane. Ranged units shoot projectiles; melee units deal contact damage.
-- **Crowns**: 1 crown per enemy tower destroyed (Princess = 1, King = 1). Max 3 crowns ends the match instantly.
-- **AI**: Simple rule-based AI that plays the highest-value affordable card into a lane targeting the weakest enemy tower.
+The first release is a single-player, real-time lane strategy card battler. The player deploys cards against a rule-based AI. Real-time PvP, account systems, progression, analytics, and IAA are intentionally deferred.
 
-## 3. Architecture
+## 2. Runtime and coordinate system
+
+- Canvas logical size: 750 × 1334.
+- Rendering: Canvas 2D, no external runtime dependencies.
+- JavaScript: ES modules.
+- Browser and WeChat platform differences are isolated in `src/adapter.js`.
+- The board has three horizontal lanes with Y centers at 420, 640, and 860.
+- The X axis is the marching direction. Player units advance toward increasing X; AI units advance toward decreasing X.
+- The player's deployment zone is the left half of the board. Lane selection is based on the drop point's Y coordinate, not its X coordinate.
+- The coordinate system is logical and must be normalized by the adapter for device dimensions.
+
+## 3. Match rules
+
+### 3.1 Match lifecycle
+
+`MENU → BATTLE → RESULT`
+
+A replay creates a fresh World and AI instance and resets all match state.
+
+### 3.2 Battle setup
+
+- One player and one AI opponent.
+- Three lanes: upper, middle, lower.
+- Each side has two Princess towers in the outer lanes and one King tower in the middle lane.
+- Towers belonging to opposite sides occupy opposite X edges; they must never overlap.
+- Each side starts with 3 energy; maximum energy is 10; regeneration is 1 energy per second.
+- The player uses an eight-card deck with four cards visible in hand. A successfully played card costs energy and draws one replacement.
+
+### 3.3 Match timing and result
+
+- Base time: 120 seconds.
+- At 120 seconds, a non-tied crown score ends the match.
+- A tied score enters overtime, extending the match limit to 180 seconds.
+- In overtime, the next tower destroyed decides the winner.
+- If the match remains tied at 180 seconds, the result is a draw.
+- King tower destruction ends the match immediately.
+
+### 3.4 Card deployment
+
+- Drag a card from the hand onto the battlefield.
+- The Y coordinate selects the lane.
+- The X coordinate must be inside the player's deployment half.
+- The card must have a valid unit/structure definition and sufficient energy.
+- An invalid drop returns the selected card to its original hand slot and spends no energy.
+- A valid play spends energy once, spawns one entity, and draws one replacement card.
+
+### 3.5 Entity and combat rules
+
+- Moving units travel along their assigned lane toward the opponent's tower.
+- Defensive structures are stationary and attack enemies within their lane and range.
+- Melee attacks apply damage directly once per attack interval.
+- Ranged attacks create a projectile that tracks the intended target; damage is applied once on impact.
+- A projectile must not retarget an unrelated object after launch.
+- Towers fire projectiles at the nearest valid enemy unit in the same lane and within range.
+- Destroyed entities cannot receive further damage or award duplicate crowns.
+
+## 4. Architecture
 
 ```
-index.html            # Browser test harness (canvas fallback)
-app.js                # WeChat Mini-game entry (shims wx, boots engine)
-game.json             # WeChat page config
-project.config.json   # WeChat project config
-src/
-  engine.js           # Game loop, state machine, input, timing
-  world.js            # Board, lanes, towers, projectiles, spatial queries
-  units.js            # Unit definitions, spawning, movement, combat
-  cards.js            # Card catalog (cost, stats, rarity)
-  ai.js               # Opponent AI
-  ui.js               # HUD: elixir, hand, crowns, timer, end screen
-  adapter.js          # WeChat <-> browser adapter (canvas, input, assets)
+game.js / app.js
+       │
+       ▼
+src/adapter.js ─────────────── WeChat / browser canvas, touch and timing
+       │
+       ▼
+src/engine.js ──────────────── Fixed-step loop and MENU/BATTLE/RESULT state
+       ├── src/world.js ────── Towers, units, projectiles, deployment and combat
+       ├── src/ai.js ───────── AI deck/hand, decision loop, energy regeneration
+       └── src/ui.js ───────── Menus, card hand, drag/drop, HUD and results
+
+src/cards.js ───────────────── Card definitions and default decks
+test_headless.mjs ──────────── Headless gameplay and regression tests
+setup_globals.mjs ──────────── Minimal browser API stubs for Node
 ```
 
-### 3.1 Adapter (`src/adapter.js`)
-WeChat Mini-games expose `wx.createCanvas()` and a 2D context whose API is a subset of HTML5 Canvas 2D. The adapter:
-- Returns a canvas/context in both environments.
-- Normalizes touch events (`wx.onTouchStart` / mouse/touch).
-- Provides `loadImage(url)` returning an `Image`/`CanvasImage` fallback (colored rect if asset missing).
-- Provides `requestAnimationFrame` and `setTimeout`.
+### 4.1 Adapter
 
-### 3.2 Engine (`src/engine.js`)
-- Fixed timestep: 60 FPS logic, delta-time rendering.
-- State machine: `MENU` → `DECK` → `BATTLE` → `RESULT`.
-- Owns the `World`, two `Player`s, the `AI`, and `UI`.
-- `tick(dt)` updates world, AI, UI; `render(ctx)` draws everything.
+The adapter exposes a consistent interface for:
+- Canvas/context acquisition.
+- Touch/mouse event normalization into logical 750 × 1334 coordinates.
+- Animation-frame scheduling and cancellation.
+- Timing and canvas clearing.
 
-### 3.3 World (`src/world.js`)
-- 3 lanes with y-centers; each lane has an x-range.
-- Towers: owner, lane, x position, HP, type (king/princess).
-- Entities array (units + projectiles), spatial partition per lane.
-- `spawnUnit(def, owner, lane)` → places unit at owner's back edge of lane.
-- `applyDamage(target, amount, source)` → handles HP, death, tower destruction → crowns.
+Platform-specific APIs must not leak into the simulation or UI rules.
 
-### 3.4 Units (`src/units.js`)
-Unit stats template: `{name, cost, hp, dmg, atkRate, range, speed, type('melee'|'ranged'), targetPriority}`.
-- Movement: move toward enemy side along lane x; stop when an enemy target is in range.
-- Combat: cooldown-based attacks; ranged units spawn projectiles.
-- Death: remove from world; if it was a tower, award crown.
+### 4.2 Engine
 
-### 3.5 Cards (`src/cards.js`)
-Catalog with cost and unit/template reference. Example cards (elixir cost → stats):
-- Archer (3, ranged, low HP)
-- Knight (3, melee, tank)
-- Giant (5, building-target tank, slow)
-- Musketeer (4, ranged, long range)
-- Cannon (3, building, defensive)
-- Fireball (3, spell, AoE damage)
+The engine owns:
+- Match state and result.
+- Fixed-step simulation scheduling.
+- Match clock, overtime and draw resolution.
+- World, AI and UI lifecycle.
+- Routing normalized input to the appropriate screen.
 
-## 4. Data model
+The simulation uses a 1/60-second fixed timestep. Frame catch-up must be bounded and excess elapsed time must not accumulate without limit after a background pause.
 
-### Card
+### 4.3 World
+
+The World owns:
+- Independent player and AI tower objects.
+- Player energy, player deck and player hand.
+- Active units and projectiles.
+- Unit/building deployment.
+- Target selection, combat, death, tower destruction and crown assignment.
+
+The AI's own deck and hand are owned by the AI subsystem; they must not alias the player's data.
+
+### 4.4 AI
+
+The AI makes periodic rule-based decisions using:
+- Its own deck and hand.
+- Current energy.
+- Lane pressure and tower health.
+- Available affordable cards.
+
+AI card plays use the same World deployment and combat rules as player plays.
+
+### 4.5 UI
+
+The UI owns:
+- Menu and result interactions.
+- Card drag lifecycle.
+- Player hand display.
+- Lane preview and deployment validation feedback.
+- Energy, crowns, timer and result display.
+
+It requests deployment from World through the Engine; it must not independently alter combat state.
+
+## 5. Data model
+
+### Card definition
+
+```js
+{
+  id: string,
+  name: string,
+  cost: number,
+  rarity: string,
+  type: 'unit' | 'building',
+  unitDef: string
+}
 ```
-{ id, name, cost, rarity, type('unit'|'spell'|'building'), unitDef }
+
+### Unit definition
+
+```js
+{
+  name: string,
+  type: 'melee' | 'ranged' | 'building',
+  hp: number,
+  dmg: number,
+  range: number,
+  speed: number,
+  atkRate: number,
+  radius: number
+}
 ```
 
-### Player
-```
-{ elixir, elixirMax=10, elixirRate, hand=[4 cards], deck=[8], crowns=0,
-  towers=[king, princessL, princessR], elixirBarFill }
-```
+### Unit instance
 
-### Unit (instance)
-```
-{ id, owner, lane, x, y, hp, maxHp, dmg, range, speed, atkCooldown, atkRate,
-  target, alive, spawnedAt }
-```
+A unit instance stores its unique ID, owner, lane, position, definition, current/max HP, attack cooldown, current target, alive state, and whether it is a stationary structure.
 
-## 5. UI layout (750 × 1334)
+### Tower instance
 
-- Top bar: player crowns (left), timer (center), AI crowns (right).
-- Mid: battlefield (canvas) with 3 lanes + towers at both ends.
-- Bottom: elixir bar (center-left), hand of 4 cards (center-right) with cost badges and cooldown overlays.
-- End screen: victory/defeat, crowns, replay button.
+A tower stores owner, lane, type, position, current/max HP, attack damage, range, attack interval, dimensions, and alive state.
 
-## 6. AI behaviour (rule-based)
+### Projectile instance
 
-Every ~1.2s:
-1. Compute affordable cards (`cost <= elixir`).
-2. Pick the card whose target lane's enemy tower has the lowest HP / highest kill potential.
-3. Play into a lane with a friendly unit advantage or empty enemy lane.
-4. If no good move, wait / cycle.
+A projectile stores its unique ID, owner, position, speed, damage, visual radius, and a reference to the original target. It is removed after impact or when its target is destroyed.
 
-Difficulty scales by elixir regeneration rate and card costs.
+## 6. Tests and quality gates
 
-## 7. Controls
+The headless test suite must cover at least:
+- Tower geometry and owner separation.
+- Lane selection from vertical drop coordinate.
+- Valid and invalid deployment.
+- Energy spending and card cycling.
+- Player/AI deck and hand isolation.
+- Melee damage once per attack.
+- Ranged projectile damage once, on the original target.
+- Defensive structure immobility and attack behavior.
+- Tower destruction and exactly-once crown assignment.
+- Base-time resolution, overtime entry, overtime crown resolution, and draw at 180 seconds.
+- Replay state reset.
 
-- Drag a card from hand onto a lane → spawn unit if enough elixir.
-- Tap a card → shows cost/preview; drag to confirm placement.
-- Visual feedback: highlight valid lane, show "not enough elixir" tint.
+Run:
+- `npm test`
+- `npm run check`
 
-## 8. Assets (placeholder)
+Manual verification remains required in both browser and WeChat DevTools because headless tests cannot validate actual touch behavior, screen scaling, or device rendering.
 
-No external art required. Everything is drawn with Canvas 2D primitives:
-- Towers: colored rectangles with HP bars.
-- Units: colored circles/rects (player = blue, AI = red).
-- Projectiles: small dots.
-- Lanes: subtle horizontal bands.
-- UI: rounded rects, text, gradients.
+## 7. Deferred architecture
 
-Replace `assets/*.png` later with real sprite art.
+The following are not part of Stage 1:
+- PvP networking, matchmaking, server authority, anti-cheat, or reconnection.
+- Player authentication, cloud saves, leaderboards, social features.
+- Progression and live-ops systems (Stage 2).
+- Analytics and IAA integration (Stage 2/3, gated by SPEC).
 
-## 9. Build & run
-
-- Browser: open `index.html` directly.
-- WeChat DevTools: import this folder as a WeChat Mini-game project (`project.config.json`), preview in the simulator.
-
-## 10. Future work
-
-- Real-time PvP via WeChat cloud / sockets.
-- Card collection & deck editor.
-- Replays, rankings, sound effects, particle explosions.
+These must be separately designed before implementation rather than added as ad hoc code.
