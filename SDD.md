@@ -65,8 +65,8 @@ Owns all simulation state:
 - Two Princess Towers and one King Tower.
 - Player units and enemy units, each assigned to left/right lane and normalized progress.
 - Energy, energy cap, baseline regeneration, 45-second overdrive window.
-- Eight-card deck, four-card hand and card cycling.
-- Card deployment, lane spells, structure immobility, tower damage, result chest and one-time reward flags.
+- Eight-card deck, four-card hand and card cycling, plus a separate fifth reserve card that unlocks after 90 seconds of survival and refills when played.
+- Card deployment from the normal hand or bonus reserve slot, lane spells, structure immobility, tower damage, result chest and one-time reward flags.
 - Pause/resume semantics. Simulation time only advances in tutorial/battle phases.
 
 The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates.
