@@ -105,9 +105,9 @@ export class BattleManager {
     this.storage = options.storage;
     this.walletGold = this.readStoredNumber('lane-strategy:wallet-gold');
     this.walletCardShards = this.readStoredNumber('lane-strategy:wallet-shards');
-    this.tutorialCompleted = this.storage?.getItem('lane-strategy:tutorial-completed') === '1';
-    this.tutorialChestClaimed = this.storage?.getItem('lane-strategy:tutorial-chest') === '1';
-    const savedProvince = this.storage?.getItem('lane-strategy:province');
+    this.tutorialCompleted = this.readStoredString('lane-strategy:tutorial-completed') === '1';
+    this.tutorialChestClaimed = this.readStoredString('lane-strategy:tutorial-chest') === '1';
+    const savedProvince = this.readStoredString('lane-strategy:province');
     if (savedProvince) this.provinceId = savedProvince;
     this.resetBattleState();
   }
@@ -261,7 +261,7 @@ export class BattleManager {
     this.enemyUnits.length = 0;
     this.playerUnits.length = 0;
 
-    const alreadyGranted = this.storage?.getItem('lane-strategy:tutorial-chest') === '1';
+    const alreadyGranted = this.readStoredString('lane-strategy:tutorial-chest') === '1';
     let starterChest: BattleChest = { gold: 0, cardShards: 0, multiplier: 1 };
     if (!alreadyGranted && !this.tutorialChestClaimed) {
       starterChest = { gold: 100, cardShards: 10, multiplier: 1 };
@@ -277,13 +277,17 @@ export class BattleManager {
     this.emit({ type: 'province-selection-required' });
   }
 
-  private readStoredNumber(key: string): number {
+  private readStoredString(key: string): string | null {
     try {
-      const value = Number(this.storage?.getItem(key) ?? 0);
-      return Number.isFinite(value) ? Math.max(0, value) : 0;
+      return this.storage?.getItem(key) ?? null;
     } catch {
-      return 0;
+      return null;
     }
+  }
+
+  private readStoredNumber(key: string): number {
+    const value = Number(this.readStoredString(key) ?? 0);
+    return Number.isFinite(value) ? Math.max(0, value) : 0;
   }
 
   private safeWrite(key: string, value: string): void {
