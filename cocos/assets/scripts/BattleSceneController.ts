@@ -199,6 +199,12 @@ export class BattleSceneController extends Component {
       this.label('pause', '暂停', 295, 420, 18); used.add('pause');
     }
 
+    if ((snapshot.phase === 'intermission' || snapshot.phase === 'idle') && !this.provincePicker
+      && this.battle.provinceId !== 'unassigned') {
+      this.box(-155, -95, 310, 72, new Color(73, 125, 102), 14);
+      this.label('start-run', '开始防守', 0, -58, 23, new Color(255, 239, 207)); used.add('start-run');
+    }
+
     if (snapshot.phase === 'paused' && !this.lastStandPrompt) {
       this.box(-250, -65, 500, 150, new Color(18, 31, 39), 22);
       this.label('pause-title', '战斗已暂停', 0, 45, 26, new Color(255, 220, 159)); used.add('pause-title');
@@ -231,8 +237,10 @@ export class BattleSceneController extends Component {
         0, 105, 32, new Color(255, 218, 153)); used.add('result-title');
       this.label('result-detail', '存活防御塔：' + snapshot.towers.filter(t => t.alive).length + ' / 3',
         0, 55, 20); used.add('result-detail');
-      this.box(-145, -65, 290, 64, new Color(73, 125, 102), 12);
+      this.box(-145, -65, 290, 58, new Color(73, 125, 102), 12);
       this.label('result-claim', this.resultChestText || '领取结算奖励', 0, -34, 20); used.add('result-claim');
+      this.box(-145, -155, 290, 54, new Color(62, 88, 101), 12);
+      this.label('result-restart', '再来一局', 0, -128, 19); used.add('result-restart');
     }
 
     this.label('wallet', '金币 ' + this.battle.walletGold + '   碎片 ' + this.battle.walletCardShards,
@@ -273,12 +281,12 @@ export class BattleSceneController extends Component {
     }
 
     if (phase === 'result') {
-      if (y >= -115 && y <= -5) {
+      if (y >= -100 && y <= -5) {
         const chest = this.battle.claimResultChest();
         if (chest) this.resultChestText = '已领取 +' + chest.gold + ' 金币';
         this.selectedCard = null;
         this.render();
-      } else if (y < -200) {
+      } else if (y >= -190 && y < -105) {
         this.resultChestText = '';
         this.battle.startDefenseRun();
       }
@@ -286,7 +294,8 @@ export class BattleSceneController extends Component {
     }
 
     if (phase === 'idle' || phase === 'intermission') {
-      if (this.battle.tutorialCompleted && this.battle.provinceId !== 'unassigned') this.battle.startDefenseRun();
+      if (y >= -105 && y <= -15 && this.battle.tutorialCompleted
+        && this.battle.provinceId !== 'unassigned') this.battle.startDefenseRun();
       return;
     }
 
