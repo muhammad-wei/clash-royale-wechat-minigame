@@ -43,10 +43,12 @@ These are logical keys, not existing art files. Add the actual Prefabs/Sprites/A
     import { BattleManager } from './game/BattleManager';
     import { AdManager } from './game/AdManager';
     import { RewardedBattleHooks } from './game/RewardedBattleHooks';
+    import { ProvinceLeaderboard } from './game/ProvinceLeaderboard';
 
     export class BattleSceneController extends Component {
       private battle!: BattleManager;
       private rewarded = new RewardedBattleHooks();
+      private provinceBoard!: ProvinceLeaderboard;
 
       onLoad() {
         const storage = {
@@ -55,6 +57,7 @@ These are logical keys, not existing art files. Add the actual Prefabs/Sprites/A
         };
 
         this.battle = new BattleManager({ storage });
+        this.provinceBoard = new ProvinceLeaderboard(storage);
         const wxApi = (globalThis as unknown as { wx?: unknown }).wx;
         AdManager.instance.configure({
           wxApi: wxApi as never,
@@ -74,6 +77,13 @@ These are logical keys, not existing art files. Add the actual Prefabs/Sprites/A
           if (event.type === 'province-selection-required') {
             // After selection: this.battle.selectProvince(provinceId);
             // then this.battle.startDefenseRun().
+          }
+          if (event.type === 'match-ended') {
+            const contribution = event.result.kind === 'victory' ? 3
+              : event.result.kind === 'draw' ? 2 : 1;
+            this.provinceBoard.addContribution(this.battle.provinceId, contribution);
+            // Present provinceBoard.getSnapshot(this.battle.provinceId) with the
+            // visible "local simulation" disclaimer in the leaderboard UI.
           }
         });
 
