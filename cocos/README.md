@@ -6,7 +6,7 @@ This folder is the new runtime target. The root-level Canvas/JavaScript prototyp
 
 1. Create a new **Cocos Creator 3.x TypeScript** project in the Cocos Creator editor.
 2. Copy cocos/assets/scripts/game/ into the new project's assets/scripts/game/ directory.
-3. Keep the game modules engine-independent. Create the scene and visuals in Cocos Creator and call BattleManager.update(dt) from a scene component's update(dt).
+3. Keep the game modules engine-independent. Create the scene and visuals in Cocos Creator and call BattleManager.update(dt) from a scene component's update(dt). BattleManager accumulates render delta and advances rules at a fixed 1/60-second step.
 4. Use the project editor's **Build** panel and choose **WeChat Mini Game**. Set your real WeChat AppID there; do not use the sample AppID supplied by an engine template.
 5. Preview the generated package in WeChat DevTools and test on physical devices before submitting.
 
