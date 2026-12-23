@@ -31,6 +31,7 @@ The simulation modules are engine-independent TypeScript. Cocos Creator owns the
 - Standard 150-second defense run; Stage 2 pressure begins at 60 seconds.
 - No real-time PvP server or matchmaking.
 - Optional rewarded-video recovery/convenience actions; core runs must remain winnable without ads.
+- A bonus reserve card slot unlocks after 90 seconds of Stage 2 survival.
 - Province rankings are explicitly labelled as local simulations until a shared serverless aggregation service exists.
 
 ## Checks
