@@ -584,8 +584,9 @@ export class BattleManager {
     if (this.phase !== 'battle' || this.currentStage !== 'choke-point'
       || this.elapsedSeconds < 90 || this.tacticalSlotUnlocked) return false;
     this.tacticalSlotUnlocked = true;
-    this.tacticalSlotCardId = this.drawNextCard();
-    this.emit({ type: 'tactical-slot-unlocked', cardId: this.tacticalSlotCardId });
+    const cardId = this.drawNextCard();
+    this.tacticalSlotCardId = cardId;
+    this.emit({ type: 'tactical-slot-unlocked', cardId });
     return true;
   }
 
