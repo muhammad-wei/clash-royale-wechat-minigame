@@ -1,213 +1,182 @@
-# Software Design Document (SDD)
+# Software Design Document — Cocos Creator / TypeScript PvE Architecture
 
 **Product:** Lane Strategy Mini-game (working title)  
-**Platform:** WeChat Mini-game, with browser prototype  
-**Implementation status:** Stage 1 — Playable Core  
-**Product requirements:** [SPEC.md](./SPEC.md)
+**Platform:** WeChat Mini Game  
+**Engine target:** Cocos Creator 3.x  
+**Language:** TypeScript  
+**Product requirements:** [SPEC.md](../SPEC.md)
 
-## 1. Purpose and scope
+## 1. Architecture overview
 
-This document describes the technical design for the current implementation. The product scope, three-stage roadmap, acceptance criteria, and release gates are defined in `SPEC.md`.
+The new runtime is offline-first. Battle state, deterministic waves, local ghost factions, player units, tower HP, energy, and card rotation run on the device. No real-time PvP server or matchmaking service is needed.
 
-The first release is a single-player, real-time lane strategy card battler. The player deploys cards against a rule-based AI. Real-time PvP, account systems, progression, analytics, and IAA are intentionally deferred.
+The root-level Canvas/JavaScript prototype is retained temporarily as a reference and must not be mistaken for the Cocos production runtime.
 
-## 2. Runtime and coordinate system
+Cocos Creator owns scenes, Nodes, Prefabs, SpriteFrames, animation and input. The game simulation modules remain independent of Cocos APIs so they can be tested without rendering.
 
-- Canvas logical size: 750 × 1334.
-- Rendering: Canvas 2D, no external runtime dependencies.
-- JavaScript: ES modules.
-- Browser and WeChat platform differences are isolated in `src/adapter.js`.
-- The board has three horizontal lanes with Y centers at 420, 640, and 860.
-- The X axis is the marching direction. Player units advance toward increasing X; AI units advance toward decreasing X.
-- The player's deployment zone is the left half of the board. Lane selection is based on the drop point's Y coordinate, not its X coordinate.
-- The coordinate system is logical and must be normalized by the adapter for device dimensions.
+    Cocos Scene / Component
+        |
+        +-- BattleManager.update(dt)
+        |      |
+        |      +-- WaveSpawner
+        |      +-- tower / unit / energy simulation
+        |      +-- card deployment and result state
+        |
+        +-- RewardedBattleHooks
+        |      |
+        |      +-- AdManager -> wx.createRewardedVideoAd
+        |
+        +-- ProvinceLeaderboard -> local storage
+        |
+        +-- Renderer / Prefab mapping -> Cocos Nodes
 
-## 3. Match rules
+## 2. Modules
 
-### 3.1 Match lifecycle
+### 2.1 BattleTypes.ts
 
-`MENU → BATTLE → RESULT`
+Defines LaneId, BattlePhase, BattleTower, CombatUnit, EnemySpawn, BattleResult, BattleEvent, and TWO_BRIDGE_LAYOUT. The bridge layout exposes one named bridge for each lane at normalized progress 0.5.
 
-A replay creates a fresh World and AI instance and resets all match state.
+### 2.2 DeckAndCardData.ts
 
-### 3.2 Battle setup
+Contains:
+- CardDefinition / UnitCardStats / SpellEffect TypeScript contracts.
+- A JSON-Schema-like card data contract for authoring tools.
+- Twelve data-driven cards: Squire, Shieldbearer, Ranger, Longbow Adept, Spear Trio, Bombardier, Bridge Runner, Field Medic, Ballista, Frost Turret, Tempest Titan, Meteor Fall.
+- An eight-card starter deck and high-cost Mythic hand options.
 
-- One player and one AI opponent.
-- Three lanes: upper, middle, lower.
-- Each side has two Princess towers in the outer lanes and one King tower in the middle lane.
-- Towers belonging to opposite sides occupy opposite X edges; they must never overlap.
-- Each side starts with 3 energy; maximum energy is 10; regeneration is 1 energy per second.
-- The player uses an eight-card deck with four cards visible in hand. A successfully played card costs energy and draws one replacement.
+Each card definition includes a prefabKey. The key maps to a Prefab authored in Cocos Creator; the data module does not load assets itself.
 
-### 3.3 Match timing and result
+### 2.3 WaveSpawner.ts
 
-- Base time: 120 seconds.
-- At 120 seconds, a non-tied crown score ends the match.
-- A tied score enters overtime, extending the match limit to 180 seconds.
-- In overtime, the next tower destroyed decides the winner.
-- If the match remains tied at 180 seconds, the result is a draw.
-- King tower destruction ends the match immediately.
+Pure deterministic scheduling:
+- Tutorial waves at fixed early intervals, scaled down for the 45-second guaranteed-clear onboarding skirmish.
+- Standard warm-up waves before 60 seconds.
+- The first choke-point wave at exactly 60 seconds.
+- Increasing enemy count, cadence and composition after the choke point, bounded by the run end.
+- A daily seed and selected province/city ID select a deterministic fictional ghost faction roster.
 
-### 3.4 Card deployment
+Ghost factions are local simulation templates. They do not represent actual players, recorded decks, or live provinces.
 
-- Drag a card from the hand onto the battlefield.
-- The Y coordinate selects the lane.
-- The X coordinate must be inside the player's deployment half.
-- The card must have a valid unit/structure definition and sufficient energy.
-- An invalid drop returns the selected card to its original hand slot and spends no energy.
-- A valid play spends energy once, spawns one entity, and draws one replacement card.
+### 2.4 BattleManager.ts
 
-### 3.5 Entity and combat rules
+Owns all simulation state:
+- Phase: idle, tutorial, intermission, battle, paused, result.
+- Match elapsed time and standard run duration (default 150 seconds, configurable only within 91–179 seconds).
+- Two Princess Towers and one King Tower.
+- Player units and enemy units, each assigned to left/right lane and normalized progress.
+- Energy, energy cap, baseline regeneration, 45-second overdrive window.
+- Eight-card deck, four-card hand and card cycling.
+- Card deployment, lane spells, structure immobility, tower damage, result chest and one-time reward flags.
+- Pause/resume semantics. Simulation time only advances in tutorial/battle phases.
 
-- Moving units travel along their assigned lane toward the opponent's tower.
-- Defensive structures are stationary and attack enemies within their lane and range.
-- Melee attacks apply damage directly once per attack interval.
-- Ranged attacks create a projectile that tracks the intended target; damage is applied once on impact.
-- A projectile must not retarget an unrelated object after launch.
-- Towers fire projectiles at the nearest valid enemy unit in the same lane and within range.
-- Destroyed entities cannot receive further damage or award duplicate crowns.
+The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates.
 
-## 4. Architecture
+The tutorial is 45 seconds and guaranteed to clear: enemy waves cannot destroy tutorial towers. It grants its starter chest once and transitions to province selection. The regular defensive run begins after selection and lasts 150 seconds by default. Stage 2 begins at 60 seconds into that run.
 
-```
-game.js / app.js
-       │
-       ▼
-src/adapter.js ─────────────── WeChat / browser canvas, touch and timing
-       │
-       ▼
-src/engine.js ──────────────── Fixed-step loop and MENU/BATTLE/RESULT state
-       ├── src/world.js ────── Towers, units, projectiles, deployment and combat
-       ├── src/ai.js ───────── AI deck/hand, decision loop, energy regeneration
-       └── src/ui.js ───────── Menus, card hand, drag/drop, HUD and results
+### 2.5 AdManager.ts
 
-src/cards.js ───────────────── Card definitions and default decks
-test_headless.mjs ──────────── Headless gameplay and regression tests
-setup_globals.mjs ──────────── Minimal browser API stubs for Node
-```
+Singleton wrapper for the WeChat rewarded-video lifecycle:
+- Configure the runtime WeChat API, local storage adapter and adUnitId.
+- Create the rewarded video instance lazily.
+- Load then show on user action.
+- Grant the ad reward only when onClose returns isEnded === true.
+- Treat early close as skipped.
+- On missing API, load failure or no fill, consume at most one device-local daily fallback pass.
+- When the pass is already consumed, return an optional-share fallback state; the UI must allow the user to continue without the optional reward.
 
-### 4.1 Adapter
+The ad manager does not modify the battle directly. RewardedBattleHooks applies the reward after confirmation.
 
-The adapter exposes a consistent interface for:
-- Canvas/context acquisition.
-- Touch/mouse event normalization into logical 750 × 1334 coordinates.
-- Animation-frame scheduling and cancellation.
-- Timing and canvas clearing.
+### 2.6 RewardedBattleHooks.ts
 
-Platform-specific APIs must not leak into the simulation or UI rules.
+Orchestrates four placements:
+- Last Stand Revive: pause at King HP <15%; successful completion clears current enemy units and restores at least 50% King HP.
+- Overdrive Elixir: doubles energy regeneration for 45 simulation seconds.
+- Emergency Mythic Drop: replaces the hand with Tempest Titan / Meteor Fall options.
+- Post-match chest: multiplies the base chest by three once.
 
-### 4.2 Engine
+No reward may be granted on a skipped view. Base chest remains available without an ad.
 
-The engine owns:
-- Match state and result.
-- Fixed-step simulation scheduling.
-- Match clock, overtime and draw resolution.
-- World, AI and UI lifecycle.
-- Routing normalized input to the appropriate screen.
+### 2.7 ProvinceLeaderboard.ts
 
-The simulation uses a 1/60-second fixed timestep. Frame catch-up must be bounded and excess elapsed time must not accumulate without limit after a background pause.
+Device-local contribution ledger and deterministic ghost entries. The board returns mode=local-simulation and an explicit disclaimer. This class cannot create a cross-device ranking because local storage is private to the current device.
 
-### 4.3 World
+A later real shared leaderboard could use a serverless aggregation function with write validation/rate limits. That service is not part of Stage 1 and does not require real-time multiplayer networking.
 
-The World owns:
-- Independent player and AI tower objects.
-- Player energy, player deck and player hand.
-- Active units and projectiles.
-- Unit/building deployment.
-- Target selection, combat, death, tower destruction and crown assignment.
+## 3. Runtime lifecycle
 
-The AI's own deck and hand are owned by the AI subsystem; they must not alias the player's data.
+### 3.1 Tutorial
 
-### 4.4 AI
+1. Scene creates BattleManager with a local storage adapter.
+2. Scene subscribes to BattleEvent.
+3. Call startTutorial().
+4. Call update(dt) from the Cocos component lifecycle.
+5. At 45 seconds, BattleManager transitions to intermission, persists tutorial completion, emits tutorial-completed and province-selection-required.
+6. UI selects a province/city, calls selectProvince(id), then startDefenseRun().
 
-The AI makes periodic rule-based decisions using:
-- Its own deck and hand.
-- Current energy.
-- Lane pressure and tower health.
-- Available affordable cards.
+### 3.2 Defensive run
 
-AI card plays use the same World deployment and combat rules as player plays.
+1. startDefenseRun() starts a new 150-second run and seeds WaveSpawner with province and daily seed.
+2. Warm-up waves appear before 60 seconds.
+3. At exactly 60 simulation seconds, BattleManager emits stage-changed(choke-point).
+4. Enemy and player units advance on their lane, attack in range, and are cleaned up when defeated.
+5. Princess towers absorb their lane. If a Princess Tower falls, that lane's enemies target the King.
+6. If King HP falls below 15%, BattleManager pauses and emits last-stand-offer once.
+7. King destruction ends in defeat; survival until timeout ends in victory.
 
-### 4.5 UI
+### 3.3 Pause and rewarded ads
 
-The UI owns:
-- Menu and result interactions.
-- Card drag lifecycle.
-- Player hand display.
-- Lane preview and deployment validation feedback.
-- Energy, crowns, timer and result display.
+BattleManager phase becomes paused. Its update(dt) returns immediately while paused, so match time, wave scheduling, energy, movement and attack cooldowns do not advance during a native ad overlay.
 
-It requests deployment from World through the Engine; it must not independently alter combat state.
+Cocos UI opens a modal and calls RewardedBattleHooks from the button's user gesture. On a completed ad or daily fallback pass, the requested battle effect is applied. On skip/failure/dismissal, the run resumes without the reward.
 
-## 5. Data model
+The Cocos host should also respond to app hide/show events and avoid simulating elapsed background time on resume.
 
-### Card definition
+## 4. Data persistence
 
-```js
-{
-  id: string,
-  name: string,
-  cost: number,
-  rarity: string,
-  type: 'unit' | 'building',
-  unitDef: string
-}
-```
+Storage is injected through a minimal getItem/setItem interface. The Cocos scene can adapt sys.localStorage.
 
-### Unit definition
+Current keys include:
+- lane-strategy:tutorial-completed
+- lane-strategy:tutorial-chest
+- lane-strategy:province
+- lane-strategy:wallet-gold
+- lane-strategy:wallet-shards
+- lane-strategy:rewarded-fallback-day
+- lane-strategy:province-points:<provinceId>:<day>
 
-```js
-{
-  name: string,
-  type: 'melee' | 'ranged' | 'building',
-  hp: number,
-  dmg: number,
-  range: number,
-  speed: number,
-  atkRate: number,
-  radius: number
-}
-```
+Local storage is convenience persistence only. It is not tamper-resistant and must not be treated as a secure source for real-money entitlements, competitive ranking, or user identity.
 
-### Unit instance
+## 5. Cocos scene / prefab integration
 
-A unit instance stores its unique ID, owner, lane, position, definition, current/max HP, attack cooldown, current target, alive state, and whether it is a stationary structure.
+The repository contains the TypeScript domain modules, not a finished Cocos scene or art bundle. In the Cocos editor:
+- Create a portrait Canvas scene.
+- Add two lane roots and place one bridge prefab in each lane at 0.5 progress.
+- Add the two Princess Tower prefabs and central King Tower prefab.
+- Create unit/building/effect prefabs for the logical prefab keys in DeckAndCardData.
+- Add a scene controller Component that calls BattleManager.update(dt), listens for events, maps snapshots to Node positions, and binds UI buttons.
+- Configure WeChat AppID and build using Cocos Creator's WeChat Mini Game target.
 
-### Tower instance
+Prefab art and animation are intentionally separate from the simulation. Placeholder art can use original simple shapes while balancing is underway.
 
-A tower stores owner, lane, type, position, current/max HP, attack damage, range, attack interval, dimensions, and alive state.
+## 6. Balancing and analytics
 
-### Projectile instance
+The first tuning values are hypotheses, not balanced production numbers. Track:
+- Lane pick and card usage.
+- Enemy wave survival and tower damage by second.
+- Card deployment timing and energy overflow.
+- Win/loss and time-to-defeat distributions.
+- Last Stand offer rate and completion.
+- Overdrive / Mythic opt-in and completion.
+- Post-match chest opt-in, ad fill and eCPM.
+- D1/D7 retention and acquisition source.
 
-A projectile stores its unique ID, owner, position, speed, damage, visual radius, and a reference to the original target. It is removed after impact or when its target is destroyed.
+The choke point should create tension but remain winnable without ads by a skilled player. Optimize for return play and user trust, not maximum forced ad views per session.
 
-## 6. Tests and quality gates
+## 7. Build and checks
 
-The headless test suite must cover at least:
-- Tower geometry and owner separation.
-- Lane selection from vertical drop coordinate.
-- Valid and invalid deployment.
-- Energy spending and card cycling.
-- Player/AI deck and hand isolation.
-- Melee damage once per attack.
-- Ranged projectile damage once, on the original target.
-- Defensive structure immobility and attack behavior.
-- Tower destruction and exactly-once crown assignment.
-- Base-time resolution, overtime entry, overtime crown resolution, and draw at 180 seconds.
-- Replay state reset.
+Type-check the engine-independent game modules with:
 
-Run:
-- `npm test`
-- `npm run check`
+    npm install
+    npm run typecheck:cocos
 
-Manual verification remains required in both browser and WeChat DevTools because headless tests cannot validate actual touch behavior, screen scaling, or device rendering.
-
-## 7. Deferred architecture
-
-The following are not part of Stage 1:
-- PvP networking, matchmaking, server authority, anti-cheat, or reconnection.
-- Player authentication, cloud saves, leaderboards, social features.
-- Progression and live-ops systems (Stage 2).
-- Analytics and IAA integration (Stage 2/3, gated by SPEC).
-
-These must be separately designed before implementation rather than added as ad hoc code.
+Then open the Cocos Creator project and build the WeChat Mini Game package through the editor. Verify touch, screen scaling, native ad overlay, app hide/show and data persistence in WeChat DevTools and physical devices. A TypeScript check is not a substitute for a platform build.
