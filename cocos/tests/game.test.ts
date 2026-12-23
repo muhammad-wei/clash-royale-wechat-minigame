@@ -200,6 +200,11 @@ test('fourth tactical slot requires the Stage 2 survival milestone', () => {
   battle.elapsedSeconds = 90;
   battle.currentStage = 'choke-point';
   assert.equal(battle.unlockTacticalSlotFromObjective(), true);
+  assert.ok(battle.tacticalSlotCardId);
+  assert.equal(battle.getSnapshot().tacticalSlotCardId, battle.tacticalSlotCardId);
+  const reserveCard = battle.tacticalSlotCardId!;
+  assert.equal(battle.deployCard(reserveCard, 'left'), true);
+  assert.notEqual(battle.tacticalSlotCardId, reserveCard);
   assert.equal(battle.unlockTacticalSlotFromObjective(), false);
 });
 
