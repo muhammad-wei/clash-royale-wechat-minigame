@@ -1,0 +1,303 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { BattleManager } from '../assets/scripts/game/BattleManager';
+import { WaveSpawner } from '../assets/scripts/game/WaveSpawner';
+import { AdManager } from '../assets/scripts/game/AdManager';
+import { ProvinceLeaderboard } from '../assets/scripts/game/ProvinceLeaderboard';
+
+function createMemoryStorage() {
+  const values = new Map<string, string>();
+  return {
+    getItem(key: string): string | null {
+      return values.get(key) ?? null;
+    },
+    setItem(key: string, value: string): void {
+      values.set(key, value);
+    },
+  };
+}
+
+function completeTutorial(battle: BattleManager): void {
+  battle.startTutorial();
+  for (let step = 0; step < 500; step++) battle.update(0.1);
+}
+
+test('tutorial completes at 45 seconds and grants the starter chest only once', () => {
+  const storage = createMemoryStorage();
+  const battle = new BattleManager({ storage });
+  let chestEvents = 0;
+
+  battle.onEvent((event) => {
+    if (event.type === 'tutorial-completed') {
+      chestEvents += 1;
+      if (chestEvents === 1) assert.equal(event.starterChest.gold, 100);
+      else assert.equal(event.starterChest.gold, 0);
+    }
+  });
+
+  completeTutorial(battle);
+  assert.equal(battle.phase, 'intermission');
+  assert.equal(battle.tutorialCompleted, true);
+  assert.equal(battle.walletGold, 100);
+  assert.equal(battle.walletCardShards, 10);
+
+  completeTutorial(battle);
+  assert.equal(chestEvents, 2);
+  assert.equal(battle.walletGold, 100);
+  assert.equal(battle.walletCardShards, 10);
+});
+
+test('tutorial progression and wallet survive a manager restart', () => {
+  const storage = createMemoryStorage();
+  const first = new BattleManager({ storage });
+  completeTutorial(first);
+
+  const second = new BattleManager({ storage });
+  assert.equal(second.tutorialCompleted, true);
+  assert.equal(second.walletGold, 100);
+  assert.equal(second.walletCardShards, 10);
+});
+
+test('standard run is bounded to 91–179 seconds and exposes two bridges', () => {
+  const short = new BattleManager({ runDurationSeconds: 30 });
+  assert.equal(short.getSnapshot().durationSeconds, 91);
+
+  const long = new BattleManager({ runDurationSeconds: 300 });
+  completeTutorial(long);
+  long.startDefenseRun('zhejiang', '2026-12-23');
+  assert.equal(long.getSnapshot().durationSeconds, 179);
+  assert.deepEqual(long.getSnapshot().bridges.map((bridge) => bridge.lane), ['left', 'right']);
+  assert.equal(long.towers.length, 3);
+});
+
+test('province is required and local ghost faction starts deterministic defense', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  assert.throws(() => battle.startDefenseRun(), /Select a province/);
+
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  const firstFaction = battle.currentGhostFaction;
+  assert.ok(firstFaction.length > 0);
+
+  const second = new BattleManager();
+  completeTutorial(second);
+  second.startDefenseRun('zhejiang', '2026-12-23');
+  assert.equal(second.currentGhostFaction, firstFaction);
+});
+
+test('choke-point phase activates at 60 simulation seconds', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  const stageEvents: string[] = [];
+  battle.onEvent((event) => {
+    if (event.type === 'stage-changed') stageEvents.push(event.stage);
+  });
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+
+  for (let step = 0; step < 600; step++) battle.update(0.1);
+  assert.equal(battle.currentStage, 'choke-point');
+  assert.ok(stageEvents.includes('choke-point'));
+  assert.ok(battle.elapsedSeconds >= 60);
+});
+
+test('pause freezes time, wave spawning, and energy regeneration', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  for (let step = 0; step < 50; step++) battle.update(0.1);
+  assert.equal(battle.pause(), true);
+
+  const elapsed = battle.elapsedSeconds;
+  const energy = battle.energy;
+  const enemies = battle.enemyUnits.length;
+  for (let step = 0; step < 100; step++) battle.update(0.1);
+
+  assert.equal(battle.elapsedSeconds, elapsed);
+  assert.equal(battle.energy, energy);
+  assert.equal(battle.enemyUnits.length, enemies);
+});
+
+test('only a card currently in hand can be deployed', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+
+  const energy = battle.energy;
+  assert.equal(battle.deployCard('tempest-titan', 'left'), false);
+  assert.equal(battle.energy, energy);
+  assert.equal(battle.playerUnits.length, 0);
+
+  const card = battle.hand[0];
+  assert.equal(battle.deployCard(card, 'left'), true);
+  assert.equal(battle.playerUnits.length, 1);
+  assert.equal(battle.playerUnits[0].lane, 'left');
+  assert.equal(battle.hand.length, 4);
+});
+
+test('Last Stand triggers below 15%, pauses, and revives only once', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  const king = battle.towers.find((tower) => tower.id === 'king')!;
+
+  const damageTower = (battle as unknown as {
+    damageTower(target: typeof king, damage: number): void;
+  }).damageTower.bind(battle);
+
+  damageTower(king, king.maxHp * 0.86);
+  assert.equal(battle.phase, 'paused');
+  assert.ok(king.hp / king.maxHp < 0.15);
+
+  assert.equal(battle.applyLastStandRevive(), true);
+  assert.ok(king.hp >= king.maxHp * 0.5);
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.applyLastStandRevive(), false);
+});
+
+test('Overdrive doubles energy regeneration and is limited to once per run', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  const initialEnergy = battle.energy;
+
+  assert.equal(battle.activateOverdrive(), true);
+  battle.update(0.1);
+  assert.ok(Math.abs(battle.energy - initialEnergy - 0.144) < 0.000001);
+  assert.equal(battle.activateOverdrive(), false);
+});
+
+test('Emergency Mythic Drop replaces the hand once per run', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+
+  assert.equal(battle.activateEmergencyMythicDrop(), true);
+  assert.deepEqual(battle.hand, ['tempest-titan', 'meteor-fall', 'tempest-titan', 'meteor-fall']);
+  assert.equal(battle.activateEmergencyMythicDrop(), false);
+});
+
+test('fourth tactical slot requires the Stage 2 survival milestone', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+
+  assert.equal(battle.unlockTacticalSlotFromObjective(), false);
+  for (let step = 0; step < 900; step++) battle.update(0.1);
+  assert.equal(battle.unlockTacticalSlotFromObjective(), true);
+  assert.equal(battle.unlockTacticalSlotFromObjective(), false);
+});
+
+test('post-match chest triple must be explicitly authorized and claimed once', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  const finish = (battle as unknown as { finishRun(kind: 'victory'): void }).finishRun.bind(battle);
+
+  finish('victory');
+  assert.equal(battle.canClaimResultChest, true);
+  assert.deepEqual(battle.claimResultChest(), { gold: 60, cardShards: 6, multiplier: 1 });
+  assert.equal(battle.claimResultChest(), null);
+});
+
+test('completed rewarded placement authorizes a single 3x chest', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-23');
+  const finish = (battle as unknown as { finishRun(kind: 'victory'): void }).finishRun.bind(battle);
+
+  finish('victory');
+  assert.equal(battle.authorizeTripledResultChest(), true);
+  assert.equal(battle.authorizeTripledResultChest(), false);
+  assert.deepEqual(battle.claimResultChest(), { gold: 180, cardShards: 18, multiplier: 3 });
+});
+
+test('ghost wave composition is deterministic for the same province and day seed', () => {
+  const runSchedule = () => {
+    const spawner = new WaveSpawner();
+    const result: unknown[] = [];
+    spawner.start('siege', 'zhejiang', '2026-12-23', 150);
+    for (let time = 0; time <= 150; time += 0.5) {
+      spawner.update(time, (spawn) => result.push({ ...spawn }));
+    }
+    return result;
+  };
+
+  assert.deepEqual(runSchedule(), runSchedule());
+});
+
+test('local provincial contribution board carries an explicit disclaimer', () => {
+  const storage = createMemoryStorage();
+  const board = new ProvinceLeaderboard(storage);
+  board.addContribution('zhejiang', 25, new Date(2026, 11, 23));
+
+  const snapshot = board.getSnapshot('zhejiang', new Date(2026, 11, 23));
+  assert.equal(snapshot.mode, 'local-simulation');
+  assert.match(snapshot.disclaimer, /not shared with other players/);
+  assert.ok(snapshot.entries.some((entry) => entry.isLocalPlayer && entry.points === 25));
+});
+
+test('unavailable rewarded video offers only one daily local free pass', async () => {
+  const storage = createMemoryStorage();
+  const ads = AdManager.instance;
+  ads.configure({ wxApi: null, storage, adUnitId: 'YOUR_REWARDED_VIDEO_AD_UNIT_ID' });
+
+  const first = await ads.showRewarded('last-stand-revive');
+  const second = await ads.showRewarded('overdrive-elixir');
+
+  assert.deepEqual(first, { status: 'completed', source: 'daily-free-pass' });
+  assert.deepEqual(second, { status: 'unavailable', offerShareFallback: true });
+});
+
+test('rewarded ad grants only when WeChat reports isEnded true', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean }) => void) | null = null;
+
+  const fakeAd = {
+    async load() {},
+    async show() {
+      closeHandler?.({ isEnded: true });
+    },
+    onClose(callback: (result?: { isEnded?: boolean }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+
+  const ads = AdManager.instance;
+  ads.configure({
+    wxApi: {
+      createRewardedVideoAd: () => fakeAd,
+    },
+    storage,
+    adUnitId: 'test-ad-unit',
+  });
+
+  const result = await ads.showRewarded('post-match-chest');
+  assert.deepEqual(result, { status: 'completed', source: 'ad' });
+});
+
+test('skipping a rewarded video does not grant an ad reward or daily pass', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean }) => void) | null = null;
+
+  const fakeAd = {
+    async load() {},
+    async show() {
+      closeHandler?.({ isEnded: false });
+    },
+    onClose(callback: (result?: { isEnded?: boolean }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+
+  const ads = AdManager.instance;
+  ads.configure({
+    wxApi: { createRewardedVideoAd: () => fakeAd },
+    storage,
+    adUnitId: 'test-ad-unit',
+  });
+
+  const result = await ads.showRewarded('emergency-mythic-drop');
+  assert.deepEqual(result, { status: 'skipped' });
+});
