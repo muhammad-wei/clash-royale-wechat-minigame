@@ -42,6 +42,9 @@ const DEFAULT_RUN_SECONDS = 150;
 const ENERGY_CAP = 10;
 const STARTING_ENERGY = 4;
 const LAST_STAND_THRESHOLD = 0.15;
+const FIXED_STEP_SECONDS = 1 / 60;
+const MAX_FRAME_DELTA_SECONDS = 0.1;
+const MAX_SIMULATION_STEPS = 6;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -85,6 +88,7 @@ export class BattleManager {
 
   private pausedFrom: 'tutorial' | 'battle' | null = null;
   private nextEntityId = 1;
+  private accumulator = 0;
   private deckCursor = 4;
   private readonly deck = [...STARTER_DECK_IDS];
   private overdriveEndsAt = 0;
@@ -165,6 +169,7 @@ export class BattleManager {
 
   private resetBattleState(): void {
     this.elapsedSeconds = 0;
+    this.accumulator = 0;
     this.energy = STARTING_ENERGY;
     this.currentStage = 'warmup';
     this.currentGhostFaction = '';
@@ -211,11 +216,35 @@ export class BattleManager {
   }
 
   update(deltaSeconds: number): void {
-    if (this.phase !== 'tutorial' && this.phase !== 'battle') return;
+    if (this.phase !== 'tutorial' && this.phase !== 'battle') {
+      this.accumulator = 0;
+      return;
+    }
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
 
-    // Prevent a resume/background frame from simulating a huge time jump.
-    const dt = Math.min(deltaSeconds, 0.1);
+    // Simulate in fixed 1/60-second steps so combat and seeded waves do not
+    // drift with the renderer's frame rate. Drop excess background time.
+    this.accumulator += Math.min(deltaSeconds, MAX_FRAME_DELTA_SECONDS);
+    let steps = 0;
+    while (
+      this.accumulator + 1e-9 >= FIXED_STEP_SECONDS
+      && steps < MAX_SIMULATION_STEPS
+      && (this.phase === 'tutorial' || this.phase === 'battle')
+    ) {
+      this.accumulator = Math.max(0, this.accumulator - FIXED_STEP_SECONDS);
+      this.simulateStep(FIXED_STEP_SECONDS);
+      steps++;
+    }
+
+    if (steps >= MAX_SIMULATION_STEPS && this.accumulator >= FIXED_STEP_SECONDS) {
+      this.accumulator = 0;
+    }
+    if (this.phase !== 'tutorial' && this.phase !== 'battle') {
+      this.accumulator = 0;
+    }
+  }
+
+  private simulateStep(dt: number): void {
     this.elapsedSeconds += dt;
 
     if (this.phase === 'tutorial') {
@@ -542,6 +571,7 @@ export class BattleManager {
 
   pause(): boolean {
     if (this.phase !== 'battle' && this.phase !== 'tutorial') return false;
+    this.accumulator = 0;
     this.pausedFrom = this.phase;
     this.phase = 'paused';
     return true;
@@ -549,6 +579,7 @@ export class BattleManager {
 
   resume(): boolean {
     if (this.phase !== 'paused' || !this.pausedFrom) return false;
+    this.accumulator = 0;
     this.phase = this.pausedFrom;
     this.pausedFrom = null;
     return true;
@@ -598,6 +629,7 @@ export class BattleManager {
 
   private finishRun(kind: 'victory' | 'defeat' | 'draw'): void {
     if (this.phase === 'result') return;
+    this.accumulator = 0;
     this.phase = 'result';
     const remainingTowers = this.towers.filter((tower) => tower.alive).length;
     const baseChest = kind === 'victory'
