@@ -159,6 +159,7 @@ export default class World {
   }
 
   dealDamage(target, amount) {
+    if (this.engine?.state !== 'BATTLE') return false;
     if (!target || !target.alive || !Number.isFinite(amount) || amount <= 0) return false;
     target.hp = Math.max(0, target.hp - amount);
     if (target.hp === 0) {
@@ -227,9 +228,11 @@ export default class World {
     if (!Number.isFinite(dt) || dt <= 0 || this.engine.state !== 'BATTLE') return;
 
     for (const unit of [...this.units]) {
-      if (!unit.alive || this.engine.state !== 'BATTLE') continue;
+      if (this.engine.state !== 'BATTLE') break;
+      if (!unit.alive) continue;
       this.updateUnit(unit, dt);
     }
+    if (this.engine.state !== 'BATTLE') return;
     this.units = this.units.filter((unit) => unit.alive);
 
     regenElixir(this.player, dt);
@@ -237,6 +240,7 @@ export default class World {
 
     // Projectiles follow their original target. They never retarget a nearby entity.
     for (const projectile of this.projectiles) {
+      if (this.engine.state !== 'BATTLE') break;
       if (!projectile.alive) continue;
       const target = projectile.target;
       if (!target?.alive) {
@@ -259,6 +263,7 @@ export default class World {
         projectile.y += (dy / distance) * step;
       }
     }
+    if (this.engine.state !== 'BATTLE') return;
     this.projectiles = this.projectiles.filter((projectile) => projectile.alive);
 
     // Towers launch a projectile; damage is applied only on impact.
