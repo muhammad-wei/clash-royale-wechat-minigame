@@ -52,7 +52,7 @@ interface WeChatMiniGameApi {
 
 const AD_UNIT_ID = 'YOUR_REWARDED_VIDEO_AD_UNIT_ID'; // TODO: replace with your WeChat adUnitId.
 const DAILY_PASS_STORAGE_KEY = 'lane-strategy:rewarded-fallback-day';
-const AD_CLOSE_TIMEOUT_MS = 120_000;
+const AD_CLOSE_TIMEOUT_MS = 60_000;
 
 function todayKey(date = new Date()): string {
   return [
