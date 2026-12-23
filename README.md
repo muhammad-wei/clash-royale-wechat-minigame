@@ -41,7 +41,7 @@ From the repository root:
     npm run check
     npm test
 
-The CI workflow runs JavaScript syntax checks, TypeScript checks for the Cocos game modules, and the legacy prototype regression tests.
+Run these locally before pushing. GitHub Actions are intentionally not part of the current workflow.
 
 ## Legacy prototype
 
