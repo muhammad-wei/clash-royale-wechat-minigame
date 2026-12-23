@@ -53,7 +53,7 @@ export class RewardedBattleHooks {
     outcome: RewardedResult;
     chest: ReturnType<BattleManager['claimResultChest']>;
   }> {
-    if (battle.phase !== 'result') {
+    if (!battle.canClaimResultChest) {
       return {
         outcome: { status: 'unavailable', offerShareFallback: true },
         chest: null,
