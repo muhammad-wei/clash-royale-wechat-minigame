@@ -1,7 +1,7 @@
 {
   "name": "lane-strategy-wechat-minigame",
   "version": "0.2.0",
-  "description": "Original real-time lane strategy battler for WeChat Mini-game.",
+  "description": "Offline-first two-lane tower defense card battler for WeChat Mini Game.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,10 +16,12 @@
   },
   "keywords": [
     "wechat",
-    "minigame",
-    "strategy",
-    "canvas",
-    "lane-battler"
+    "mini-game",
+    "cocos-creator",
+    "typescript",
+    "tower-defense",
+    "offline-pve",
+    "rewarded-video"
   ],
   "license": "MIT",
   "devDependencies": {
