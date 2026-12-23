@@ -99,8 +99,10 @@ export class WaveSpawner {
       return WARMUP_WAVE_TIMES[waveIndex];
     }
     const chokeWaveIndex = waveIndex - WARMUP_WAVE_TIMES.length;
-    const elapsedChoke = chokeWaveIndex * this.getChokeWaveInterval(chokeWaveIndex);
-    const time = CHOKE_POINT_START_SECONDS + elapsedChoke;
+    let time = CHOKE_POINT_START_SECONDS;
+    for (let index = 0; index < chokeWaveIndex; index++) {
+      time += this.getChokeWaveInterval(index);
+    }
     return time <= RUN_END_SECONDS ? time : null;
   }
 
@@ -134,6 +136,8 @@ export class WaveSpawner {
         attackRange: template.attackRange,
         ghostFaction: this.faction.label,
         elite: chokeWave && (kind === 'elite' || kind === 'siege' || kind === 'brute'),
+        waveSize: count,
+        memberIndex: index,
       };
       onSpawn(spawn);
     }
