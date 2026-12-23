@@ -76,6 +76,7 @@ export class BattleManager {
   readonly playerUnits: CombatUnit[] = [];
   readonly enemyUnits: CombatUnit[] = [];
   hand: string[] = [];
+  tacticalSlotCardId: string | null = null;
   tacticalSlotUnlocked = false;
   tutorialCompleted = false;
   walletGold = 0;
@@ -186,6 +187,7 @@ export class BattleManager {
     this.resultChestClaimed = false;
     this.postMatchTripleAuthorized = false;
     this.tacticalSlotUnlocked = false;
+    this.tacticalSlotCardId = null;
     this.nextEntityId = 1;
   }
 
@@ -232,6 +234,9 @@ export class BattleManager {
     if (this.currentStage === 'warmup' && this.elapsedSeconds >= STAGE_TWO_START_SECONDS) {
       this.currentStage = 'choke-point';
       this.emit({ type: 'stage-changed', stage: 'choke-point' });
+    }
+    if (this.elapsedSeconds >= 90 && !this.tacticalSlotUnlocked) {
+      this.unlockTacticalSlotFromObjective();
     }
 
     this.waveSpawner.update(this.elapsedSeconds, (spawn) => this.addEnemy(spawn));
@@ -338,7 +343,8 @@ export class BattleManager {
     if (!card || this.energy < card.cost) return false;
 
     const handIndex = this.hand.indexOf(cardId);
-    if (handIndex < 0) return false;
+    const isTacticalCard = this.tacticalSlotUnlocked && this.tacticalSlotCardId === cardId;
+    if (handIndex < 0 && !isTacticalCard) return false;
 
     if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
       const laneTargets = this.enemyUnits
@@ -377,8 +383,12 @@ export class BattleManager {
     }
 
     this.energy = Math.max(0, this.energy - card.cost);
-    this.hand.splice(handIndex, 1);
-    this.hand.push(this.drawNextCard());
+    if (handIndex >= 0) {
+      this.hand.splice(handIndex, 1);
+      this.hand.push(this.drawNextCard());
+    } else if (isTacticalCard) {
+      this.tacticalSlotCardId = this.drawNextCard();
+    }
     this.emit({ type: 'unit-deployed', cardId, lane });
     return true;
   }
@@ -570,9 +580,12 @@ export class BattleManager {
 
   /** A non-share-gated session slot; unlock it through a gameplay objective. */
   unlockTacticalSlotFromObjective(): boolean {
-    // The slot unlocks for a run after reaching the Stage 2 survival milestone.
-    if (this.phase !== 'battle' || this.elapsedSeconds < 90 || this.tacticalSlotUnlocked) return false;
+    // The bonus reserve slot unlocks after surviving 90 seconds of Stage 2.
+    if (this.phase !== 'battle' || this.currentStage !== 'choke-point'
+      || this.elapsedSeconds < 90 || this.tacticalSlotUnlocked) return false;
     this.tacticalSlotUnlocked = true;
+    this.tacticalSlotCardId = this.drawNextCard();
+    this.emit({ type: 'tactical-slot-unlocked', cardId: this.tacticalSlotCardId });
     return true;
   }
 
@@ -645,6 +658,7 @@ export class BattleManager {
     bridges: typeof TWO_BRIDGE_LAYOUT;
     tutorialCompleted: boolean;
     tacticalSlotUnlocked: boolean;
+    tacticalSlotCardId: string | null;
     alivePrincessTowers: number;
   } {
     return {
@@ -664,6 +678,7 @@ export class BattleManager {
       bridges: this.bridges,
       tutorialCompleted: this.tutorialCompleted,
       tacticalSlotUnlocked: this.tacticalSlotUnlocked,
+      tacticalSlotCardId: this.tacticalSlotCardId,
       alivePrincessTowers: this.getAlivePrincessCount(),
     };
   }
