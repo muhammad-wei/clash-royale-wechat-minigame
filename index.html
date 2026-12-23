@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Clash Royale Mini — WeChat Mini-game (SDD)</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #0b0f19; overflow: hidden; }
+    canvas { display: block; max-width: 100%; max-height: 100%; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <script type="module">
+    import Engine from './src/engine.js';
+    const canvas = document.getElementById('game');
+    // Size canvas to logical resolution; CSS scales it down on screen.
+    canvas.width = 750;
+    canvas.height = 1334;
+    // Boot engine (engine.js creates its own canvas in browser, but we reuse #game)
+    const engine = new Engine();
+  </script>
+</body>
+</html>

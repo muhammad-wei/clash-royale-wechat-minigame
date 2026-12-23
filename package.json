@@ -1,0 +1,13 @@
+{
+  "name": "clash-royale-wechat-minigame",
+  "version": "1.0.0",
+  "description": "Clash Royale-style real-time lane battler built as a WeChat Mini-game (SDD).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "echo 'Open index.html in a browser, or import the folder into WeChat DevTools'",
+    "lint": "echo 'no linter configured'"
+  },
+  "keywords": ["wechat", "minigame", "clash-royale", "sdd", "canvas"],
+  "license": "MIT"
+}

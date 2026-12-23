@@ -1,0 +1,12 @@
+{
+  "pages": ["pages/game/index"],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#0f172a",
+    "navigationBarTitleText": "Clash Royale Mini",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0f172a",
+    "designWidth": 750
+  },
+  "sitemapLocation": "sitemap.json"
+}
