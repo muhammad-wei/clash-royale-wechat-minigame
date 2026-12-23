@@ -10,6 +10,8 @@ import { AdManager, type RewardedResult } from './AdManager';
 import { BattleManager } from './BattleManager';
 
 export class RewardedBattleHooks {
+  private chestClaimInFlight = false;
+
   constructor(private readonly ads = AdManager.instance) {}
 
   async offerLastStand(battle: BattleManager): Promise<RewardedResult> {
@@ -59,11 +61,21 @@ export class RewardedBattleHooks {
         chest: null,
       };
     }
-    const outcome = await this.ads.showRewarded('post-match-chest');
-    if (outcome.status === 'completed') {
-      battle.authorizeTripledResultChest();
+    if (this.chestClaimInFlight) {
+      return { outcome: { status: 'busy' }, chest: null };
     }
-    return { outcome, chest: battle.claimResultChest() };
+
+    this.chestClaimInFlight = true;
+    try {
+      const outcome = await this.ads.showRewarded('post-match-chest');
+      if (outcome.status === 'busy') return { outcome, chest: null };
+      if (outcome.status === 'completed') {
+        battle.authorizeTripledResultChest();
+      }
+      return { outcome, chest: battle.claimResultChest() };
+    } finally {
+      this.chestClaimInFlight = false;
+    }
   }
 
   /** Use only after an explicit user tap on a "challenge a friend" control. */
