@@ -287,6 +287,7 @@ export class BattleSceneController extends Component {
         this.selectedCard = null;
         this.render();
       } else if (y >= -190 && y < -105) {
+        if (this.battle.canClaimResultChest) this.battle.claimResultChest();
         this.resultChestText = '';
         this.battle.startDefenseRun();
       }
