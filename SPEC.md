@@ -54,7 +54,8 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 
 - The first-time tutorial is 45 seconds. It is an onboarding milestone, not a standard monetized battle.
 - Standard defensive runs default to 150 seconds.
-- Configurable standard battle duration must remain strictly between 90 and 180 seconds (91–179 seconds).
+- Scheduled standard run duration defaults to 150 seconds and is configurable from 91–179 seconds.
+- King Tower destruction ends a run immediately and may therefore shorten a loss below 91 seconds. Do not delay defeat solely to meet an advertising time threshold.
 - Stage 2's elite-wave phase starts at 60 seconds into the standard run.
 - Do not artificially prolong the game to chase an ad incentive.
 
