@@ -91,7 +91,7 @@ These are logical keys, not existing art files. Add the actual Prefabs/Sprites/A
         this.battle.update(dt);
         const snapshot = this.battle.getSnapshot();
         // TODO: map snapshot.bridges, snapshot.towers, snapshot.playerUnits,
-        // snapshot.enemyUnits, snapshot.hand and snapshot.energy to Cocos Nodes.
+        // snapshot.enemyUnits, snapshot.hand, snapshot.tacticalSlotCardId and snapshot.energy to Cocos Nodes.
       }
 
       async onOverdriveButtonTapped() {
@@ -126,7 +126,7 @@ The daily free pass is client-side convenience logic, not a secure entitlement. 
 
 AdManager.requestChallengeShare() calls wx.shareAppMessage after the user explicitly taps a challenge button. Modern WeChat builds must not assume that share callbacks or a group ID will be returned in a way that can verify a completed group share. Therefore:
 - Sharing is voluntary and does not block core gameplay.
-- The tactical card slot is unlocked by an in-game objective through BattleManager.unlockTacticalSlotFromObjective(), not a forced/unverifiable group-share condition.
+- The bonus tactical reserve card slot unlocks after 90 seconds of Stage 2 survival. Render snapshot.tacticalSlotCardId as a separate extra slot; it refills after the player deploys it. It is not unlocked by a forced/unverifiable group-share condition.
 - Incoming challenge parameters can seed a local challenge run, but are not proof that a user shared a card to a group.
 
 ProvinceLeaderboard stores the player's contribution only on the current device and generates deterministic ghost competitors. Its UI must show the local-simulation disclaimer. It is **not** a real province-wide leaderboard. A real shared board needs a small serverless data service (for example, a CloudBase/Cloud Function aggregation endpoint); that is separate from—and much cheaper than—real-time multiplayer networking.
