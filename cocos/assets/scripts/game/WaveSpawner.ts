@@ -41,7 +41,7 @@ const ENEMY_STATS: Record<EnemyKind, EnemyTemplate> = {
 const TUTORIAL_WAVE_TIMES = [7, 18, 29, 39] as const;
 const WARMUP_WAVE_TIMES = [12, 27, 42, 54] as const;
 const CHOKE_POINT_START_SECONDS = 60;
-const RUN_END_SECONDS = 150;
+const DEFAULT_RUN_SECONDS = 150;
 
 function hashString(input: string): number {
   let hash = 2166136261;
@@ -60,9 +60,11 @@ export class WaveSpawner {
   private nextWaveIndex = 0;
   private nextEnemyId = 1;
   private randomState = 1;
+  private runEndSeconds = DEFAULT_RUN_SECONDS;
 
-  start(mode: WaveMode, provinceId = 'unassigned', daySeed = 'local'): void {
+  start(mode: WaveMode, provinceId = 'unassigned', daySeed = 'local', runEndSeconds = DEFAULT_RUN_SECONDS): void {
     this.mode = mode;
+    this.runEndSeconds = Number.isFinite(runEndSeconds) ? runEndSeconds : DEFAULT_RUN_SECONDS;
     this.provinceId = provinceId;
     this.daySeed = daySeed;
     const seed = hashString(`${mode}|${provinceId}|${daySeed}`);
@@ -103,7 +105,7 @@ export class WaveSpawner {
     for (let index = 0; index < chokeWaveIndex; index++) {
       time += this.getChokeWaveInterval(index);
     }
-    return time <= RUN_END_SECONDS ? time : null;
+    return time < this.runEndSeconds ? time : null;
   }
 
   private getChokeWaveInterval(chokeWaveIndex: number): number {
