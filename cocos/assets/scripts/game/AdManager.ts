@@ -120,7 +120,9 @@ export class AdManager {
 
       let result: { status: 'completed' | 'skipped' | 'error' };
       try {
-        result = await Promise.race([adFlow, timeoutResult]);
+        // Also race the event promise directly so an onError/no-fill callback
+        // can release the battle even if load() itself never settles.
+        result = await Promise.race([adFlow, closeResult, timeoutResult]);
       } finally {
         if (timeoutId !== undefined) clearTimeout(timeoutId);
       }
