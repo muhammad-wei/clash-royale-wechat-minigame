@@ -240,7 +240,7 @@ export class BattleSceneController extends Component {
     this.hideUnusedLabels(used);
   }
 
-  private handleTouch(event: EventTouch): void {
+  private handleTouch(event: any): void {
     const ui = event.getUILocation();
     const local = this.node.getComponent(UITransform)!.convertToNodeSpaceAR(new Vec3(ui.x, ui.y, 0));
     const x = local.x;
