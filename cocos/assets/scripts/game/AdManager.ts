@@ -107,16 +107,23 @@ export class AdManager {
         this.pendingClose = resolve;
       });
 
-      // Load on demand to handle no-fill, expiry, and transient platform errors.
-      await ad.load();
-      await ad.show();
+      // Timeout includes both load() and show(); neither may hang the battle UI.
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeoutResult = new Promise<{ status: 'completed' | 'skipped' | 'error' }>((resolve) => {
+        timeoutId = setTimeout(() => resolve({ status: 'error' }), AD_CLOSE_TIMEOUT_MS);
+      });
+      const adFlow = (async () => {
+        await ad.load();
+        await ad.show();
+        return closeResult;
+      })();
 
-      const result = await Promise.race([
-        closeResult,
-        new Promise<{ status: 'completed' | 'skipped' | 'error' }>((resolve) => {
-          setTimeout(() => resolve({ status: 'error' }), AD_CLOSE_TIMEOUT_MS);
-        }),
-      ]);
+      let result: { status: 'completed' | 'skipped' | 'error' };
+      try {
+        result = await Promise.race([adFlow, timeoutResult]);
+      } finally {
+        if (timeoutId !== undefined) clearTimeout(timeoutId);
+      }
 
       if (result.status === 'completed') {
         return { status: 'completed', source: 'ad' };
