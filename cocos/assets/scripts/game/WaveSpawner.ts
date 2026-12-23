@@ -55,7 +55,6 @@ function hashString(input: string): number {
 export class WaveSpawner {
   private mode: WaveMode = 'tutorial';
   private provinceId = 'unassigned';
-  private daySeed = 'local';
   private faction: GhostFaction = GHOST_FACTIONS[0];
   private nextWaveIndex = 0;
   private nextEnemyId = 1;
@@ -66,7 +65,6 @@ export class WaveSpawner {
     this.mode = mode;
     this.runEndSeconds = Number.isFinite(runEndSeconds) ? runEndSeconds : DEFAULT_RUN_SECONDS;
     this.provinceId = provinceId;
-    this.daySeed = daySeed;
     const seed = hashString(`${mode}|${provinceId}|${daySeed}`);
     this.randomState = seed || 1;
     this.faction = GHOST_FACTIONS[seed % GHOST_FACTIONS.length];
@@ -130,7 +128,7 @@ export class WaveSpawner {
         id: `ghost-${this.faction.id}-${this.nextEnemyId++}`,
         wave: waveIndex + 1,
         kind,
-        lane: index % 3 === 0 ? lane : lane === 'left' ? 'right' : 'left',
+        lane: index % 2 === 0 ? lane : lane === 'left' ? 'right' : 'left',
         hp: Math.round(template.hp * tutorialScale * warmupScale * pressureScale),
         damage: Math.round(template.damage * tutorialScale * warmupScale * pressureScale),
         attackInterval: template.attackInterval,
