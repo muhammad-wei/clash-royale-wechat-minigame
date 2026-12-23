@@ -7,9 +7,20 @@
   "scripts": {
     "dev": "echo 'Open index.html in a browser, or import the folder into WeChat DevTools'",
     "test": "node test_headless.mjs",
-    "check": "node --check src/adapter.js && node --check src/ai.js && node --check src/cards.js && node --check src/engine.js && node --check src/ui.js && node --check src/world.js && node --check test_headless.mjs",
+    "check:js": "node --check src/adapter.js && node --check src/ai.js && node --check src/cards.js && node --check src/engine.js && node --check src/ui.js && node --check src/world.js && node --check test_headless.mjs",
+    "typecheck:cocos": "tsc --noEmit -p cocos/tsconfig.json",
+    "check": "npm run check:js && npm run typecheck:cocos",
     "lint": "npm run check"
   },
-  "keywords": ["wechat", "minigame", "strategy", "canvas", "lane-battler"],
-  "license": "MIT"
+  "keywords": [
+    "wechat",
+    "minigame",
+    "strategy",
+    "canvas",
+    "lane-battler"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
 }
