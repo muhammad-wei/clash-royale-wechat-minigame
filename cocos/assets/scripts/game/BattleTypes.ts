@@ -87,6 +87,7 @@ export type BattleEvent =
   | { type: 'overdrive-expired' }
   | { type: 'tower-damaged'; towerId: BattleTower['id']; hp: number; maxHp: number }
   | { type: 'unit-deployed'; cardId: string; lane: LaneId }
+  | { type: 'tactical-slot-unlocked'; cardId: string }
   | { type: 'stage-changed'; stage: 'warmup' | 'choke-point' }
   | { type: 'match-ended'; result: BattleResult };
 
