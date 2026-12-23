@@ -77,7 +77,14 @@ These are logical keys, not existing art files. Add the actual Prefabs/Sprites/A
           }
         });
 
-        this.battle.startTutorial();
+        if (!this.battle.tutorialCompleted) {
+          this.battle.startTutorial();
+        } else if (this.battle.provinceId === 'unassigned') {
+          // Returning player who has not selected a province yet.
+          // Open the province picker directly.
+        } else {
+          // Returning player: open the home/menu scene, not the tutorial again.
+        }
       }
 
       update(dt: number) {
@@ -136,6 +143,9 @@ ProvinceLeaderboard stores the player's contribution only on the current device 
 From the repository root, run:
 
     npm install
-    npm run typecheck:cocos
+    npm run check
+    npm test
+
+GitHub Actions are intentionally not used in this project workflow; these checks are run locally.
 
 The Cocos Creator editor remains the source of truth for the final platform build. A passing TypeScript check does not replace WeChat DevTools and physical-device testing.
