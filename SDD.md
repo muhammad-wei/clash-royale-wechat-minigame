@@ -69,7 +69,7 @@ Owns all simulation state:
 - Card deployment from the normal hand or bonus reserve slot, lane spells, structure immobility, tower damage, result chest and one-time reward flags.
 - Pause/resume semantics. Simulation time only advances in tutorial/battle phases.
 
-The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates.
+The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates. Battle rules advance at a fixed 1/60-second step with bounded catch-up; renderer frame rate does not directly control combat step size.
 
 The tutorial is 45 seconds and guaranteed to clear: enemy waves cannot destroy tutorial towers. It grants its starter chest once and transitions to province selection. The regular defensive run begins after selection and lasts 150 seconds by default. Stage 2 begins at 60 seconds into that run.
 
