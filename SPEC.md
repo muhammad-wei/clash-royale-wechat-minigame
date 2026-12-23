@@ -170,7 +170,7 @@ Acceptance:
 - Tutorial completes at 45 seconds and awards its chest once only.
 - Selecting a province starts a standard run and selects a deterministic local ghost faction.
 - Exactly two lanes and two bridge definitions are exposed to the Cocos renderer.
-- Standard run duration is 91–179 seconds, default 150 seconds.
+- Scheduled run timer is 91–179 seconds, default 150 seconds; King Tower destruction can end a loss earlier.
 - Choke-point event fires at exactly 60 simulation seconds.
 - Pause freezes elapsed time, wave spawner, energy and all combat.
 - Tower damage, Princess-to-King targeting, King defeat, and victory-on-survival work.
