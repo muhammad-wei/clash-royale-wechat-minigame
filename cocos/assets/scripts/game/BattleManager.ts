@@ -1,0 +1,604 @@
+/**
+ * BattleManager — deterministic, offline-first two-lane defense simulation.
+ *
+ * Cocos integration:
+ *   @property({ type: Node }) leftLaneRoot: Node = null!;
+ *   @property({ type: Node }) rightLaneRoot: Node = null!;
+ *   @property({ type: Prefab }) enemyPrefab: Prefab = null!;
+ *
+ * In update(dt), call battleManager.update(dt), then render its snapshot into
+ * your Cocos Nodes/Sprites. Prefab references are intentionally scene-owned.
+ */
+
+import { CARD_BY_ID, MYTHIC_HAND_IDS, STARTER_DECK_IDS, type CardDefinition } from './DeckAndCardData';
+import { WaveSpawner } from './WaveSpawner';
+import type {
+  BattleChest,
+  BattleEvent,
+  BattleEventListener,
+  BattlePhase,
+  BattleResult,
+  BattleTower,
+  CombatUnit,
+  EnemySpawn,
+  LaneId,
+} from './BattleTypes';
+
+export interface BattleManagerOptions {
+  /** Standard defense runs are 150 seconds; accepted range is 90–180 seconds. */
+  runDurationSeconds?: number;
+  energyRegenerationPerSecond?: number;
+  /** Optional local persistence adapter, e.g. Cocos sys.localStorage. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+}
+
+const TUTORIAL_SECONDS = 45;
+const STAGE_TWO_START_SECONDS = 60;
+const DEFAULT_RUN_SECONDS = 150;
+const ENERGY_CAP = 10;
+const STARTING_ENERGY = 4;
+const LAST_STAND_THRESHOLD = 0.15;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function localDayKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export class BattleManager {
+  private readonly waveSpawner = new WaveSpawner();
+  private readonly listeners = new Set<BattleEventListener>();
+  private readonly storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  private readonly runDurationSeconds: number;
+  private readonly baseEnergyRegen: number;
+
+  phase: BattlePhase = 'idle';
+  elapsedSeconds = 0;
+  energy = STARTING_ENERGY;
+  readonly energyCap = ENERGY_CAP;
+  provinceId = 'unassigned';
+  currentGhostFaction = '';
+  currentStage: 'warmup' | 'choke-point' = 'warmup';
+
+  readonly towers: BattleTower[] = [];
+  readonly playerUnits: CombatUnit[] = [];
+  readonly enemyUnits: CombatUnit[] = [];
+  hand: string[] = [];
+  tacticalSlotUnlocked = false;
+  tutorialCompleted = false;
+  walletGold = 0;
+  walletCardShards = 0;
+
+  private pausedFrom: 'tutorial' | 'battle' | null = null;
+  private nextEntityId = 1;
+  private deckCursor = 4;
+  private readonly deck = [...STARTER_DECK_IDS];
+  private overdriveEndsAt = 0;
+  private overdriveUsed = false;
+  private lastStandOffered = false;
+  private lastStandUsed = false;
+  private mythicDropUsed = false;
+  private resultChestClaimed = false;
+  private tutorialChestClaimed = false;
+  private chestMultiplier: 1 | 3 = 1;
+
+  constructor(options: BattleManagerOptions = {}) {
+    const requestedDuration = options.runDurationSeconds ?? DEFAULT_RUN_SECONDS;
+    this.runDurationSeconds = clamp(requestedDuration, 90, 180);
+    this.baseEnergyRegen = Math.max(0.1, options.energyRegenerationPerSecond ?? 0.72);
+    this.storage = options.storage;
+    this.resetBattleState();
+  }
+
+  onEvent(listener: BattleEventListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(event: BattleEvent): void {
+    for (const listener of this.listeners) listener(event);
+  }
+
+  /** Begin the one-time, 45-second guaranteed-clear tutorial skirmish. */
+  startTutorial(): void {
+    this.resetBattleState();
+    this.phase = 'tutorial';
+    this.elapsedSeconds = 0;
+    this.waveSpawner.start('tutorial');
+  }
+
+  /**
+   * Province/city choice is local to this device. The selected ID seeds a
+   * deterministic rival faction; it does not create a real shared ranking.
+   */
+  selectProvince(provinceId: string): void {
+    const cleanId = provinceId.trim().slice(0, 48);
+    if (!cleanId) throw new Error('A province/city identifier is required.');
+    this.provinceId = cleanId;
+    this.storage?.setItem('lane-strategy:province', cleanId);
+  }
+
+  /** Start the full 150-second (configurable 90–180s) defensive run. */
+  startDefenseRun(provinceId?: string, daySeed = localDayKey()): void {
+    if (!this.tutorialCompleted && !this.tutorialChestClaimed) {
+      throw new Error('Complete the 45-second tutorial before starting Stage 2.');
+    }
+    if (provinceId) this.selectProvince(provinceId);
+    if (this.provinceId === 'unassigned') {
+      throw new Error('Select a province/city allegiance before Stage 2.');
+    }
+
+    this.resetBattleState();
+    this.phase = 'battle';
+    this.elapsedSeconds = 0;
+    this.waveSpawner.start('siege', this.provinceId, daySeed);
+    this.currentGhostFaction = this.waveSpawner.ghostFactionLabel;
+    this.emit({
+      type: 'siege-started',
+      provinceId: this.provinceId,
+      ghostFaction: this.currentGhostFaction,
+    });
+    this.emit({ type: 'stage-changed', stage: 'warmup' });
+  }
+
+  private resetBattleState(): void {
+    this.elapsedSeconds = 0;
+    this.energy = STARTING_ENERGY;
+    this.playerUnits.length = 0;
+    this.enemyUnits.length = 0;
+    this.towers.length = 0;
+    this.towers.push(
+      this.makeTower('princess-left', 'left', 1600, 58),
+      this.makeTower('princess-right', 'right', 1600, 58),
+      this.makeTower('king', 'center', 3000, 82),
+    );
+    this.hand = this.deck.slice(0, 4);
+    this.deckCursor = 4;
+    this.pausedFrom = null;
+    this.overdriveEndsAt = 0;
+    this.overdriveUsed = false;
+    this.lastStandOffered = false;
+    this.lastStandUsed = false;
+    this.mythicDropUsed = false;
+    this.resultChestClaimed = false;
+    this.chestMultiplier = 1;
+    this.tacticalSlotUnlocked = false;
+    this.nextEntityId = 1;
+  }
+
+  private makeTower(
+    id: BattleTower['id'],
+    lane: BattleTower['lane'],
+    hp: number,
+    attackDamage: number,
+  ): BattleTower {
+    return {
+      id,
+      lane,
+      hp,
+      maxHp: hp,
+      attackDamage,
+      attackInterval: id === 'king' ? 1.1 : 1.25,
+      attackCooldown: 0,
+      attackRange: 0.28,
+      alive: true,
+    };
+  }
+
+  update(deltaSeconds: number): void {
+    if (this.phase !== 'tutorial' && this.phase !== 'battle') return;
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+
+    // Prevent a resume/background frame from simulating a huge time jump.
+    const dt = Math.min(deltaSeconds, 0.1);
+    this.elapsedSeconds += dt;
+
+    if (this.phase === 'tutorial') {
+      this.waveSpawner.update(this.elapsedSeconds, (spawn) => this.addEnemy(spawn));
+      this.tickFriendlyUnits(dt, true);
+      this.tickEnemyUnits(dt, true);
+      this.tickTowerAttacks(dt, true);
+
+      if (this.elapsedSeconds >= TUTORIAL_SECONDS) {
+        this.completeTutorial();
+      }
+      return;
+    }
+
+    if (this.currentStage === 'warmup' && this.elapsedSeconds >= STAGE_TWO_START_SECONDS) {
+      this.currentStage = 'choke-point';
+      this.emit({ type: 'stage-changed', stage: 'choke-point' });
+    }
+
+    this.waveSpawner.update(this.elapsedSeconds, (spawn) => this.addEnemy(spawn));
+    this.tickEnergy(dt);
+    this.tickFriendlyUnits(dt, false);
+    this.tickEnemyUnits(dt, false);
+    this.tickTowerAttacks(dt, false);
+    this.removeDeadUnits();
+
+    if (this.phase !== 'battle') return;
+    if (this.elapsedSeconds >= this.runDurationSeconds) {
+      this.finishRun(this.getTower('king').hp > 0 ? 'victory' : 'defeat');
+    }
+  }
+
+  private completeTutorial(): void {
+    if (this.phase !== 'tutorial') return;
+    this.phase = 'intermission';
+    this.tutorialCompleted = true;
+    this.enemyUnits.length = 0;
+    this.playerUnits.length = 0;
+
+    const alreadyGranted = this.storage?.getItem('lane-strategy:tutorial-chest') === '1';
+    if (!alreadyGranted && !this.tutorialChestClaimed) {
+      this.walletGold += 100;
+      this.walletCardShards += 10;
+      this.storage?.setItem('lane-strategy:tutorial-chest', '1');
+      this.tutorialChestClaimed = true;
+    }
+    this.emit({
+      type: 'tutorial-completed',
+      starterChest: { gold: 100, cardShards: 10, multiplier: 1 },
+    });
+    this.emit({ type: 'province-selection-required' });
+  }
+
+  private addEnemy(spawn: EnemySpawn): void {
+    this.enemyUnits.push({
+      id: this.nextEntityId++,
+      side: 'enemy',
+      lane: spawn.lane,
+      role: spawn.kind === 'siege' ? 'melee' : 'melee',
+      hp: spawn.hp,
+      maxHp: spawn.hp,
+      damage: spawn.damage,
+      attackInterval: spawn.attackInterval,
+      attackCooldown: 0,
+      attackRange: spawn.attackRange,
+      moveSpeed: spawn.moveSpeed,
+      progress: 0.03,
+      isBuilding: false,
+      isDead: false,
+    });
+
+    // Emit once for each wave is handled by the caller through this counter.
+    // Count is intentionally derived from same-tick spawned enemies.
+    const waveUnits = this.enemyUnits.filter((unit) => !unit.isDead);
+    const waveCount = waveUnits.length;
+    if (spawn.id.endsWith('-1')) {
+      this.emit({
+        type: 'wave-spawned',
+        wave: spawn.wave,
+        count: waveCount,
+        elite: spawn.elite,
+        ghostFaction: spawn.ghostFaction,
+      });
+    }
+  }
+
+  private tickEnergy(dt: number): void {
+    const multiplier = this.elapsedSeconds < this.overdriveEndsAt ? 2 : 1;
+    if (this.overdriveEndsAt > 0 && multiplier === 1) {
+      this.overdriveEndsAt = 0;
+      this.emit({ type: 'overdrive-expired' });
+    }
+    this.energy = Math.min(this.energyCap, this.energy + this.baseEnergyRegen * multiplier * dt);
+  }
+
+  deployCard(cardId: string, lane: LaneId): boolean {
+    if (this.phase !== 'battle') return false;
+    const card: CardDefinition | undefined = CARD_BY_ID.get(cardId);
+    if (!card || this.energy < card.cost) return false;
+
+    if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
+      for (const enemy of this.enemyUnits) {
+        if (enemy.isDead || enemy.lane !== lane) continue;
+        if (enemy.progress >= 0.03 && enemy.progress <= 0.98) {
+          enemy.hp -= card.effect.damage;
+          if (enemy.hp <= 0) enemy.isDead = true;
+        }
+      }
+    } else if (card.stats) {
+      const unit: CombatUnit = {
+        id: this.nextEntityId++,
+        cardId: card.id,
+        side: 'player',
+        lane,
+        role: card.stats.role,
+        hp: card.stats.hp,
+        maxHp: card.stats.hp,
+        damage: card.stats.damage,
+        attackInterval: card.stats.attackInterval,
+        attackCooldown: 0,
+        attackRange: card.stats.attackRange,
+        moveSpeed: card.stats.moveSpeed,
+        progress: card.stats.role === 'building' ? 0.83 : 0.88,
+        splashRadius: card.stats.splashRadius,
+        towerDamageMultiplier: card.stats.towerDamageMultiplier,
+        isBuilding: card.kind === 'building',
+        isDead: false,
+      };
+      this.playerUnits.push(unit);
+    } else {
+      return false;
+    }
+
+    this.energy = Math.max(0, this.energy - card.cost);
+    const handIndex = this.hand.indexOf(cardId);
+    if (handIndex >= 0) this.hand.splice(handIndex, 1);
+    this.hand.push(this.drawNextCard());
+    this.emit({ type: 'unit-deployed', cardId, lane });
+    return true;
+  }
+
+  private drawNextCard(): string {
+    const cardId = this.deck[this.deckCursor % this.deck.length];
+    this.deckCursor++;
+    return cardId;
+  }
+
+  private tickFriendlyUnits(dt: number, tutorial: boolean): void {
+    for (const unit of this.playerUnits) {
+      if (unit.isDead) continue;
+      unit.attackCooldown = Math.max(0, unit.attackCooldown - dt);
+      const target = this.findNearestEnemy(unit.lane, unit.progress, unit.attackRange);
+      if (target) {
+        if (unit.attackCooldown <= 0) {
+          unit.attackCooldown = unit.attackInterval;
+          this.damageEnemy(target, unit.damage, unit.splashRadius);
+        }
+      } else if (!unit.isBuilding) {
+        unit.progress = Math.max(0.02, unit.progress - unit.moveSpeed * dt);
+      }
+    }
+    if (tutorial) this.removeDeadUnits();
+  }
+
+  private tickEnemyUnits(dt: number, tutorial: boolean): void {
+    for (const enemy of this.enemyUnits) {
+      if (enemy.isDead) continue;
+      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+      const defender = this.findNearestFriendly(enemy.lane, enemy.progress, enemy.attackRange);
+      if (defender) {
+        if (enemy.attackCooldown <= 0) {
+          enemy.attackCooldown = enemy.attackInterval;
+          defender.hp -= enemy.damage;
+          if (defender.hp <= 0) defender.isDead = true;
+        }
+        continue;
+      }
+
+      enemy.progress = Math.min(1, enemy.progress + enemy.moveSpeed * dt);
+      if (enemy.progress >= 0.97) {
+        if (tutorial) {
+          // Tutorial skirmish is scripted as a guaranteed clear.
+          enemy.isDead = true;
+          continue;
+        }
+        const targetTower = this.getLaneTargetTower(enemy.lane);
+        if (targetTower && enemy.attackCooldown <= 0) {
+          enemy.attackCooldown = enemy.attackInterval;
+          this.damageTower(targetTower, enemy.damage);
+        }
+      }
+    }
+  }
+
+  private tickTowerAttacks(dt: number, tutorial: boolean): void {
+    for (const tower of this.towers) {
+      if (!tower.alive) continue;
+      tower.attackCooldown = Math.max(0, tower.attackCooldown - dt);
+      if (tower.attackCooldown > 0) continue;
+
+      const candidates = this.enemyUnits.filter((enemy) => {
+        if (enemy.isDead || enemy.lane !== (tower.lane === 'center' ? enemy.lane : tower.lane)) return false;
+        return enemy.progress >= 0.68;
+      });
+      if (candidates.length === 0) continue;
+      candidates.sort((a, b) => b.progress - a.progress);
+      const target = candidates[0];
+      tower.attackCooldown = tower.attackInterval;
+      this.damageEnemy(target, tower.attackDamage);
+    }
+    if (tutorial) this.removeDeadUnits();
+  }
+
+  private findNearestEnemy(lane: LaneId, progress: number, range: number): CombatUnit | undefined {
+    return this.enemyUnits
+      .filter((enemy) => !enemy.isDead && enemy.lane === lane && Math.abs(enemy.progress - progress) <= range)
+      .sort((a, b) => Math.abs(a.progress - progress) - Math.abs(b.progress - progress))[0];
+  }
+
+  private findNearestFriendly(lane: LaneId, progress: number, range: number): CombatUnit | undefined {
+    return this.playerUnits
+      .filter((unit) => !unit.isDead && unit.lane === lane && Math.abs(unit.progress - progress) <= range)
+      .sort((a, b) => Math.abs(a.progress - progress) - Math.abs(b.progress - progress))[0];
+  }
+
+  private damageEnemy(target: CombatUnit, damage: number, splashRadius = 0): void {
+    const multiplier = target.role === 'building' ? 1 : 1;
+    target.hp -= damage * multiplier;
+    if (splashRadius > 0) {
+      for (const nearby of this.enemyUnits) {
+        if (nearby === target || nearby.isDead || nearby.lane !== target.lane) continue;
+        if (Math.abs(nearby.progress - target.progress) <= splashRadius) {
+          nearby.hp -= damage * 0.45;
+          if (nearby.hp <= 0) nearby.isDead = true;
+        }
+      }
+    }
+    if (target.hp <= 0) target.isDead = true;
+  }
+
+  private getLaneTargetTower(lane: LaneId): BattleTower {
+    const princess = this.towers.find((tower) => tower.id === (lane === 'left' ? 'princess-left' : 'princess-right'));
+    if (princess?.alive) return princess;
+    return this.getTower('king');
+  }
+
+  private getTower(id: BattleTower['id']): BattleTower {
+    const tower = this.towers.find((item) => item.id === id);
+    if (!tower) throw new Error(`Tower ${id} is missing from the battle state.`);
+    return tower;
+  }
+
+  private damageTower(tower: BattleTower, damage: number): void {
+    if (!tower.alive || this.phase !== 'battle') return;
+    tower.hp = Math.max(0, tower.hp - damage);
+    if (tower.hp <= 0) {
+      tower.alive = false;
+      if (tower.id === 'king') {
+        this.finishRun('defeat');
+        return;
+      }
+    }
+    this.emit({ type: 'tower-damaged', towerId: tower.id, hp: tower.hp, maxHp: tower.maxHp });
+
+    if (tower.id === 'king' && tower.hp > 0 && tower.hp / tower.maxHp <= LAST_STAND_THRESHOLD
+      && !this.lastStandOffered && !this.lastStandUsed) {
+      this.lastStandOffered = true;
+      this.pause();
+      this.emit({ type: 'last-stand-offer', kingHpRatio: tower.hp / tower.maxHp });
+    }
+  }
+
+  private removeDeadUnits(): void {
+    for (let index = this.enemyUnits.length - 1; index >= 0; index--) {
+      if (this.enemyUnits[index].isDead) this.enemyUnits.splice(index, 1);
+    }
+    for (let index = this.playerUnits.length - 1; index >= 0; index--) {
+      if (this.playerUnits[index].isDead) this.playerUnits.splice(index, 1);
+    }
+  }
+
+  pause(): boolean {
+    if (this.phase !== 'battle' && this.phase !== 'tutorial') return false;
+    this.pausedFrom = this.phase;
+    this.phase = 'paused';
+    return true;
+  }
+
+  resume(): boolean {
+    if (this.phase !== 'paused' || !this.pausedFrom) return false;
+    this.phase = this.pausedFrom;
+    this.pausedFrom = null;
+    return true;
+  }
+
+  applyLastStandRevive(): boolean {
+    if (this.phase !== 'paused' || !this.lastStandOffered || this.lastStandUsed) return false;
+    this.enemyUnits.length = 0;
+    const king = this.getTower('king');
+    king.hp = Math.max(king.hp, king.maxHp * 0.5);
+    king.alive = true;
+    this.lastStandUsed = true;
+    this.resume();
+    return true;
+  }
+
+  activateOverdrive(): boolean {
+    if (this.phase !== 'battle' && this.phase !== 'paused') return false;
+    if (this.overdriveUsed) return false;
+    this.overdriveUsed = true;
+    this.overdriveEndsAt = this.elapsedSeconds + 45;
+    if (this.phase === 'paused') this.resume();
+    return true;
+  }
+
+  activateEmergencyMythicDrop(): boolean {
+    if (this.phase !== 'battle' && this.phase !== 'paused') return false;
+    if (this.mythicDropUsed) return false;
+    this.mythicDropUsed = true;
+    this.hand = [...MYTHIC_HAND_IDS];
+    if (this.phase === 'paused') this.resume();
+    return true;
+  }
+
+  /** A non-share-gated session slot; unlock it through a gameplay objective. */
+  unlockTacticalSlotFromObjective(): boolean {
+    if (this.phase !== 'battle' || this.tacticalSlotUnlocked) return false;
+    this.tacticalSlotUnlocked = true;
+    return true;
+  }
+
+  private finishRun(kind: 'victory' | 'defeat' | 'draw'): void {
+    if (this.phase === 'result') return;
+    this.phase = 'result';
+    const remainingTowers = this.towers.filter((tower) => tower.alive).length;
+    const baseChest = kind === 'victory'
+      ? { gold: 60, cardShards: 6, multiplier: 1 as const }
+      : { gold: 20, cardShards: 2, multiplier: 1 as const };
+    const result: BattleResult = {
+      kind,
+      elapsedSeconds: this.elapsedSeconds,
+      towersRemaining: remainingTowers,
+      chest: baseChest,
+    };
+    this.emit({ type: 'match-ended', result });
+  }
+
+  /** Called only after AdManager confirms a completed rewarded view/pass. */
+  claimResultChest(multiplier: 1 | 3): BattleChest | null {
+    if (this.phase !== 'result' || this.resultChestClaimed) return null;
+    this.resultChestClaimed = true;
+    this.chestMultiplier = multiplier;
+    const base = this.towers.filter((tower) => tower.alive).length > 0
+      ? { gold: 60, cardShards: 6 }
+      : { gold: 20, cardShards: 2 };
+    const chest: BattleChest = {
+      gold: base.gold * multiplier,
+      cardShards: base.cardShards * multiplier,
+      multiplier,
+    };
+    this.walletGold += chest.gold;
+    this.walletCardShards += chest.cardShards;
+    return chest;
+  }
+
+  private getAlivePrincessCount(): number {
+    return this.towers.filter((tower) => tower.id !== 'king' && tower.alive).length;
+  }
+
+  getSnapshot(): {
+    phase: BattlePhase;
+    elapsedSeconds: number;
+    durationSeconds: number;
+    stage: 'warmup' | 'choke-point';
+    energy: number;
+    energyCap: number;
+    towers: readonly BattleTower[];
+    playerUnits: readonly CombatUnit[];
+    enemyUnits: readonly CombatUnit[];
+    hand: readonly string[];
+    ghostFaction: string;
+    provinceId: string;
+    tutorialCompleted: boolean;
+    tacticalSlotUnlocked: boolean;
+    alivePrincessTowers: number;
+  } {
+    return {
+      phase: this.phase,
+      elapsedSeconds: this.elapsedSeconds,
+      durationSeconds: this.phase === 'tutorial' || this.phase === 'intermission'
+        ? TUTORIAL_SECONDS : this.runDurationSeconds,
+      stage: this.currentStage,
+      energy: this.energy,
+      energyCap: this.energyCap,
+      towers: this.towers,
+      playerUnits: this.playerUnits,
+      enemyUnits: this.enemyUnits,
+      hand: this.hand,
+      ghostFaction: this.currentGhostFaction,
+      provinceId: this.provinceId,
+      tutorialCompleted: this.tutorialCompleted,
+      tacticalSlotUnlocked: this.tacticalSlotUnlocked,
+      alivePrincessTowers: this.getAlivePrincessCount(),
+    };
+  }
+}
