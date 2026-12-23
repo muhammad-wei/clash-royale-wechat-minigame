@@ -228,7 +228,7 @@ export class BattleSceneController extends Component {
       this.label('last-stand-title', '主城危急！', 0, 80, 28, new Color(255, 178, 140)); used.add('last-stand-title');
       this.label('last-stand-copy', '可继续战斗，或选择不复活', 0, 30, 19); used.add('last-stand-copy');
       this.box(-120, -45, 240, 62, new Color(74, 125, 104), 12);
-      this.label('last-stand-button', '继续战斗', 0, -14, 20); used.add('last-stand-button');
+      this.label('last-stand-button', '不复活，继续', 0, -14, 20); used.add('last-stand-button');
     }
 
     if (snapshot.phase === 'result') {
