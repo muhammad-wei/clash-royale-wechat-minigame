@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "echo 'Open index.html in a browser, or import the folder into WeChat DevTools'",
     "test": "node test_headless.mjs",
-    "check": "node --check src/adapter.js && node --check src/ai.js && node --check src/cards.js && node --check src/engine.js && node --check src/ui.js && node --check src/world.js",
+    "check": "node --check src/adapter.js && node --check src/ai.js && node --check src/cards.js && node --check src/engine.js && node --check src/ui.js && node --check src/world.js && node --check test_headless.mjs",
     "lint": "npm run check"
   },
   "keywords": ["wechat", "minigame", "strategy", "canvas", "lane-battler"],
