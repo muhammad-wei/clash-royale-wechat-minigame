@@ -6,11 +6,13 @@
   "type": "module",
   "scripts": {
     "dev": "echo 'Open index.html in a browser, or import the folder into WeChat DevTools'",
-    "test": "node test_headless.mjs",
+    "test": "npm run test:legacy && npm run test:cocos",
     "check:js": "node --check src/adapter.js && node --check src/ai.js && node --check src/cards.js && node --check src/engine.js && node --check src/ui.js && node --check src/world.js && node --check test_headless.mjs",
     "typecheck:cocos": "tsc --noEmit -p cocos/tsconfig.json",
     "check": "npm run check:js && npm run typecheck:cocos",
-    "lint": "npm run check"
+    "lint": "npm run check",
+    "test:legacy": "node test_headless.mjs",
+    "test:cocos": "tsx --test cocos/tests/game.test.ts"
   },
   "keywords": [
     "wechat",
@@ -21,6 +23,7 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "tsx": "^4.19.2"
   }
 }
