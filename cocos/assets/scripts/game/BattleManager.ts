@@ -99,7 +99,8 @@ export class BattleManager {
   constructor(options: BattleManagerOptions = {}) {
     const requestedDuration = options.runDurationSeconds ?? DEFAULT_RUN_SECONDS;
     this.runDurationSeconds = clamp(Number.isFinite(requestedDuration) ? requestedDuration : DEFAULT_RUN_SECONDS, 91, 179);
-    this.baseEnergyRegen = Math.max(0.1, options.energyRegenerationPerSecond ?? 0.72);
+    const requestedRegen = options.energyRegenerationPerSecond ?? 0.72;
+    this.baseEnergyRegen = Number.isFinite(requestedRegen) ? Math.max(0.1, requestedRegen) : 0.72;
     this.storage = options.storage;
     this.walletGold = this.readStoredNumber('lane-strategy:wallet-gold');
     this.walletCardShards = this.readStoredNumber('lane-strategy:wallet-shards');
@@ -135,7 +136,7 @@ export class BattleManager {
     const cleanId = provinceId.trim().slice(0, 48);
     if (!cleanId) throw new Error('A province/city identifier is required.');
     this.provinceId = cleanId;
-    this.storage?.setItem('lane-strategy:province', cleanId);
+    this.safeWrite('lane-strategy:province', cleanId);
   }
 
   /** Start the full 150-second (configurable 90–180s) defensive run. */
@@ -151,7 +152,7 @@ export class BattleManager {
     this.resetBattleState();
     this.phase = 'battle';
     this.elapsedSeconds = 0;
-    this.waveSpawner.start('siege', this.provinceId, daySeed);
+    this.waveSpawner.start('siege', this.provinceId, daySeed, this.runDurationSeconds);
     this.currentGhostFaction = this.waveSpawner.ghostFactionLabel;
     this.emit({
       type: 'siege-started',
@@ -250,7 +251,7 @@ export class BattleManager {
     if (this.phase !== 'tutorial') return;
     this.phase = 'intermission';
     this.tutorialCompleted = true;
-    this.storage?.setItem('lane-strategy:tutorial-completed', '1');
+    this.safeWrite('lane-strategy:tutorial-completed', '1');
     this.enemyUnits.length = 0;
     this.playerUnits.length = 0;
 
@@ -261,7 +262,7 @@ export class BattleManager {
       this.walletGold += starterChest.gold;
       this.walletCardShards += starterChest.cardShards;
       this.persistWallet();
-      this.storage?.setItem('lane-strategy:tutorial-chest', '1');
+      this.safeWrite('lane-strategy:tutorial-chest', '1');
       this.tutorialChestClaimed = true;
     } else {
       this.tutorialChestClaimed = true;
@@ -279,13 +280,17 @@ export class BattleManager {
     }
   }
 
-  private persistWallet(): void {
+  private safeWrite(key: string, value: string): void {
     try {
-      this.storage?.setItem('lane-strategy:wallet-gold', String(this.walletGold));
-      this.storage?.setItem('lane-strategy:wallet-shards', String(this.walletCardShards));
+      this.storage?.setItem(key, value);
     } catch {
       // Local progression must never block a match.
     }
+  }
+
+  private persistWallet(): void {
+    this.safeWrite('lane-strategy:wallet-gold', String(this.walletGold));
+    this.safeWrite('lane-strategy:wallet-shards', String(this.walletCardShards));
   }
 
   private addEnemy(spawn: EnemySpawn): void {
@@ -332,9 +337,13 @@ export class BattleManager {
     if (!card || this.energy < card.cost) return false;
 
     if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
-      for (const enemy of this.enemyUnits) {
-        if (enemy.isDead || enemy.lane !== lane) continue;
-        if (enemy.progress >= 0.03 && enemy.progress <= 0.98) {
+      const laneTargets = this.enemyUnits
+        .filter((enemy) => !enemy.isDead && enemy.lane === lane)
+        .sort((a, b) => b.progress - a.progress);
+      const impactCenter = laneTargets[0]?.progress;
+      if (impactCenter !== undefined) {
+        for (const enemy of laneTargets) {
+          if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
           enemy.hp -= card.effect.damage;
           if (enemy.hp <= 0) enemy.isDead = true;
         }
@@ -433,8 +442,9 @@ export class BattleManager {
       if (tower.attackCooldown > 0) continue;
 
       const candidates = this.enemyUnits.filter((enemy) => {
-        if (enemy.isDead || enemy.lane !== (tower.lane === 'center' ? enemy.lane : tower.lane)) return false;
-        return enemy.progress >= 0.68;
+        if (enemy.isDead) return false;
+        if (tower.lane !== 'center' && enemy.lane !== tower.lane) return false;
+        return enemy.progress >= 1 - tower.attackRange;
       });
       if (candidates.length === 0) continue;
       candidates.sort((a, b) => b.progress - a.progress);
@@ -458,8 +468,7 @@ export class BattleManager {
   }
 
   private damageEnemy(target: CombatUnit, damage: number, splashRadius = 0): void {
-    const multiplier = target.role === 'building' ? 1 : 1;
-    target.hp -= damage * multiplier;
+    target.hp -= damage;
     if (splashRadius > 0) {
       for (const nearby of this.enemyUnits) {
         if (nearby === target || nearby.isDead || nearby.lane !== target.lane) continue;
@@ -578,6 +587,10 @@ export class BattleManager {
     };
     this.lastResult = result;
     this.emit({ type: 'match-ended', result });
+  }
+
+  get canClaimResultChest(): boolean {
+    return this.phase === 'result' && !this.resultChestClaimed;
   }
 
   /** Called only after AdManager confirms a completed rewarded view/pass. */
