@@ -60,8 +60,10 @@ export class RewardedBattleHooks {
       };
     }
     const outcome = await this.ads.showRewarded('post-match-chest');
-    const multiplier = outcome.status === 'completed' ? 3 : 1;
-    return { outcome, chest: battle.claimResultChest(multiplier) };
+    if (outcome.status === 'completed') {
+      battle.authorizeTripledResultChest();
+    }
+    return { outcome, chest: battle.claimResultChest() };
   }
 
   /** Use only after an explicit user tap on a "challenge a friend" control. */
