@@ -91,7 +91,19 @@ test('invalid deployment returns card and spends no energy', () => {
   assert.equal(world.player.hand[0], 'knight');
 });
 
-// Out-of-lane drop is rejected too.
+
+test('unaffordable card cannot be deployed', () => {
+  const { engine, world } = createWorld();
+  world.player.hand = ['knight'];
+  world.player.elixir = 2;
+  const ui = new UI({ ...engine, world });
+  ui.onTouchStart([{ x: 90, y: 1200 }]);
+  ui.onTouchEnd([{ x: 250, y: 640 }]);
+  assert.equal(world.units.length, 0);
+  assert.equal(world.player.elixir, 2);
+  assert.deepEqual(world.player.hand, ['knight']);
+});
+\n// Out-of-lane drop is rejected too.
 test('drop outside lane bands is rejected', () => {
   const { engine, world } = createWorld();
   world.player.hand = ['knight'];
