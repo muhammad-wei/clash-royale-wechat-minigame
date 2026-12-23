@@ -12,7 +12,7 @@ An original two-lane, two-bridge tower-defense card battler for WeChat Mini Game
 
 The new game modules live in cocos/assets/scripts/game/:
 
-- BattleManager.ts — two-lane battle simulation, towers, units, energy, hand, pause/resume and results.
+- BattleManager.ts — fixed-60Hz two-lane battle simulation, towers, units, energy, hand, pause/resume and results.
 - WaveSpawner.ts — guaranteed-clear tutorial, 60-second choke-point waves and deterministic local ghost factions.
 - AdManager.ts — rewarded-video wrapper, completion-only grants, one daily local fallback pass and optional challenge sharing.
 - RewardedBattleHooks.ts — revive, overdrive, Mythic hand replacement and post-match chest multiplier.
