@@ -1,4 +1,4 @@
-name: Stage 1 checks
+name: Game checks
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  game-checks:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -16,7 +16,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install dependencies
+        run: npm install
       - name: Check JavaScript syntax
-        run: npm run check
-      - name: Run headless gameplay tests
+        run: npm run check:js
+      - name: Type-check Cocos TypeScript modules
+        run: npm run typecheck:cocos
+      - name: Run legacy prototype regression tests
         run: npm test
