@@ -16,8 +16,8 @@ export class RewardedBattleHooks {
     // BattleManager already pauses automatically when King HP falls below 15%.
     const outcome = await this.ads.showRewarded('last-stand-revive');
     if (outcome.status === 'completed') {
-      battle.applyLastStandRevive();
-    } else {
+      if (!battle.applyLastStandRevive()) battle.resume();
+    } else if (outcome.status !== 'busy') {
       battle.resume();
     }
     return outcome;
@@ -29,8 +29,8 @@ export class RewardedBattleHooks {
     }
     const outcome = await this.ads.showRewarded('overdrive-elixir');
     if (outcome.status === 'completed') {
-      battle.activateOverdrive();
-    } else {
+      if (!battle.activateOverdrive()) battle.resume();
+    } else if (outcome.status !== 'busy') {
       battle.resume();
     }
     return outcome;
@@ -42,8 +42,8 @@ export class RewardedBattleHooks {
     }
     const outcome = await this.ads.showRewarded('emergency-mythic-drop');
     if (outcome.status === 'completed') {
-      battle.activateEmergencyMythicDrop();
-    } else {
+      if (!battle.activateEmergencyMythicDrop()) battle.resume();
+    } else if (outcome.status !== 'busy') {
       battle.resume();
     }
     return outcome;
