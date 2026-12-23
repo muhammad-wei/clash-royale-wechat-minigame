@@ -280,14 +280,14 @@ test('rewarded ad grants only when WeChat reports isEnded true', async () => {
 
 test('skipping a rewarded video does not grant an ad reward or daily pass', async () => {
   const storage = createMemoryStorage();
-  let closeHandler: ((result?: { isEnded?: boolean }) => void) | null = null;
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
 
   const fakeAd = {
     async load() {},
     async show() {
       closeHandler?.({ isEnded: false });
     },
-    onClose(callback: (result?: { isEnded?: boolean }) => void) {
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
       closeHandler = callback;
     },
     onError() {},
@@ -302,4 +302,25 @@ test('skipping a rewarded video does not grant an ad reward or daily pass', asyn
 
   const result = await ads.showRewarded('emergency-mythic-drop');
   assert.deepEqual(result, { status: 'skipped' });
+});
+
+
+test('challenge sharing invokes WeChat share but does not verify a group share', () => {
+  const storage = createMemoryStorage();
+  let invoked = false;
+  const ads = AdManager.instance;
+  ads.configure({
+    wxApi: {
+      shareAppMessage(options) {
+        invoked = options.title === 'Defend Zhejiang';
+      },
+    },
+    storage,
+    adUnitId: 'test-ad-unit',
+  });
+  assert.equal(ads.requestChallengeShare({
+    title: 'Defend Zhejiang',
+    challengeId: 'zhejiang-2026-12-23',
+  }), true);
+  assert.equal(invoked, true);
 });
