@@ -29,7 +29,10 @@ export interface BattleManagerOptions {
   runDurationSeconds?: number;
   energyRegenerationPerSecond?: number;
   /** Optional local persistence adapter, e.g. Cocos sys.localStorage. */
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  storage?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+  };
 }
 
 const TUTORIAL_SECONDS = 45;
@@ -53,7 +56,10 @@ function localDayKey(date = new Date()): string {
 export class BattleManager {
   private readonly waveSpawner = new WaveSpawner();
   private readonly listeners = new Set<BattleEventListener>();
-  private readonly storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  private readonly storage?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+  };
   private readonly runDurationSeconds: number;
   private readonly baseEnergyRegen: number;
 
@@ -86,12 +92,17 @@ export class BattleManager {
   private resultChestClaimed = false;
   private tutorialChestClaimed = false;
   private chestMultiplier: 1 | 3 = 1;
+  private lastResult: BattleResult | null = null;
 
   constructor(options: BattleManagerOptions = {}) {
     const requestedDuration = options.runDurationSeconds ?? DEFAULT_RUN_SECONDS;
     this.runDurationSeconds = clamp(requestedDuration, 90, 180);
     this.baseEnergyRegen = Math.max(0.1, options.energyRegenerationPerSecond ?? 0.72);
     this.storage = options.storage;
+    this.tutorialCompleted = this.storage?.getItem('lane-strategy:tutorial-completed') === '1';
+    this.tutorialChestClaimed = this.storage?.getItem('lane-strategy:tutorial-chest') === '1';
+    const savedProvince = this.storage?.getItem('lane-strategy:province');
+    if (savedProvince) this.provinceId = savedProvince;
     this.resetBattleState();
   }
 
@@ -219,6 +230,7 @@ export class BattleManager {
     this.tickEnergy(dt);
     this.tickFriendlyUnits(dt, false);
     this.tickEnemyUnits(dt, false);
+    if (this.phase !== 'battle') return;
     this.tickTowerAttacks(dt, false);
     this.removeDeadUnits();
 
@@ -232,6 +244,7 @@ export class BattleManager {
     if (this.phase !== 'tutorial') return;
     this.phase = 'intermission';
     this.tutorialCompleted = true;
+    this.storage?.setItem('lane-strategy:tutorial-completed', '1');
     this.enemyUnits.length = 0;
     this.playerUnits.length = 0;
 
@@ -240,6 +253,8 @@ export class BattleManager {
       this.walletGold += 100;
       this.walletCardShards += 10;
       this.storage?.setItem('lane-strategy:tutorial-chest', '1');
+      this.tutorialChestClaimed = true;
+    } else {
       this.tutorialChestClaimed = true;
     }
     this.emit({
@@ -267,15 +282,11 @@ export class BattleManager {
       isDead: false,
     });
 
-    // Emit once for each wave is handled by the caller through this counter.
-    // Count is intentionally derived from same-tick spawned enemies.
-    const waveUnits = this.enemyUnits.filter((unit) => !unit.isDead);
-    const waveCount = waveUnits.length;
-    if (spawn.id.endsWith('-1')) {
+    if (spawn.memberIndex === 0) {
       this.emit({
         type: 'wave-spawned',
         wave: spawn.wave,
-        count: waveCount,
+        count: spawn.waveSize,
         elite: spawn.elite,
         ghostFaction: spawn.ghostFaction,
       });
@@ -362,6 +373,7 @@ export class BattleManager {
 
   private tickEnemyUnits(dt: number, tutorial: boolean): void {
     for (const enemy of this.enemyUnits) {
+      if (this.phase !== (tutorial ? 'tutorial' : 'battle')) break;
       if (enemy.isDead) continue;
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
       const defender = this.findNearestFriendly(enemy.lane, enemy.progress, enemy.attackRange);
@@ -540,6 +552,7 @@ export class BattleManager {
       towersRemaining: remainingTowers,
       chest: baseChest,
     };
+    this.lastResult = result;
     this.emit({ type: 'match-ended', result });
   }
 
@@ -548,9 +561,11 @@ export class BattleManager {
     if (this.phase !== 'result' || this.resultChestClaimed) return null;
     this.resultChestClaimed = true;
     this.chestMultiplier = multiplier;
-    const base = this.towers.filter((tower) => tower.alive).length > 0
+    const base = this.lastResult?.kind === 'victory'
       ? { gold: 60, cardShards: 6 }
-      : { gold: 20, cardShards: 2 };
+      : this.lastResult?.kind === 'draw'
+        ? { gold: 35, cardShards: 3 }
+        : { gold: 20, cardShards: 2 };
     const chest: BattleChest = {
       gold: base.gold * multiplier,
       cardShards: base.cardShards * multiplier,
