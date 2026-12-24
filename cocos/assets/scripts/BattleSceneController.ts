@@ -1129,11 +1129,12 @@ export class BattleSceneController extends Component {
         : summary.status === 'warning' ? new Color(255, 239, 205)
         : new Color(216, 244, 220);
 
-      this.box(x - 70, 445, 140, 40, panelColor, 10);
-      this.circle(x - 53, 465, 5, accent);
+      // Keep the route chips in the gap between the wave alert and phase header.
+      this.box(x - 66, 474, 132, 36, panelColor, 9);
+      this.circle(x - 49, 492, 4, accent);
       const key = 'lane-pressure-' + lane;
       this.label(key, laneName + ' · ' + statusText + ' · ' + countText,
-        x + 9, 465, 12, textColor, 116, 28);
+        x + 8, 492, 12, textColor, 110, 26);
       used.add(key);
     }
   }
