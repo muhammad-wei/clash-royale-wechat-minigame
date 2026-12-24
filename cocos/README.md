@@ -16,13 +16,13 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 
 | Module | Responsibility |
 |---|---|
-| BattleManager.ts | Simulation update, battle state, lanes, bridges, tower HP, energy, hand rotation, pause/resume, win/loss |
+| BattleManager.ts | Fixed-step simulation, two-lane combat, tower HP, energy/hand cycle, unit squads, delayed projectile impacts, pause/resume, win/loss and timed status effects |
 | WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions; siege enemies use ranged attacks and distinct enemy-kind identities |
 | AdManager.ts | Rewarded-video lifecycle, completion-only grants, one daily local fallback pass, optional share invocation |
 | RewardedBattleHooks.ts | Maps rewarded placements to revive, overdrive, Mythic hand replacement and chest multiplier |
-| DeckAndCardData.ts | Typed 12-card catalogue, 8-card baseline deck, Mythic options and JSON-schema-like validation contract |
+| DeckAndCardData.ts | Typed 12-card catalogue, 8-card baseline deck, unit-count squads, on-hit effects (including Frost Turret slow), Mythic options and JSON-schema-like validation contract |
 | ProvinceLeaderboard.ts | Local device contribution points and clearly labelled simulated rival scores |
-| BattleTypes.ts | Shared state/event contracts and 2-bridge board layout |
+| BattleTypes.ts | Shared state/event contracts for projectile launch, confirmed impact, unit death, slow status and the 2-bridge board |
 
 ## Cocos scene and prefab wiring
 
@@ -178,7 +178,7 @@ The first editor screenshot exposed overlapping per-unit name labels and oversiz
 
 ### Combat event-driven presentation
 
-The simulation uses distinct typed events for projectile launch, confirmed combat impact and unit death. Ranged units and towers now enqueue deterministic projectiles with a short fixed travel time; damage is applied only when the projectile reaches a still-valid target. If the target moves during flight, the renderer tracks its current lane position. If the target dies first, the projectile fizzles without applying damage. Melee attacks remain immediate, while lane spells resolve immediately with a dedicated area-impact effect.
+The simulation uses distinct typed events for projectile launch, confirmed combat impact and unit death. Ranged units and towers now enqueue deterministic projectiles with a short fixed travel time; damage is applied only when the projectile reaches a still-valid target. If the target moves during flight, the renderer tracks its current lane position. If the target dies first, the projectile fizzles without applying damage. Melee attacks remain immediate, while lane spells resolve immediately with a dedicated area-impact effect. Siege enemies are preserved as ranged enemy units with their own crossbow silhouette; scouts, brutes and elites also carry distinct visual identity. The Spear Trio card creates three separately targetable fighters while splitting the card's total HP and damage across the group. Frost Turret attaches a timed 55% movement/attack-rate slow to its projectile; the status begins on impact, expires after its configured duration and is shown with a frost ring.
 
 `BattleSceneController` draws projectile trails/arrowheads, melee slash flashes, spell rings, confirmed impact pulses and short team-colored death bursts after defeated units are removed from the simulation.
 
@@ -187,8 +187,12 @@ The simulation uses distinct typed events for projectile launch, confirmed comba
 - The queue is cleared at the end of a match and on tutorial completion. A Last Stand pause preserves unprocessed projectiles.
 - Visual effects are time-limited and capped (48 projectiles, 48 hit effects, 24 death effects) to prevent unbounded accumulation.
 - Subtle footstep/gait motion is visual-only; it does not alter the fixed-step simulation or gameplay positions.
+- Friendly units face toward the enemy entrance and enemies face toward the defended towers; the facing transform mirrors equipment and health-bar placement.
+- The four-card hand shows affordability through dimmed styling. The extra tactical reserve slot is now a distinct selectable chip and deploys through its own `reserve` source.
 - Combat effects are driven by real simulation events, not by looping decorative animations.
 
 The repository's `cc-shim.d.ts` exists only so the engine-independent repository typecheck can resolve the Cocos module in a plain Node environment. The Cocos Creator editor supplies the real `cc` module declarations during an editor build. Do not copy the shim into a Cocos project if the editor reports duplicate declarations; the actual editor project should use its bundled Cocos typings.
+
+**Implementation note:** Terrain is cached in a static Graphics layer. Dynamic units, towers, HUD and time-limited combat effects are rendered separately; effect queues are capped to prevent unbounded growth.
 
 **Not yet verified:** Creator editor compilation, generated WeChat package, device touch scaling, rendering performance or physical-device behavior. Those require opening the project in the installed Cocos Creator version and testing through WeChat DevTools.
