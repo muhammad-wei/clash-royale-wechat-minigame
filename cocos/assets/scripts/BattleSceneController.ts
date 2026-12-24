@@ -407,7 +407,7 @@ export class BattleSceneController extends Component {
 
     const snapshot = this.battle.getSnapshot();
     this.box(-340, 520, 680, 112, new Color(16, 30, 37), 20);
-    this.label('title', 'REALM DEFENDERS', 0, 574, 30, new Color(245, 215, 153)); used.add('title');
+    this.label('title', '王国守卫', 0, 574, 30, new Color(245, 215, 153)); used.add('title');
     const phaseText = snapshot.phase === 'tutorial' ? '训练战 · 学习部署卡牌'
       : snapshot.phase === 'battle' ? (snapshot.stage === 'warmup' ? '防守战 · 预热阶段' : '防守战 · 隘口攻势')
       : snapshot.phase === 'paused' ? '战斗暂停'
