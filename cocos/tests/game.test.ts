@@ -64,6 +64,49 @@ test('tutorial supports card deployment and regenerates energy', () => {
   assert.ok(battle.energy > startingEnergy - 3);
 });
 
+test('card deployment preflight distinguishes phase, card availability and energy failures', () => {
+  const battle = new BattleManager();
+  assert.equal(battle.getCardDeploymentFailure('squire', 'left'), 'inactive-battle');
+
+  battle.startTutorial();
+  assert.equal(battle.getCardDeploymentFailure('not-a-card', 'left'), 'unknown-card');
+  assert.equal(battle.getCardDeploymentFailure('tempest-titan', 'left'), 'card-not-available');
+
+  battle.hand[0] = 'squire';
+  battle.energy = 2;
+  const handBefore = [...battle.hand];
+  assert.equal(battle.getCardDeploymentFailure('squire', 'left'), 'insufficient-energy');
+  assert.equal(battle.deployCard('squire', 'left'), false);
+  assert.equal(battle.energy, 2, 'a rejected deployment must not spend energy');
+  assert.deepEqual(battle.hand, handBefore, 'a rejected deployment must not rotate the hand');
+
+  battle.energy = 3;
+  assert.equal(battle.getCardDeploymentFailure('squire', 'left'), null);
+  assert.equal(battle.deployCard('squire', 'left'), true);
+  assert.equal(battle.getCardDeploymentFailure('squire', 'left'), 'card-not-available');
+});
+
+
+test('lane spell preflight identifies an empty lane and accepts a lane with a live target', () => {
+  const battle = new BattleManager();
+  battle.startTutorial();
+  battle.energy = 10;
+  battle.hand[0] = 'meteor-fall';
+
+  assert.equal(battle.getCardDeploymentFailure('meteor-fall', 'left'), 'no-spell-target');
+  battle.enemyUnits.push({
+    id: 9901, side: 'enemy', lane: 'left', role: 'melee', enemyKind: 'scout',
+    hp: 1200, maxHp: 1200, damage: 30, attackInterval: 1,
+    attackCooldown: 0, attackRange: 0.05, moveSpeed: 0.1,
+    progress: 0.7, isBuilding: false, isDead: false,
+  });
+  assert.equal(battle.getCardDeploymentFailure('meteor-fall', 'left'), null);
+  assert.equal(battle.getCardDeploymentFailure('meteor-fall', 'right'), 'no-spell-target');
+  assert.equal(battle.deployCard('meteor-fall', 'left'), true);
+  assert.equal(battle.playerUnits.length, 0, 'a spell must not create a unit');
+});
+
+
 test('combat emits visual hit events for unit, tower and enemy attacks', () => {
   const battle = new BattleManager();
   completeTutorial(battle);

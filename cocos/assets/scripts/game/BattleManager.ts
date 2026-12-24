@@ -25,6 +25,14 @@ import type {
   LaneId,
 } from './BattleTypes';
 
+export type CardDeploymentFailureReason =
+  | 'inactive-battle'
+  | 'unknown-card'
+  | 'insufficient-energy'
+  | 'card-not-available'
+  | 'no-spell-target'
+  | 'unsupported-card';
+
 interface PendingProjectile {
   id: number;
   lane: LaneId;
@@ -410,16 +418,40 @@ export class BattleManager {
     this.energy = Math.min(this.energyCap, this.energy + this.baseEnergyRegen * multiplier * dt);
   }
 
-  deployCard(cardId: string, lane: LaneId, source: 'hand' | 'reserve' = 'hand'): boolean {
-    if (this.phase !== 'battle' && this.phase !== 'tutorial') return false;
-    const card: CardDefinition | undefined = CARD_BY_ID.get(cardId);
-    if (!card || this.energy < card.cost) return false;
+  /** Returns an actionable rejection reason without mutating battle state. */
+  getCardDeploymentFailure(
+    cardId: string,
+    lane: LaneId,
+    source: 'hand' | 'reserve' = 'hand',
+  ): CardDeploymentFailureReason | null {
+    if (this.phase !== 'battle' && this.phase !== 'tutorial') return 'inactive-battle';
+    const card = CARD_BY_ID.get(cardId);
+    if (!card) return 'unknown-card';
+    if (this.energy + 1e-9 < card.cost) return 'insufficient-energy';
 
     const handIndex = source === 'hand' ? this.hand.indexOf(cardId) : -1;
     const isTacticalCard = source === 'reserve'
       && this.tacticalSlotUnlocked
       && this.tacticalSlotCardId === cardId;
-    if (handIndex < 0 && !isTacticalCard) return false;
+    if (handIndex < 0 && !isTacticalCard) return 'card-not-available';
+
+    if (card.kind === 'spell') {
+      if (card.effect?.kind !== 'lane-damage') return 'unsupported-card';
+      if (!this.enemyUnits.some((enemy) => !enemy.isDead && enemy.lane === lane)) {
+        return 'no-spell-target';
+      }
+      return null;
+    }
+    return card.stats ? null : 'unsupported-card';
+  }
+
+  deployCard(cardId: string, lane: LaneId, source: 'hand' | 'reserve' = 'hand'): boolean {
+    if (this.getCardDeploymentFailure(cardId, lane, source) !== null) return false;
+    const card: CardDefinition = CARD_BY_ID.get(cardId)!;
+    const handIndex = source === 'hand' ? this.hand.indexOf(cardId) : -1;
+    const isTacticalCard = source === 'reserve'
+      && this.tacticalSlotUnlocked
+      && this.tacticalSlotCardId === cardId;
 
     if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
       const laneTargets = this.enemyUnits

@@ -1,6 +1,7 @@
-# Game Product SPEC — Three-Stage IAA-First Delivery Plan
+# Clash Kingdom — Game Product SPEC and Three-Stage IAA-First Delivery Plan
 
-**Version:** 2.0  
+**Product name:** Clash Kingdom  
+**Version:** 2.1  
 **Status:** Active implementation direction  
 **Target runtime:** WeChat Mini Game  
 **Game engine:** Cocos Creator 3.x + TypeScript  
@@ -87,6 +88,7 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - **Field Medic:** a starter support card. It searches injured allies in the same lane and within its support range, heals the ally with the lowest health percentage first, and never restores more than the target's missing HP. If no ally needs healing, it fires a light ranged bolt at an enemy. Healing actions share the support unit's attack cadence.
 - The eight-card starter deck includes Field Medic so the healing system is available in the playable core. Bridge Runner moves to progression content.
 - Defensive structures are stationary. Spell cards resolve their lane effect once.
+- Card selection shows the selected card's name and energy cost. The deployment prompt updates as energy regenerates; an attempted deployment must explain whether the battle phase, card availability, energy, or selected spell lane prevents it. A successful use receives visible lane confirmation.
 - Mythic options are high-cost emergency cards and are not part of the normal starter deck.
 - The bonus tactical reserve slot beyond the normal four-card hand unlocks after surviving 90 seconds of Stage 2. It draws one extra card from the deck and refills when played. It is not gated by a forced or unverifiable group-share check.
 - **Tactical targeting:** melee defenders engage the nearest enemy; ranged defenders and defensive buildings prioritize siege, elite, brute, raider, then scout targets within range. Defense towers use the same threat order before distance.
@@ -186,6 +188,7 @@ Acceptance:
 - Choke-point event fires at exactly 60 simulation seconds.
 - Pause freezes elapsed time, wave spawner, energy and all combat.
 - Tower damage, Princess-to-King targeting, King defeat, and victory-on-survival work.
+- Selected cards show their energy requirement and left/right deployment instruction; rejected deployments display an actionable reason, and successful deployments are visibly confirmed.
 - Each rewarded placement can grant at most once per run; skipped ads never grant the ad reward.
 - A no-fill technical fallback is limited to one per local day.
 - A result chest can be claimed once only.
@@ -197,7 +200,7 @@ Acceptance:
 **Objective:** Improve repeat play and long-term content variety before scaling acquisition.
 
 Included:
-- Refined tutorial and card deployment feedback.
+- Further tutorial refinement and contextual guidance for new card types, lanes, spells and tactical reserve use.
 - Progressive card unlocks and balanced deck presets.
 - Daily objectives and fair session-only tactical slot unlocks.
 - More wave/faction variations, elite modifiers and challenge seeds.

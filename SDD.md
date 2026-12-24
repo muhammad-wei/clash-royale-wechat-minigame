@@ -1,6 +1,6 @@
 # Software Design Document — Cocos Creator / TypeScript PvE Architecture
 
-**Product:** Lane Strategy Mini-game (working title)  
+**Product:** Clash Kingdom  
 **Platform:** WeChat Mini Game  
 **Engine target:** Cocos Creator 3.x  
 **Language:** TypeScript  
@@ -69,6 +69,10 @@ Owns all simulation state:
 - Eight-card deck, four-card hand and card cycling, plus a separate fifth reserve card that unlocks after 90 seconds of survival and refills when played.
 - Card deployment from the normal hand or bonus reserve slot, lane spells, structure immobility, tower damage, result chest and one-time reward flags.
 - Pause/resume semantics. Simulation time only advances in tutorial/battle phases.
+
+#### Card deployment validation and feedback
+
+BattleManager exposes `getCardDeploymentFailure(cardId, lane, source)` as a read-only preflight. It returns a typed reason for an inactive phase, unknown card, insufficient energy, a card no longer present in the selected hand/reserve source, an empty spell lane, or unsupported card data. `deployCard()` uses the same preflight before it spends energy or rotates the hand. The Cocos controller displays the selected card's name/cost, continuously reflects whether current energy is sufficient, explains failed lane taps, and confirms successful use with the lane name. This keeps interaction messaging out of the simulation and makes deployment rules testable without Cocos.
 
 The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates. Battle rules advance at a fixed 1/60-second step with bounded catch-up; renderer frame rate does not directly control combat step size.
 

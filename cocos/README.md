@@ -1,4 +1,4 @@
-# Cocos Creator / TypeScript implementation
+# Clash Kingdom — Cocos Creator / TypeScript implementation
 
 This folder is the new runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness until the Cocos port has passed device testing; it is not the production runtime for this architecture. The current Cocos scene controller renders an original, asset-free 2D vector battlefield (terrain, river, bridges, castle towers, unit silhouettes and card panels) so the playable scene does not depend on unfinished external art assets.
 
@@ -231,7 +231,7 @@ The simulation uses distinct typed events for projectile launch, confirmed comba
 - Visual effects are time-limited and capped (48 projectiles, 48 hit effects, 24 death effects) to prevent unbounded accumulation.
 - Subtle footstep/gait motion is visual-only; it does not alter the fixed-step simulation or gameplay positions.
 - Friendly units face toward the enemy entrance and enemies face toward the defended towers; the facing transform mirrors equipment and health-bar placement.
-- The four-card hand shows affordability through dimmed styling. The extra tactical reserve slot is now a distinct selectable chip and deploys through its own `reserve` source.
+- The four-card hand shows affordability through dimmed styling. Selecting a card displays its name, cost and deployment instruction; insufficient energy updates as it regenerates. Failed deployment taps explain the specific reason (including an empty spell lane), and successful use confirms the lane. The extra tactical reserve slot is a distinct selectable chip and deploys through its own `reserve` source.
 - Combat effects are driven by real simulation events, not by looping decorative animations.
 
 The repository's `cc-shim.d.ts` exists only so the engine-independent repository typecheck can resolve the Cocos module in a plain Node environment. The Cocos Creator editor supplies the real `cc` module declarations during an editor build. Do not copy the shim into a Cocos project if the editor reports duplicate declarations; the actual editor project should use its bundled Cocos typings.

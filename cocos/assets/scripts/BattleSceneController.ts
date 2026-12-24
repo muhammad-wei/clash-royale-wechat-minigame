@@ -75,6 +75,8 @@ export class BattleSceneController extends Component {
   private rewardRequestBusy = false;
   private rewardFeedbackText = '';
   private rewardFeedbackRemaining = 0;
+  private deploymentFeedbackText = '';
+  private deploymentFeedbackRemaining = 0;
   private graphics: any;
   private backgroundGraphics: any;
   private labels = new Map<string, any>();
@@ -131,6 +133,11 @@ export class BattleSceneController extends Component {
       if (event.type === 'projectile-launched') this.addProjectileEffect(event);
       if (event.type === 'combat-hit') this.addCombatEffect(event);
       if (event.type === 'unit-healed') this.addHealingEffect(event);
+      if (event.type === 'unit-deployed') {
+        this.deploymentFeedbackText = '已使用 ' + this.cardName(event.cardId)
+          + ' · ' + (event.lane === 'left' ? '左路' : '右路');
+        this.deploymentFeedbackRemaining = 1.5;
+      }
       if (event.type === 'unit-died') this.addDeathEffect(event);
       if (event.type === 'wave-spawned') {
         this.waveAlertText = event.elite ? '精英敌军来袭！' : '第 ' + event.wave + ' 波敌军来袭';
@@ -191,6 +198,8 @@ export class BattleSceneController extends Component {
     if (this.waveAlertRemaining === 0) this.waveAlertText = '';
     this.rewardFeedbackRemaining = Math.max(0, this.rewardFeedbackRemaining - visualDt);
     if (this.rewardFeedbackRemaining === 0) this.rewardFeedbackText = '';
+    this.deploymentFeedbackRemaining = Math.max(0, this.deploymentFeedbackRemaining - visualDt);
+    if (this.deploymentFeedbackRemaining === 0) this.deploymentFeedbackText = '';
     for (const effect of this.projectileEffects) effect.elapsed += visualDt;
     this.projectileEffects = this.projectileEffects.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.visualEffects) effect.elapsed += visualDt;
@@ -937,6 +946,32 @@ export class BattleSceneController extends Component {
     }
   }
 
+  private cardSelectionHint(defaultHint: string, energy: number): string {
+    if (!this.selectedCard) return defaultHint;
+    const card = CARD_BY_ID.get(this.selectedCard);
+    if (!card) return '所选卡牌已不可用，请重新选择';
+    if (energy + 1e-9 < card.cost) {
+      return '能量不足：' + this.cardName(card.id) + ' 需要 ' + card.cost
+        + '，当前 ' + energy.toFixed(1);
+    }
+    return '已选：' + this.cardName(card.id) + ' · ' + card.cost
+      + ' 能量 · 点击左路或右路部署';
+  }
+
+  private deploymentFailureMessage(reason: import('./game/BattleManager').CardDeploymentFailureReason): string {
+    const card = this.selectedCard ? CARD_BY_ID.get(this.selectedCard) : undefined;
+    switch (reason) {
+      case 'inactive-battle': return '当前状态不能部署卡牌';
+      case 'unknown-card': return '卡牌数据不可用，请重新选择';
+      case 'insufficient-energy':
+        return '能量不足：' + this.cardName(this.selectedCard ?? '') + ' 需要 '
+          + (card?.cost ?? '?') + '，当前 ' + this.battle.energy.toFixed(1);
+      case 'card-not-available': return '这张卡已不在手牌中，请重新选择';
+      case 'no-spell-target': return '这条路线没有敌军，' + this.cardName(this.selectedCard ?? '') + ' 无法命中';
+      case 'unsupported-card': return '这张卡暂时无法部署，请重新选择';
+    }
+  }
+
   private render(): void {
     if (!this.graphics || !this.battle) return;
     const g = this.graphics;
@@ -950,7 +985,7 @@ export class BattleSceneController extends Component {
       this.label('wave-alert', this.waveAlertText, 0, 441, 19, new Color(255, 224, 191), 380, 32);
       used.add('wave-alert');
     }
-    this.label('title', '王国守卫', 0, 574, 30, new Color(245, 215, 153)); used.add('title');
+    this.label('title', 'CLASH KINGDOM', 0, 574, 27, new Color(245, 215, 153), 330, 42); used.add('title');
     const phaseText = snapshot.phase === 'tutorial' ? '训练战 · 学习部署卡牌'
       : snapshot.phase === 'battle' ? (snapshot.stage === 'warmup' ? '防守战 · 预热阶段' : '防守战 · 隘口攻势')
       : snapshot.phase === 'paused' ? '战斗暂停'
@@ -992,11 +1027,11 @@ export class BattleSceneController extends Component {
     }
 
     if (snapshot.phase === 'tutorial') {
-      this.label('hint', this.selectedCard ? '已选卡牌：点击左侧或右侧战线部署' : '点击下方卡牌，再点击一条战线部署',
-        0, 475, 20, new Color(255, 242, 196)); used.add('hint');
+      this.label('hint', this.cardSelectionHint('点击下方卡牌，再点击一条战线部署', snapshot.energy),
+        0, 475, 17, new Color(255, 242, 196), 650, 40); used.add('hint');
     } else if (snapshot.phase === 'battle') {
-      this.label('hint', this.selectedCard ? '选择部署路线：左路 / 右路' : '选择卡牌部署，守住两条战线',
-        0, 475, 18, new Color(255, 242, 196)); used.add('hint');
+      this.label('hint', this.cardSelectionHint('选择卡牌部署，守住两条战线', snapshot.energy),
+        0, 475, 17, new Color(255, 242, 196), 650, 40); used.add('hint');
       const overdriveReady = this.battle.canRequestOverdrive;
       const mythicReady = this.battle.canRequestEmergencyMythicDrop;
       this.box(-322, 322, 194, 48, overdriveReady ? new Color(44, 102, 126) : new Color(50, 59, 59), 11);
@@ -1014,6 +1049,12 @@ export class BattleSceneController extends Component {
       this.box(-235, 275, 470, 38, new Color(23, 42, 47), 10);
       this.label('reward-feedback', this.rewardFeedbackText, 0, 294, 16, new Color(224, 237, 212), 440, 26);
       used.add('reward-feedback');
+    }
+    if (this.deploymentFeedbackRemaining > 0 && this.deploymentFeedbackText) {
+      this.box(-245, -320, 490, 38, new Color(24, 45, 49), 10);
+      this.label('deployment-feedback', this.deploymentFeedbackText,
+        0, -301, 16, new Color(205, 239, 215), 460, 28);
+      used.add('deployment-feedback');
     }
 
     if ((snapshot.phase === 'intermission' || snapshot.phase === 'idle') && !this.provincePicker
@@ -1174,9 +1215,24 @@ export class BattleSceneController extends Component {
 
     if (this.selectedCard && (phase === 'battle' || phase === 'tutorial') && y > -300 && y < 430) {
       const lane: LaneId = x < 0 ? 'left' : 'right';
+      const failure = this.battle.getCardDeploymentFailure(
+        this.selectedCard, lane, this.selectedCardSource,
+      );
+      if (failure) {
+        this.deploymentFeedbackText = this.deploymentFailureMessage(failure);
+        this.deploymentFeedbackRemaining = 2.2;
+        if (failure === 'unknown-card' || failure === 'card-not-available') {
+          this.selectedCard = null;
+          this.selectedCardSource = 'hand';
+        }
+        return;
+      }
       if (this.battle.deployCard(this.selectedCard, lane, this.selectedCardSource)) {
         this.selectedCard = null;
         this.selectedCardSource = 'hand';
+      } else {
+        this.deploymentFeedbackText = '部署未完成，请重新选择路线';
+        this.deploymentFeedbackRemaining = 2.2;
       }
     }
   }

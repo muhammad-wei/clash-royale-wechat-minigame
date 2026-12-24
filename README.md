@@ -1,6 +1,6 @@
-# Lane Strategy — WeChat Mini Game
+# Clash Kingdom — WeChat Mini Game
 
-An original two-lane, two-bridge tower-defense card battler for WeChat Mini Game. The target runtime is **Cocos Creator 3.x + TypeScript** with offline-first PvE waves and deterministic local ghost factions.
+Clash Kingdom is an original two-lane, two-bridge tower-defense card battler for WeChat Mini Game. The target runtime is **Cocos Creator 3.x + TypeScript** with offline-first PvE waves and deterministic local ghost factions.
 
 ## Product and technical specifications
 
