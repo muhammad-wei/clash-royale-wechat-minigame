@@ -644,6 +644,7 @@ export class BattleManager {
     const pending = this.pendingProjectiles;
     this.pendingProjectiles = [];
     for (const projectile of pending) {
+      if (this.phase !== 'battle' && this.phase !== 'tutorial') break;
       projectile.remainingSeconds -= dt;
       if (projectile.remainingSeconds > 0) {
         this.pendingProjectiles.push(projectile);
