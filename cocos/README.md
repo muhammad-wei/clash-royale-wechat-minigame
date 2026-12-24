@@ -44,6 +44,12 @@ These are deterministic first-pass AI rules. They are tactical preferences, not 
 
 These are starting balance values and should be adjusted using playtest results.
 
+### Field Medic and combined-arms waves
+
+Field Medic is part of the eight-card starter deck. Its support action selects the most injured nearby friendly unit in the same lane, heals by up to 125 HP (never exceeding max HP), and emits a typed `unit-healed` event. While a wounded ally is in range, the medic prioritizes healing; otherwise it fires a light ranged bolt. The renderer shows healing as a green floating `+HP` value. Bridge Runner is now progression content so the starter deck remains at eight cards while exposing the healer in the playable core.
+
+Stage 2 choke-point waves use deterministic paired packets: a vanguard and a support escort share one lane, and a second pair (when present) pressures the opposite lane. Vanguard members spawn slightly ahead of their paired support. The first packet cadence alternates elite/raider and brute/siege combinations; additional vanguards retain the selected ghost faction's roster flavor.
+
 Confirmed `combat-hit` events now also produce short floating damage numbers using the resolved post-counter damage. The controller keeps a bounded label pool and clears transient combat text/effects when the match ends; this avoids creating a new Cocos Label node for every hit.
 
 ## Cocos scene and prefab wiring
