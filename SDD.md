@@ -71,6 +71,16 @@ Owns all simulation state:
 
 The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates. Battle rules advance at a fixed 1/60-second step with bounded catch-up; renderer frame rate does not directly control combat step size.
 
+#### Deterministic tactical targeting
+
+- Friendly melee units acquire the nearest enemy in range.
+- Friendly ranged, support and building attackers prioritize enemy threat in range (`siege > elite > brute > raider > scout`), with distance and unit ID as deterministic tie-breakers.
+- Princess and King Towers use the same enemy threat order, then select the most advanced target.
+- Standard enemy units prefer a Shieldbearer when it is within attack range; Tempest Titan is the secondary tank preference, then nearest distance.
+- Siege enemies prefer defensive buildings in range before mobile infantry, giving Ballista/Frost Turret placements a clear counterplay interaction.
+
+These are initial AI heuristics. They do not use hidden randomness, so identical battle state produces identical target selection. The priority list must be rebalanced from playtest data rather than treated as final competitive tuning.
+
 The tutorial is 45 seconds and guaranteed to clear: enemy waves cannot destroy tutorial towers. It grants its starter chest once and transitions to province selection. The regular defensive run begins after selection and lasts 150 seconds by default. Stage 2 begins at 60 seconds into that run.
 
 ### 2.5 AdManager.ts
