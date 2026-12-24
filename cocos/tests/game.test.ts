@@ -574,6 +574,41 @@ test('ranged defenders prioritize siege threats over closer scouts', () => {
     'ranged units should focus the highest-threat enemy that is inside their attack range');
 });
 
+test('melee defenders keep nearest-target behaviour while ranged units focus threats', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('squire', 'left'), true);
+  const squire = battle.playerUnits[0];
+  assert.ok(squire);
+
+  const nearbyScout = {
+    id: 9151, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'scout' as const,
+    hp: 2000, maxHp: 2000, damage: 20, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.05, moveSpeed: 0,
+    progress: 0.85, isBuilding: false, isDead: false,
+  };
+  const fartherSiege = {
+    id: 9152, side: 'enemy' as const, lane: 'left' as const,
+    role: 'ranged' as const, enemyKind: 'siege' as const,
+    hp: 2000, maxHp: 2000, damage: 20, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.05, moveSpeed: 0,
+    progress: 0.82, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(nearbyScout, fartherSiege);
+
+  let squireTargetId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'combat-hit' && event.attackerSide === 'player'
+      && event.attackStyle === 'melee') squireTargetId = event.targetUnitId;
+  });
+  battle.update(1 / 60);
+
+  assert.equal(squireTargetId, nearbyScout.id,
+    'melee defenders should remain focused on the nearest threat instead of switching to distant siege units');
+});
+
 test('defense towers prioritize siege threats over enemies closer to the tower', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
