@@ -472,6 +472,61 @@ test('pause freezes unit movement and attack cooldowns until the player resumes'
   assert.ok(enemy.attackCooldown < before.enemyCooldown);
 });
 
+
+test('confirmed Emergency Mythic reward replaces the hand and consumes the boost once', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  const fakeAd = {
+    async load() {},
+    async show() { closeHandler?.({ isEnded: true }); },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  const ads = AdManager.instance;
+  ads.configure({ wxApi: { createRewardedVideoAd: () => fakeAd }, storage, adUnitId: 'test-mythic-complete' });
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  const hooks = new RewardedBattleHooks(ads);
+
+  const result = await hooks.offerEmergencyMythic(battle);
+  assert.deepEqual(result, { status: 'completed', source: 'ad' });
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.hand.length, 2);
+  assert.ok(battle.hand.includes('tempest-titan'));
+  assert.ok(battle.hand.includes('meteor-fall'));
+  assert.equal(battle.canRequestEmergencyMythicDrop, false);
+  assert.equal(await hooks.offerEmergencyMythic(battle), { status: 'unavailable', offerShareFallback: true });
+});
+
+test('skipping the post-match video still claims only the base chest', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  const fakeAd = {
+    async load() {},
+    async show() { closeHandler?.({ isEnded: false }); },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  const ads = AdManager.instance;
+  ads.configure({ wxApi: { createRewardedVideoAd: () => fakeAd }, storage, adUnitId: 'test-chest-skip' });
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  const finishRun = (battle as unknown as { finishRun(kind: 'victory'): void }).finishRun.bind(battle);
+  finishRun('victory');
+
+  const result = await new RewardedBattleHooks(ads).claimPostMatchChest(battle);
+  assert.deepEqual(result.outcome, { status: 'skipped' });
+  assert.deepEqual(result.chest, { gold: 60, cardShards: 6, multiplier: 1 });
+  assert.equal(battle.canClaimResultChest, false);
+  assert.equal(battle.walletGold, 160);
+});
+
 test('Frost Turret applies its slow only after the projectile reaches the enemy', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
