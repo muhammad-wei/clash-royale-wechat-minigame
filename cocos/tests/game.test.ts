@@ -393,9 +393,28 @@ test('app lifecycle does not take over manual/ad pauses and clears stale ownersh
   assert.equal(phase, 'paused');
 
   assert.equal(lifecycle.onHide(battle), false);
-  phase = 'battle'; // Another owner resumed while the app was hidden.
-  assert.equal(lifecycle.onShow(battle), false);
   assert.equal(lifecycle.awaitingUserResume, false);
+
+  const backgroundLifecycle = new AppLifecyclePause();
+  let activePhase: 'battle' | 'paused' = 'battle';
+  const activeBattle = {
+    get phase() { return activePhase; },
+    pause() {
+      if (activePhase !== 'battle') return false;
+      activePhase = 'paused';
+      return true;
+    },
+    resume() {
+      if (activePhase !== 'paused') return false;
+      activePhase = 'battle';
+      return true;
+    },
+  };
+  assert.equal(backgroundLifecycle.onHide(activeBattle), true);
+  assert.equal(backgroundLifecycle.awaitingUserResume, true);
+  activePhase = 'battle'; // Another owner resumed while the app was hidden.
+  assert.equal(backgroundLifecycle.onShow(activeBattle), false);
+  assert.equal(backgroundLifecycle.awaitingUserResume, false);
 });
 
 test('pause freezes unit movement and attack cooldowns until the player resumes', () => {
