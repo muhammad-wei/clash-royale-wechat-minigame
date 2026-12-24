@@ -126,14 +126,19 @@ test('ranged attacks launch first and apply damage only when the projectile arri
   };
   battle.enemyUnits.push(target);
 
-  let projectileLaunches = 0;
+  const rangerUnitId = battle.playerUnits[0]?.id;
+  assert.ok(rangerUnitId !== undefined, 'deployed ranger must have a stable unit ID');
+  const rangerProjectileSources: number[] = [];
   battle.onEvent((event) => {
     if (event.type === 'projectile-launched' && event.attackerSide === 'player'
-      && event.targetUnitId === target.id) projectileLaunches += 1;
+      && event.targetUnitId === target.id && event.attackerCardId === 'ranger') {
+      if (event.attackerUnitId !== undefined) rangerProjectileSources.push(event.attackerUnitId);
+    }
   });
 
   battle.update(1 / 60);
-  assert.equal(projectileLaunches, 1);
+  assert.deepEqual(rangerProjectileSources, [rangerUnitId],
+    'the ranger should launch exactly one projectile; tower shots are separate attackers');
   assert.equal(target.hp, 1200, 'target must not take ranged damage before travel time elapses');
 
   battle.pause();
