@@ -478,7 +478,7 @@ export class BattleManager {
     for (const unit of this.playerUnits) {
       if (unit.isDead) continue;
       unit.attackCooldown = Math.max(0, unit.attackCooldown - dt);
-      const target = this.findNearestEnemy(unit.lane, unit.progress, unit.attackRange);
+      const target = this.findTargetForFriendlyUnit(unit);
       if (target) {
         if (unit.attackCooldown <= 0) {
           unit.attackCooldown = unit.attackInterval;
@@ -521,7 +521,7 @@ export class BattleManager {
         if (enemy.slowRemainingSeconds === 0) enemy.slowFactor = 1;
       }
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt * speedMultiplier);
-      const defender = this.findNearestFriendly(enemy.lane, enemy.progress, enemy.attackRange);
+      const defender = this.findTargetForEnemyUnit(enemy);
       if (defender) {
         if (enemy.attackCooldown <= 0) {
           enemy.attackCooldown = enemy.attackInterval;
@@ -594,7 +594,11 @@ export class BattleManager {
         return enemy.progress >= 1 - tower.attackRange;
       });
       if (candidates.length === 0) continue;
-      candidates.sort((a, b) => b.progress - a.progress);
+      candidates.sort((a, b) =>
+        this.getEnemyThreatPriority(b) - this.getEnemyThreatPriority(a)
+        || b.progress - a.progress
+        || a.id - b.id,
+      );
       const target = candidates[0];
       tower.attackCooldown = tower.attackInterval;
       this.launchProjectile({
@@ -719,16 +723,71 @@ export class BattleManager {
     }
   }
 
-  private findNearestEnemy(lane: LaneId, progress: number, range: number): CombatUnit | undefined {
-    return this.enemyUnits
-      .filter((enemy) => !enemy.isDead && enemy.lane === lane && Math.abs(enemy.progress - progress) <= range)
-      .sort((a, b) => Math.abs(a.progress - progress) - Math.abs(b.progress - progress))[0];
+  /** Threat order is intentionally small and deterministic; siege units can reach towers. */
+  private getEnemyThreatPriority(enemy: CombatUnit): number {
+    switch (enemy.enemyKind) {
+      case 'siege': return 5;
+      case 'elite': return 4;
+      case 'brute': return 3;
+      case 'raider': return 2;
+      case 'scout': return 1;
+      default: return 0;
+    }
   }
 
-  private findNearestFriendly(lane: LaneId, progress: number, range: number): CombatUnit | undefined {
-    return this.playerUnits
-      .filter((unit) => !unit.isDead && unit.lane === lane && Math.abs(unit.progress - progress) <= range)
-      .sort((a, b) => Math.abs(a.progress - progress) - Math.abs(b.progress - progress))[0];
+  /**
+   * Ranged defenders and structures choose the most dangerous enemy in range.
+   * Melee defenders stay intuitive and engage the nearest enemy.
+   */
+  private findTargetForFriendlyUnit(attacker: CombatUnit): CombatUnit | undefined {
+    const candidates = this.enemyUnits.filter((enemy) =>
+      !enemy.isDead
+      && enemy.lane === attacker.lane
+      && Math.abs(enemy.progress - attacker.progress) <= attacker.attackRange,
+    );
+    const usesThreatFocus = attacker.role === 'ranged'
+      || attacker.role === 'support'
+      || attacker.isBuilding;
+
+    candidates.sort((a, b) => {
+      if (usesThreatFocus) {
+        const threatDifference = this.getEnemyThreatPriority(b) - this.getEnemyThreatPriority(a);
+        if (threatDifference !== 0) return threatDifference;
+      }
+      const distanceDifference = Math.abs(a.progress - attacker.progress)
+        - Math.abs(b.progress - attacker.progress);
+      return distanceDifference || a.id - b.id;
+    });
+    return candidates[0];
+  }
+
+  /**
+   * Standard enemies attack the nearest blocker, with a frontline tank preference.
+   * Siege enemies instead prioritize defensive buildings when one is in range.
+   */
+  private findTargetForEnemyUnit(attacker: CombatUnit): CombatUnit | undefined {
+    const candidates = this.playerUnits.filter((unit) =>
+      !unit.isDead
+      && unit.lane === attacker.lane
+      && Math.abs(unit.progress - attacker.progress) <= attacker.attackRange,
+    );
+
+    candidates.sort((a, b) => {
+      const priority = (unit: CombatUnit): number => {
+        if (attacker.enemyKind === 'siege') {
+          return unit.isBuilding || unit.role === 'building' ? 2 : 0;
+        }
+        if (unit.cardId === 'shieldbearer') return 2;
+        if (unit.cardId === 'tempest-titan') return 1;
+        return 0;
+      };
+      const priorityDifference = priority(b) - priority(a);
+      if (priorityDifference !== 0) return priorityDifference;
+      const distanceDifference = Math.abs(a.progress - attacker.progress)
+        - Math.abs(b.progress - attacker.progress);
+      return distanceDifference || a.id - b.id;
+    });
+    return candidates[0];
   }
 
   private damageEnemy(target: CombatUnit, damage: number, splashRadius = 0): void {
