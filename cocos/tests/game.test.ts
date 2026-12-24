@@ -86,8 +86,10 @@ test('combat emits visual hit events for unit, tower and enemy attacks', () => {
   });
 
   const hits: Extract<import('../assets/scripts/game/BattleTypes').BattleEvent, { type: 'combat-hit' }>[] = [];
+  const launches: Extract<import('../assets/scripts/game/BattleTypes').BattleEvent, { type: 'projectile-launched' }>[] = [];
   battle.onEvent((event) => {
     if (event.type === 'combat-hit') hits.push(event);
+    if (event.type === 'projectile-launched') launches.push(event);
   });
   battle.update(1 / 60);
 
@@ -95,9 +97,47 @@ test('combat emits visual hit events for unit, tower and enemy attacks', () => {
     hit.attackerSide === 'player' && hit.attackStyle === 'melee' && hit.targetKind === 'unit'));
   assert.ok(hits.some((hit) =>
     hit.attackerSide === 'enemy' && hit.attackStyle === 'melee' && hit.targetKind === 'unit'));
-  assert.ok(hits.some((hit) =>
-    hit.attackerSide === 'player' && hit.attackStyle === 'projectile'
-      && hit.attackerTowerId === 'princess-left'));
+  assert.ok(launches.some((shot) =>
+    shot.attackerSide === 'player' && shot.targetKind === 'unit'
+      && shot.attackerTowerId === 'princess-left'));
+});
+
+test('ranged attacks launch first and apply damage only when the projectile arrives', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('ranger', 'left'), true);
+
+  const target = {
+    id: 9003,
+    side: 'enemy' as const,
+    lane: 'left' as const,
+    role: 'melee' as const,
+    hp: 1200,
+    maxHp: 1200,
+    damage: 50,
+    attackInterval: 1,
+    attackCooldown: 0,
+    attackRange: 0.075,
+    moveSpeed: 0.12,
+    progress: 0.88,
+    isBuilding: false,
+    isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  let projectileLaunches = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerSide === 'player'
+      && event.targetUnitId === target.id) projectileLaunches += 1;
+  });
+
+  battle.update(1 / 60);
+  assert.equal(projectileLaunches, 1);
+  assert.equal(target.hp, 1200, 'target must not take ranged damage before travel time elapses');
+
+  for (let frame = 0; frame < 20; frame++) battle.update(1 / 60);
+  assert.ok(target.hp < 1200, 'ranged damage should apply after projectile travel time');
 });
 
 test('unit death emits one final visual event before the unit is removed', () => {
