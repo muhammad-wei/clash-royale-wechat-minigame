@@ -380,7 +380,9 @@ export class BattleManager {
       attackCooldown: 0,
       attackRange: spawn.attackRange,
       moveSpeed: spawn.moveSpeed,
-      progress: 0.03,
+      // During Stage 2, vanguards move slightly ahead while their paired support
+      // starts behind them. Warm-up/tutorial spawn spacing stays unchanged.
+      progress: spawn.wave >= 5 ? (spawn.memberIndex % 2 === 0 ? 0.045 : 0.02) : 0.03,
       isBuilding: false,
       isDead: false,
     });
