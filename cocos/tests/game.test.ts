@@ -61,6 +61,45 @@ test('tutorial supports card deployment and regenerates energy', () => {
   assert.ok(battle.energy > startingEnergy - 3);
 });
 
+test('combat emits visual hit events for unit, tower and enemy attacks', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  // Put a deterministic enemy in melee range of the deployed defender and tower range.
+  battle.enemyUnits.push({
+    id: 9001,
+    side: 'enemy',
+    lane: 'left',
+    role: 'melee',
+    hp: 1200,
+    maxHp: 1200,
+    damage: 50,
+    attackInterval: 1,
+    attackCooldown: 0,
+    attackRange: 0.075,
+    moveSpeed: 0.12,
+    progress: 0.88,
+    isBuilding: false,
+    isDead: false,
+  });
+
+  const hits: Extract<import('../assets/scripts/game/BattleTypes').BattleEvent, { type: 'combat-hit' }>[] = [];
+  battle.onEvent((event) => {
+    if (event.type === 'combat-hit') hits.push(event);
+  });
+  battle.update(1 / 60);
+
+  assert.ok(hits.some((hit) =>
+    hit.attackerSide === 'player' && hit.attackStyle === 'melee' && hit.targetKind === 'unit'));
+  assert.ok(hits.some((hit) =>
+    hit.attackerSide === 'enemy' && hit.attackStyle === 'melee' && hit.targetKind === 'unit'));
+  assert.ok(hits.some((hit) =>
+    hit.attackerSide === 'player' && hit.attackStyle === 'projectile'
+      && hit.attackerTowerId === 'princess-left'));
+});
+
 test('tutorial progression and wallet survive a manager restart', () => {
   const storage = createMemoryStorage();
   const first = new BattleManager({ storage });
