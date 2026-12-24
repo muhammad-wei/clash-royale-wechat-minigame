@@ -37,6 +37,7 @@ interface PendingProjectile {
   attackerTowerId?: BattleTower['id'];
   damage: number;
   splashRadius: number;
+  onHitEffect?: CombatUnit['onHitEffect'];
   remainingSeconds: number;
   travelSeconds: number;
 }
@@ -443,6 +444,7 @@ export class BattleManager {
           progress: card.stats.role === 'building' ? 0.83 : 0.88,
           splashRadius: card.stats.splashRadius,
           towerDamageMultiplier: card.stats.towerDamageMultiplier,
+          onHitEffect: card.onHitEffect,
           isBuilding: card.kind === 'building',
           isDead: false,
         };
@@ -488,6 +490,7 @@ export class BattleManager {
               toProgress: target.progress,
               damage: unit.damage,
               splashRadius: unit.splashRadius ?? 0,
+              onHitEffect: unit.onHitEffect,
             });
           } else {
             this.emitCombatHit(unit.lane, 'player', 'melee', unit.progress, target.progress,
@@ -506,7 +509,13 @@ export class BattleManager {
     for (const enemy of this.enemyUnits) {
       if (this.phase !== (tutorial ? 'tutorial' : 'battle')) break;
       if (enemy.isDead) continue;
-      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+      const slowActive = (enemy.slowRemainingSeconds ?? 0) > 0;
+      const speedMultiplier = slowActive ? (enemy.slowFactor ?? 1) : 1;
+      if (slowActive) {
+        enemy.slowRemainingSeconds = Math.max(0, (enemy.slowRemainingSeconds ?? 0) - dt);
+        if (enemy.slowRemainingSeconds === 0) enemy.slowFactor = 1;
+      }
+      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt * speedMultiplier);
       const defender = this.findNearestFriendly(enemy.lane, enemy.progress, enemy.attackRange);
       if (defender) {
         if (enemy.attackCooldown <= 0) {
@@ -533,7 +542,7 @@ export class BattleManager {
         continue;
       }
 
-      enemy.progress = Math.min(1, enemy.progress + enemy.moveSpeed * dt);
+      enemy.progress = Math.min(1, enemy.progress + enemy.moveSpeed * speedMultiplier * dt);
       if (enemy.progress >= 0.97) {
         if (tutorial) {
           // Tutorial skirmish is scripted as a guaranteed clear.
@@ -679,6 +688,18 @@ export class BattleManager {
         projectile.fromProgress, target.progress, 'unit', projectile.damage, undefined, target.id);
       if (projectile.attackerSide === 'player') {
         this.damageEnemy(target, projectile.damage, projectile.splashRadius);
+        const slowEffect = projectile.onHitEffect;
+        if (slowEffect?.kind === 'slow' && !target.isDead) {
+          target.slowRemainingSeconds = Math.max(target.slowRemainingSeconds ?? 0, slowEffect.durationSeconds);
+          target.slowFactor = Math.min(target.slowFactor ?? 1, slowEffect.speedMultiplier);
+          this.emit({
+            type: 'unit-slowed',
+            unitId: target.id,
+            lane: target.lane,
+            durationSeconds: slowEffect.durationSeconds,
+            speedMultiplier: slowEffect.speedMultiplier,
+          });
+        }
       } else {
         target.hp -= projectile.damage;
         if (target.hp <= 0) this.markUnitDead(target);
