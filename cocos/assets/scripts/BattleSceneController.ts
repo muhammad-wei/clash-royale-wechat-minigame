@@ -95,6 +95,30 @@ export class BattleSceneController extends Component {
     this.graphics.fill();
   }
 
+  private ellipse(x: number, y: number, radiusX: number, radiusY: number, color: any): void {
+    this.graphics.fillColor = color;
+    this.graphics.ellipse(x, y, radiusX, radiusY);
+    this.graphics.fill();
+  }
+
+  private cardName(cardId: string): string {
+    const names: Record<string, string> = {
+      'squire': '新兵',
+      'shieldbearer': '盾卫',
+      'ranger': '游侠',
+      'longbow': '长弓手',
+      'spear-trio': '长矛小队',
+      'bombardier': '轰击手',
+      'bridge-runner': '桥头先锋',
+      'field-medic': '战地医师',
+      'ballista': '床弩',
+      'frost-turret': '寒霜炮塔',
+      'tempest-titan': '风暴巨人',
+      'meteor-fall': '陨星术',
+    };
+    return names[cardId] ?? CARD_BY_ID.get(cardId)?.name ?? cardId;
+  }
+
   private drawHealthBar(x: number, y: number, width: number, ratio: number): void {
     this.box(x - width / 2, y, width, 8, new Color(35, 42, 45), 4);
     this.box(x - width / 2, y, width * Math.max(0, Math.min(1, ratio)), 8,
@@ -102,7 +126,15 @@ export class BattleSceneController extends Component {
   }
 
   private unitPosition(unit: CombatUnit): { x: number; y: number } {
-    return { x: unit.lane === 'left' ? -158 : 158, y: 410 - unit.progress * 570 };
+    // Stable formation offsets prevent same-lane units and their health bars from stacking.
+    const laneCenter = unit.lane === 'left' ? -158 : 158;
+    const formationOffsets = [-18, -9, 0, 9, 18];
+    const formationIndex = (unit.id * 7) % formationOffsets.length;
+    const yStagger = ((unit.id * 3) % 3 - 1) * 5;
+    return {
+      x: laneCenter + formationOffsets[formationIndex],
+      y: 410 - unit.progress * 570 + yStagger,
+    };
   }
 
   private line(x1: number, y1: number, x2: number, y2: number, color: any, width = 2): void {
@@ -200,53 +232,81 @@ export class BattleSceneController extends Component {
     const armor = friendly ? new Color(57, 137, 183) : new Color(181, 75, 65);
     const trim = friendly ? new Color(163, 216, 224) : new Color(244, 171, 125);
     const dark = friendly ? new Color(36, 76, 99) : new Color(92, 48, 48);
+    const isTitan = unit.cardId === 'tempest-titan';
+    const isShield = unit.cardId === 'shieldbearer';
+    const isSpear = unit.cardId === 'spear-trio';
+    const isRunner = unit.cardId === 'bridge-runner';
+    const isBombardier = unit.cardId === 'bombardier';
 
-    // Soft ground shadow and team-colored base ring.
-    this.circle(x, y - 8, unit.isBuilding ? 25 : 21, new Color(43, 65, 52));
-    this.circle(x, y - 5, unit.isBuilding ? 23 : 19, dark);
-    this.circle(x, y - 4, unit.isBuilding ? 19 : 15, armor);
+    // Small flattened shadow and compact team ring keep the battlefield readable.
+    this.ellipse(x, y - 10, unit.isBuilding ? 22 : 17, 6, new Color(43, 65, 52));
+    this.circle(x, y - 5, unit.isBuilding ? 19 : (isTitan ? 20 : 16), dark);
+    this.circle(x, y - 4, unit.isBuilding ? 16 : (isTitan ? 17 : 13), armor);
 
     if (unit.isBuilding || unit.role === 'building') {
       this.box(x - 18, y - 15, 36, 28, dark, 7);
       this.box(x - 14, y - 11, 28, 23, armor, 5);
       this.box(x - 5, y + 2, 10, 25, new Color(75, 71, 61), 4);
       this.box(x - 3, y + 15, 6, 15, trim, 2);
+      this.line(x - 14, y + 4, x + 14, y + 4, new Color(225, 211, 177), 2);
     } else {
-      // Boots, tunic and helmet create a readable miniature fighter silhouette.
-      this.box(x - 10, y - 16, 7, 9, dark, 3);
-      this.box(x + 3, y - 16, 7, 9, dark, 3);
-      this.box(x - 12, y - 8, 24, 22, armor, 7);
-      this.box(x - 9, y - 3, 18, 5, trim, 2);
-      this.circle(x, y + 16, 9, new Color(224, 184, 137));
+      // Silhouette scale is tied to role/card identity, not text labels.
+      const bodyHalfWidth = isTitan ? 16 : isShield ? 14 : 11;
+      this.box(x - 9, y - 16, 7, 9, dark, 3);
+      this.box(x + 2, y - 16, 7, 9, dark, 3);
+      this.box(x - bodyHalfWidth, y - 8, bodyHalfWidth * 2, isTitan ? 27 : 22, armor, 7);
+      this.box(x - bodyHalfWidth + 3, y - 3, bodyHalfWidth * 2 - 6, 5, trim, 2);
+      this.circle(x, y + (isTitan ? 19 : 16), isTitan ? 12 : 9, new Color(224, 184, 137));
       this.box(x - 11, y + 18, 22, 7, dark, 4);
       this.box(x - 7, y + 19, 14, 4, trim, 2);
+      this.box(x - 10, y + 25, 20, 4, dark, 2);
 
       if (unit.role === 'ranged') {
-        // Bow and quiver.
-        this.line(x + 11, y - 7, x + 20, y + 10, new Color(111, 76, 48), 3);
-        this.line(x + 20, y + 10, x + 11, y + 20, new Color(111, 76, 48), 3);
-        this.line(x + 11, y - 7, x + 11, y + 20, new Color(224, 208, 175), 1);
+        // A longbow gets a visibly taller arc than the compact ranger bow.
+        const bowX = isRunner ? 19 : 13;
+        const bowY = isRunner ? 25 : 20;
+        this.line(x + 11, y - 7, x + bowX, y + 10, new Color(111, 76, 48), 3);
+        this.line(x + bowX, y + 10, x + 11, y + bowY, new Color(111, 76, 48), 3);
+        this.line(x + 11, y - 7, x + 11, y + bowY, new Color(224, 208, 175), 1);
         this.line(x - 12, y + 8, x - 18, y + 24, new Color(119, 83, 53), 3);
       } else {
-        // Shield and short sword.
-        this.circle(x - 15, y - 2, 8, new Color(190, 153, 91));
-        this.circle(x - 15, y - 2, 5, trim);
-        this.line(x + 10, y - 2, x + 22, y + 15, new Color(211, 216, 206), 4);
-        this.line(x + 7, y + 2, x + 15, y - 5, new Color(111, 76, 48), 3);
+        if (isSpear) {
+          this.line(x + 7, y - 8, x + 15, y + 32, new Color(128, 92, 59), 3);
+          this.polygon([[x + 15, y + 32], [x + 10, y + 25], [x + 18, y + 25]], new Color(213, 216, 205));
+          this.line(x - 10, y - 3, x - 21, y + 25, new Color(128, 92, 59), 3);
+        } else {
+          // Shield and short sword; shieldbearer carries a broader shield.
+          this.circle(x - (isShield ? 17 : 14), y - 2, isShield ? 10 : 7, new Color(190, 153, 91));
+          this.circle(x - (isShield ? 17 : 14), y - 2, isShield ? 7 : 4, trim);
+          this.line(x + 10, y - 2, x + 22, y + 15, new Color(211, 216, 206), 4);
+          this.line(x + 7, y + 2, x + 15, y - 5, new Color(111, 76, 48), 3);
+        }
       }
 
       if (unit.role === 'support') {
-        this.circle(x, y + 16, 12, new Color(227, 205, 118));
-        this.circle(x, y + 16, 7, new Color(224, 184, 137));
-        this.line(x - 17, y + 20, x + 17, y + 20, new Color(242, 220, 154), 2);
+        // Medical cross is an immediate role cue.
+        this.box(x - 4, y + 12, 8, 22, new Color(237, 232, 204), 2);
+        this.box(x - 11, y + 19, 22, 8, new Color(237, 232, 204), 2);
+        this.box(x - 2, y + 14, 4, 18, new Color(185, 75, 65), 1);
+        this.box(x - 9, y + 21, 18, 4, new Color(185, 75, 65), 1);
+      }
+      if (isBombardier) {
+        this.circle(x - 15, y + 14, 7, new Color(111, 80, 55));
+        this.circle(x - 15, y + 14, 4, new Color(210, 166, 85));
+      }
+      if (isRunner) {
+        this.polygon([[x - 19, y + 5], [x - 29, y + 11], [x - 19, y + 17]], new Color(226, 210, 151));
+        this.polygon([[x - 18, y - 5], [x - 27, y], [x - 18, y + 5]], new Color(226, 210, 151));
+      }
+      if (isTitan) {
+        this.box(x - 18, y + 8, 36, 8, new Color(185, 151, 100), 3);
+        this.circle(x, y + 30, 5, new Color(221, 204, 150));
       }
     }
 
-    this.drawHealthBar(x, y + 31, 48, unit.hp / unit.maxHp);
-    const key = 'unit-' + unit.id;
-    this.label(key, unit.cardId ? (CARD_BY_ID.get(unit.cardId)?.name ?? '友军') : '敌军',
-      x, y - 41, 13, new Color(250, 244, 221), 120, 34);
-    used.add(key);
+    // No per-unit name labels: formations can contain many units at the same progress.
+    // Health bars remain directly above each sprite, and team/role silhouettes carry identity.
+    this.drawHealthBar(x, y + 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
   }
 
   private drawTower(tower: BattleTower, used: Set<string>): void {
@@ -259,7 +319,7 @@ export class BattleSceneController extends Component {
     const shadow = new Color(44, 57, 52);
     const roof = tower.id === 'king' ? new Color(89, 112, 119) : new Color(146, 81, 66);
 
-    this.circle(x, y - 4, w * 0.67, shadow);
+    this.ellipse(x, y - 3, w * 0.53, 10, shadow);
     this.box(x - w / 2, y, w, h, shadow, 12);
     this.box(x - w / 2 + 4, y + 4, w - 8, h - 7, stone, 9);
     this.box(x - w / 2 + 9, y + 12, w - 18, 8, alive ? new Color(190, 180, 149) : new Color(99, 96, 86), 3);
@@ -330,7 +390,7 @@ export class BattleSceneController extends Component {
     this.circle(x - 51, -535, 11, new Color(99, 179, 217));
     this.label('card-cost-' + index, String(card?.cost ?? '?'), x - 51, -535, 16,
       new Color(255, 255, 246), 34, 30);
-    this.label('card-' + index, card?.name ?? cardId, x + 12, -535, 14,
+    this.label('card-' + index, this.cardName(cardId), x + 12, -535, 14,
       new Color(250, 244, 221), 108, 32);
     if (selected) {
       this.polygon([[x - 10, -455], [x + 10, -455], [x, -443]], new Color(242, 207, 117));
@@ -377,7 +437,7 @@ export class BattleSceneController extends Component {
       used.add('card-cost-' + index);
     });
     if (snapshot.tacticalSlotCardId) {
-      this.label('reserve', '战术槽：' + (CARD_BY_ID.get(snapshot.tacticalSlotCardId)?.name ?? '待命'),
+      this.label('reserve', '战术槽：' + this.cardName(snapshot.tacticalSlotCardId),
         0, -445, 16, new Color(255, 214, 131)); used.add('reserve');
     }
 
