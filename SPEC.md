@@ -36,6 +36,7 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 6. The wave pressure increases at 60 seconds into the defensive run.
 7. Survive until the timer expires to win; lose if the King Tower is destroyed.
 8. Claim the base match chest, then optionally watch a rewarded video to triple its gold and card shards.
+9. A new defense run may start only from idle, intermission, or result; duplicate calls during tutorial, battle, or pause must not reset the current run.
 
 ## 3. Battlefield and match rules
 

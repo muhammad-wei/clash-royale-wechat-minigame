@@ -170,6 +170,9 @@ export class BattleManager {
 
   /** Start the full 150-second (configurable 90–180s) defensive run. */
   startDefenseRun(provinceId?: string, daySeed = localDayKey()): void {
+    if (this.phase === 'tutorial' || this.phase === 'battle' || this.phase === 'paused') {
+      throw new Error('Cannot start a new defense run while a tutorial or battle is active.');
+    }
     if (!this.tutorialCompleted && !this.tutorialChestClaimed) {
       throw new Error('Complete the 45-second tutorial before starting Stage 2.');
     }

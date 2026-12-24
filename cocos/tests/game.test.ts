@@ -273,6 +273,60 @@ test('province is required and local ghost faction starts deterministic defense'
   assert.equal(second.currentGhostFaction, firstFaction);
 });
 
+
+test('starting a run cannot erase an active or paused battle and replay fully resets run state', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('squire', 'left'), true);
+  battle.activateOverdrive();
+  battle.update(1.5);
+
+  const before = {
+    elapsed: battle.elapsedSeconds,
+    energy: battle.energy,
+    units: battle.playerUnits.length,
+    province: battle.provinceId,
+    kingHp: battle.towers.find((tower) => tower.id === 'king')!.hp,
+    hand: [...battle.hand],
+  };
+  assert.throws(
+    () => battle.startDefenseRun('another-province', '2026-12-25'),
+    /Cannot start a new defense run/,
+  );
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.elapsedSeconds, before.elapsed);
+  assert.equal(battle.energy, before.energy);
+  assert.equal(battle.playerUnits.length, before.units);
+  assert.equal(battle.provinceId, before.province);
+  assert.equal(battle.towers.find((tower) => tower.id === 'king')!.hp, before.kingHp);
+  assert.deepEqual(battle.hand, before.hand);
+  assert.equal(battle.canRequestOverdrive, false);
+
+  assert.equal(battle.pause(), true);
+  assert.throws(() => battle.startDefenseRun(), /Cannot start a new defense run/);
+  assert.equal(battle.phase, 'paused');
+  assert.equal(battle.elapsedSeconds, before.elapsed);
+
+  assert.equal(battle.resume(), true);
+  const finishRun = (battle as unknown as { finishRun(kind: 'victory'): void }).finishRun.bind(battle);
+  finishRun('victory');
+  assert.equal(battle.phase, 'result');
+  battle.startDefenseRun('zhejiang', '2026-12-25');
+
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.elapsedSeconds, 0);
+  assert.equal(battle.energy, 4);
+  assert.equal(battle.playerUnits.length, 0);
+  assert.equal(battle.enemyUnits.length, 0);
+  assert.equal(battle.hand.length, 4);
+  assert.equal(battle.tacticalSlotUnlocked, false);
+  assert.equal(battle.tacticalSlotCardId, null);
+  assert.equal(battle.canRequestOverdrive, true);
+  assert.equal(battle.canRequestEmergencyMythicDrop, true);
+  assert.ok(battle.towers.every((tower) => tower.alive && tower.hp === tower.maxHp));
+});
+
 test('choke-point phase activates at 60 simulation seconds', () => {
   const battle = new BattleManager();
   completeTutorial(battle);

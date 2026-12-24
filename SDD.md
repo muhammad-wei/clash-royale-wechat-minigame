@@ -62,6 +62,7 @@ Ghost factions are local simulation templates. They do not represent actual play
 Owns all simulation state:
 - Phase: idle, tutorial, intermission, battle, paused, result.
 - Match elapsed time and standard run duration (default 150 seconds, configurable only within 91–179 seconds).
+- A phase guard rejects startDefenseRun() during tutorial, battle, or pause. Restart is allowed from result and resets all run-scoped state before the next battle.
 - Two Princess Towers and one King Tower.
 - Player units and enemy units, each assigned to left/right lane and normalized progress.
 - Energy, energy cap, baseline regeneration, 45-second overdrive window.

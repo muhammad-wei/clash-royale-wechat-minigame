@@ -16,7 +16,7 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 
 | Module | Responsibility |
 |---|---|
-| BattleManager.ts | Fixed-step simulation, two-lane combat, tower HP, energy/hand cycle, unit squads, delayed projectile impacts, pause/resume, win/loss, timed status effects and capped Field Medic healing |
+| BattleManager.ts | Fixed-step simulation, two-lane combat, tower HP, energy/hand cycle, unit squads, delayed projectile impacts, pause/resume, win/loss, guarded replay reset, timed status effects and capped Field Medic healing |
 | WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions and paired vanguard/support packets; siege enemies use ranged attacks |
 | AdManager.ts | Rewarded-video lifecycle, completion-only grants, one daily local fallback pass, optional share invocation |
 | RewardedBattleHooks.ts | Maps rewarded placements to revive, overdrive, Mythic hand replacement and chest multiplier |
@@ -239,3 +239,8 @@ The repository's `cc-shim.d.ts` exists only so the engine-independent repository
 **Implementation note:** Terrain is cached in a static Graphics layer. Dynamic units, towers, HUD and time-limited combat effects are rendered separately; effect queues are capped to prevent unbounded growth.
 
 **Not yet verified:** Creator editor compilation, generated WeChat package, device touch scaling, rendering performance or physical-device behavior. Those require opening the project in the installed Cocos Creator version and testing through WeChat DevTools.
+
+
+### Replay state safety
+
+`startDefenseRun()` rejects calls while the battle is active, in tutorial, or paused. This prevents duplicate taps or scene callbacks from wiping a live match. A new run remains available from the result flow and resets towers, units, energy, hand/deck cursor, tactical slot, pending projectiles and one-per-run reward flags.
