@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus, isPauseControlHit } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -25,6 +25,18 @@ function completeTutorial(battle: BattleManager): void {
   battle.startTutorial();
   for (let step = 0; step < 500; step++) battle.update(0.1);
 }
+
+test('pause control has a touch-safe hitbox and rejects coordinates outside it', () => {
+  assert.equal(isPauseControlHit(250, 395), true);
+  assert.equal(isPauseControlHit(340, 447), true);
+  assert.equal(isPauseControlHit(242, 387), true);
+  assert.equal(isPauseControlHit(241.99, 420), false);
+  assert.equal(isPauseControlHit(349, 420), false);
+  assert.equal(isPauseControlHit(295, 386.99), false);
+  assert.equal(isPauseControlHit(295, 455.01), false);
+  assert.equal(isPauseControlHit(Number.NaN, 420), false);
+  assert.equal(isPauseControlHit(295, Number.POSITIVE_INFINITY), false);
+});
 
 test('tower health status uses stable warning critical and destroyed thresholds', () => {
   assert.equal(getTowerHealthStatus(1000, 1000, true), 'stable');

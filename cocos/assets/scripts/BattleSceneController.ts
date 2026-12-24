@@ -5,7 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus, isPauseControlHit } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -1429,6 +1429,12 @@ export class BattleSceneController extends Component {
       return;
     }
 
+    // Resolve pause before selected-card deployment so the control cannot place a card.
+    if (phase === 'battle' && isPauseControlHit(x, y)) {
+      this.battle.pause();
+      return;
+    }
+
     if (phase === 'result') {
       if (this.rewardRequestBusy) return;
       if (y >= -100 && y <= -5) {
@@ -1476,10 +1482,6 @@ export class BattleSceneController extends Component {
       return;
     }
 
-    if (phase === 'battle' && x > 220 && y > 365 && y < 455) {
-      this.battle.pause();
-      return;
-    }
 
     if (this.selectedCard && (phase === 'battle' || phase === 'tutorial') && y > -300 && y < 430) {
       const lane: LaneId = x < 0 ? 'left' : 'right';

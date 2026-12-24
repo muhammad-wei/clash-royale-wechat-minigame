@@ -266,3 +266,8 @@ Combat units briefly show a small team-colored weapon-side tell during the final
 ### Locomotion and attack follow-through
 
 Unit gait now follows actual normalized-position changes between render frames. The renderer maintains a per-active-unit progress cache and removes entries for departed units. A brief ranged muzzle flash or melee swing/follow-through is shown immediately after a strike, separate from the existing pre-strike anticipation cue. Support healing cooldowns are excluded from weapon effects. All animation is visual-only.
+
+
+### Input priority and pause control
+
+The pause button is resolved before selected-card lane deployment. Its hitbox follows the visible control with a small touch margin; taps elsewhere on the battlefield retain their deployment behavior. The hit-test helper is engine-independent and regression-tested.

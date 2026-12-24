@@ -6,6 +6,12 @@ export type BattleResultKind = 'victory' | 'defeat' | 'draw';
 export type EnemyKind = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
 export type TowerHealthStatus = 'stable' | 'warning' | 'critical' | 'destroyed';
+
+/** Pause button hitbox with a small touch margin around the rendered control. */
+export function isPauseControlHit(x: number, y: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(y)
+    && x >= 242 && x <= 348 && y >= 387 && y <= 455;
+}
 export type EnemyVisualMark = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
 /** Stable visual identity key for the five enemy classes; null is used for friendly units. */

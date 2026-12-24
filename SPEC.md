@@ -272,3 +272,9 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 - Walking gait is driven by observed per-frame normalized-position changes, not attack cooldown. Units visibly move whenever the simulation advances them and remain planted while engaged or paused.
 - A short visual-only weapon flash/swing and body follow-through appears immediately after a unit strike. It decays during the first 18% of the attack cooldown; it never changes attack timing, movement, targeting or damage.
 - Renderer movement history is keyed by unit ID and pruned when units leave the active snapshot.
+
+
+### Pause input priority
+
+- The battle pause control uses a dedicated touch-safe hitbox aligned to its visible button.
+- Pause input is resolved before selected-card lane deployment so a selected card cannot consume a pause tap.
