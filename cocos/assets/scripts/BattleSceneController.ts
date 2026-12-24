@@ -487,6 +487,7 @@ export class BattleSceneController extends Component {
     const x = basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0);
     const y = basePosition.y + bob;
     const friendly = unit.side === 'player';
+    const facing = friendly ? 1 : -1;
     const isTitan = unit.cardId === 'tempest-titan';
     const isShield = unit.cardId === 'shieldbearer';
     const isSpear = unit.cardId === 'spear-trio';
@@ -510,96 +511,105 @@ export class BattleSceneController extends Component {
       trim = new Color(247, 178, 137);
     }
 
+    // These local helpers mirror every body/equipment offset around the unit's facing direction.
+    const faceBox = (offsetX: number, offsetY: number, width: number, height: number,
+      color: any, radius = 0): void => {
+      this.box(x + offsetX - width / 2, y + offsetY * facing - height / 2,
+        width, height, color, radius);
+    };
+    const faceCircle = (offsetX: number, offsetY: number, radius: number, color: any): void => {
+      this.circle(x + offsetX, y + offsetY * facing, radius, color);
+    };
+    const faceLine = (x1: number, y1: number, x2: number, y2: number, color: any, width = 2): void => {
+      this.line(x + x1, y + y1 * facing, x + x2, y + y2 * facing, color, width);
+    };
+    const facePolygon = (points: number[][], color: any): void => {
+      this.polygon(points.map(([px, py]) => [x + px, y + py * facing]), color);
+    };
+
     // Small flattened shadow and compact team ring keep the battlefield readable.
     this.ellipse(x, y - 10, unit.isBuilding ? 22 : 17, 6, new Color(43, 65, 52));
     this.circle(x, y - 5, unit.isBuilding ? 19 : (isTitan ? 20 : 16), dark);
     this.circle(x, y - 4, unit.isBuilding ? 16 : (isTitan ? 17 : 13), armor);
 
     if (unit.isBuilding || unit.role === 'building') {
-      this.box(x - 18, y - 15, 36, 28, dark, 7);
-      this.box(x - 14, y - 11, 28, 23, armor, 5);
-      this.box(x - 5, y + 2, 10, 25, new Color(75, 71, 61), 4);
-      this.box(x - 3, y + 15, 6, 15, trim, 2);
-      this.line(x - 14, y + 4, x + 14, y + 4, new Color(225, 211, 177), 2);
+      faceBox(0, -1, 36, 28, dark, 7);
+      faceBox(0, -1, 28, 23, armor, 5);
+      faceBox(-5, 14, 10, 25, new Color(75, 71, 61), 4);
+      faceBox(-3, 22, 6, 15, trim, 2);
+      faceLine(-14, 4, 14, 4, new Color(225, 211, 177), 2);
     } else {
-      // Silhouette scale is tied to role/card identity, not text labels.
       const bodyHalfWidth = isTitan || isBrute ? 16
         : isShield || isElite ? 14 : isScout ? 9 : 11;
-      this.box(x - 9 + step, y - 16, 7, 9, dark, 3);
-      this.box(x + 2 - step, y - 16, 7, 9, dark, 3);
-      this.box(x - bodyHalfWidth, y - 8, bodyHalfWidth * 2, isTitan ? 27 : 22, armor, 7);
-      this.box(x - bodyHalfWidth + 3, y - 3, bodyHalfWidth * 2 - 6, 5, trim, 2);
-      this.circle(x, y + (isTitan ? 19 : 16), isTitan ? 12 : 9, new Color(224, 184, 137));
-      this.box(x - 11, y + 18, 22, 7, dark, 4);
-      this.box(x - 7, y + 19, 14, 4, trim, 2);
-      this.box(x - 10, y + 25, 20, 4, dark, 2);
+      faceBox(-6 + step, -11.5, 7, 9, dark, 3);
+      faceBox(5 - step, -11.5, 7, 9, dark, 3);
+      faceBox(0, 3, bodyHalfWidth * 2, isTitan ? 27 : 22, armor, 7);
+      faceBox(0, -0.5, bodyHalfWidth * 2 - 6, 5, trim, 2);
+      faceCircle(0, isTitan ? 19 : 16, isTitan ? 12 : 9, new Color(224, 184, 137));
+      faceBox(0, 21.5, 22, 7, dark, 4);
+      faceBox(0, 21, 14, 4, trim, 2);
+      faceBox(0, 27, 20, 4, dark, 2);
 
       if (unit.role === 'ranged' && isSiege) {
         // Enemy siege crews carry a crossbow frame rather than a hand bow.
-        this.box(x - 18, y - 4, 36, 11, new Color(91, 67, 51), 4);
-        this.box(x - 13, y - 1, 26, 5, new Color(186, 145, 91), 2);
-        this.line(x - 18, y - 14, x + 18, y - 14, new Color(221, 193, 151), 3);
-        this.line(x, y - 14, x, y + 8, new Color(219, 211, 184), 2);
-        this.line(x - 14, y + 10, x + 14, y + 10, new Color(91, 67, 51), 3);
+        faceBox(0, -4, 36, 11, new Color(91, 67, 51), 4);
+        faceBox(0, -1, 26, 5, new Color(186, 145, 91), 2);
+        faceLine(-18, -14, 18, -14, new Color(221, 193, 151), 3);
+        faceLine(0, -14, 0, 8, new Color(219, 211, 184), 2);
+        faceLine(-14, 10, 14, 10, new Color(91, 67, 51), 3);
       } else if (unit.role === 'ranged') {
-        // A longbow gets a visibly taller arc than the compact ranger bow.
         const bowX = isRunner ? 19 : 13;
         const bowY = isRunner ? 25 : 20;
-        this.line(x + 11, y - 7, x + bowX, y + 10, new Color(111, 76, 48), 3);
-        this.line(x + bowX, y + 10, x + 11, y + bowY, new Color(111, 76, 48), 3);
-        this.line(x + 11, y - 7, x + 11, y + bowY, new Color(224, 208, 175), 1);
-        this.line(x - 12, y + 8, x - 18, y + 24, new Color(119, 83, 53), 3);
+        faceLine(11, -7, bowX, 10, new Color(111, 76, 48), 3);
+        faceLine(bowX, 10, 11, bowY, new Color(111, 76, 48), 3);
+        faceLine(11, -7, 11, bowY, new Color(224, 208, 175), 1);
+        faceLine(-12, 8, -18, 24, new Color(119, 83, 53), 3);
+      } else if (isSpear) {
+        faceLine(7, -8, 15, 32, new Color(128, 92, 59), 3);
+        facePolygon([[15, 32], [10, 25], [18, 25]], new Color(213, 216, 205));
+        faceLine(-10, -3, -21, 25, new Color(128, 92, 59), 3);
       } else {
-        if (isSpear) {
-          this.line(x + 7, y - 8, x + 15, y + 32, new Color(128, 92, 59), 3);
-          this.polygon([[x + 15, y + 32], [x + 10, y + 25], [x + 18, y + 25]], new Color(213, 216, 205));
-          this.line(x - 10, y - 3, x - 21, y + 25, new Color(128, 92, 59), 3);
-        } else {
-          // Shield and short sword; shieldbearer carries a broader shield.
-          this.circle(x - (isShield ? 17 : 14), y - 2, isShield ? 10 : 7, new Color(190, 153, 91));
-          this.circle(x - (isShield ? 17 : 14), y - 2, isShield ? 7 : 4, trim);
-          this.line(x + 10, y - 2, x + 22, y + 15, new Color(211, 216, 206), 4);
-          this.line(x + 7, y + 2, x + 15, y - 5, new Color(111, 76, 48), 3);
-        }
+        faceCircle(isShield ? -17 : -14, -2, isShield ? 10 : 7, new Color(190, 153, 91));
+        faceCircle(isShield ? -17 : -14, -2, isShield ? 7 : 4, trim);
+        faceLine(10, -2, 22, 15, new Color(211, 216, 206), 4);
+        faceLine(7, 2, 15, -5, new Color(111, 76, 48), 3);
       }
 
       if (unit.role === 'support') {
-        // Medical cross is an immediate role cue.
-        this.box(x - 4, y + 12, 8, 22, new Color(237, 232, 204), 2);
-        this.box(x - 11, y + 19, 22, 8, new Color(237, 232, 204), 2);
-        this.box(x - 2, y + 14, 4, 18, new Color(185, 75, 65), 1);
-        this.box(x - 9, y + 21, 18, 4, new Color(185, 75, 65), 1);
+        faceBox(0, 23, 8, 22, new Color(237, 232, 204), 2);
+        faceBox(0, 23, 22, 8, new Color(237, 232, 204), 2);
+        faceBox(0, 23, 4, 18, new Color(185, 75, 65), 1);
+        faceBox(0, 23, 18, 4, new Color(185, 75, 65), 1);
       }
       if (isBombardier) {
-        this.circle(x - 15, y + 14, 7, new Color(111, 80, 55));
-        this.circle(x - 15, y + 14, 4, new Color(210, 166, 85));
+        faceCircle(-15, 14, 7, new Color(111, 80, 55));
+        faceCircle(-15, 14, 4, new Color(210, 166, 85));
       }
       if (isRunner) {
-        this.polygon([[x - 19, y + 5], [x - 29, y + 11], [x - 19, y + 17]], new Color(226, 210, 151));
-        this.polygon([[x - 18, y - 5], [x - 27, y], [x - 18, y + 5]], new Color(226, 210, 151));
+        facePolygon([[-19, 5], [-29, 11], [-19, 17]], new Color(226, 210, 151));
+        facePolygon([[-18, -5], [-27, 0], [-18, 5]], new Color(226, 210, 151));
       }
       if (isTitan) {
-        this.box(x - 18, y + 8, 36, 8, new Color(185, 151, 100), 3);
-        this.circle(x, y + 30, 5, new Color(221, 204, 150));
+        faceBox(0, 12, 36, 8, new Color(185, 151, 100), 3);
+        faceCircle(0, 30, 5, new Color(221, 204, 150));
       }
       if (isBrute) {
-        this.polygon([[x - 14, y + 19], [x - 22, y + 32], [x - 7, y + 27]], new Color(93, 61, 51));
-        this.polygon([[x + 14, y + 19], [x + 22, y + 32], [x + 7, y + 27]], new Color(93, 61, 51));
-        this.box(x - 15, y - 13, 30, 6, new Color(91, 54, 50), 3);
+        facePolygon([[-14, 19], [-22, 32], [-7, 27]], new Color(93, 61, 51));
+        facePolygon([[14, 19], [22, 32], [7, 27]], new Color(93, 61, 51));
+        faceBox(0, -13, 30, 6, new Color(91, 54, 50), 3);
       }
       if (isElite) {
-        this.polygon([[x - 8, y + 25], [x, y + 39], [x + 8, y + 25]], new Color(225, 190, 112));
-        this.circle(x, y + 16, 3, new Color(255, 224, 150));
+        facePolygon([[-8, 25], [0, 39], [8, 25]], new Color(225, 190, 112));
+        faceCircle(0, 16, 3, new Color(255, 224, 150));
       }
       if (isScout) {
-        this.line(x + 9, y - 2, x + 24, y + 10, new Color(224, 208, 175), 3);
-        this.line(x - 10, y + 4, x - 18, y + 13, new Color(111, 76, 48), 2);
+        faceLine(9, -2, 24, 10, new Color(224, 208, 175), 3);
+        faceLine(-10, 4, -18, 13, new Color(111, 76, 48), 2);
       }
     }
 
-    // No per-unit name labels: formations can contain many units at the same progress.
-    // Health bars remain directly above each sprite, and team/role silhouettes carry identity.
-    this.drawHealthBar(x, y + 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
+    // Team-facing health bars sit just ahead of each unit's head.
+    this.drawHealthBar(x, y + facing * 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
   }
 
   private drawTower(tower: BattleTower, used: Set<string>): void {
