@@ -37,10 +37,23 @@ interface CombatVisualEffect {
   fromProgress: number;
   toProgress: number;
   targetKind: 'unit' | 'tower';
+  targetUnitId?: number;
   targetTowerId?: BattleTower['id'];
   elapsed: number;
   duration: number;
   damage: number;
+}
+
+interface DamageNumberVisualEffect {
+  id: number;
+  lane: LaneId;
+  attackerSide: 'player' | 'enemy';
+  targetUnitId?: number;
+  targetTowerId?: BattleTower['id'];
+  progress: number;
+  damage: number;
+  elapsed: number;
+  duration: number;
 }
 
 /**
@@ -61,7 +74,9 @@ export class BattleSceneController extends Component {
   private resultChestText = '';
   private projectileEffects: ProjectileVisualEffect[] = [];
   private visualEffects: CombatVisualEffect[] = [];
+  private damageNumbers: DamageNumberVisualEffect[] = [];
   private nextVisualEffectId = 1;
+  private nextDamageNumberId = 1;
   private visualClock = 0;
   private deathEffects: UnitDeathVisualEffect[] = [];
   private nextDeathEffectId = 1;
@@ -140,6 +155,8 @@ export class BattleSceneController extends Component {
     this.projectileEffects = this.projectileEffects.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.visualEffects) effect.elapsed += visualDt;
     this.visualEffects = this.visualEffects.filter((effect) => effect.elapsed < effect.duration);
+    for (const effect of this.damageNumbers) effect.elapsed += visualDt;
+    this.damageNumbers = this.damageNumbers.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.deathEffects) effect.elapsed += visualDt;
     this.deathEffects = this.deathEffects.filter((effect) => effect.elapsed < effect.duration);
     this.render();
@@ -186,12 +203,25 @@ export class BattleSceneController extends Component {
       fromProgress: event.fromProgress,
       toProgress: event.toProgress,
       targetKind: event.targetKind,
+      targetUnitId: event.targetUnitId,
       targetTowerId: event.targetTowerId,
       elapsed: 0,
       duration,
       damage: event.damage,
     });
     if (this.visualEffects.length > 48) this.visualEffects.splice(0, this.visualEffects.length - 48);
+    this.damageNumbers.push({
+      id: this.nextDamageNumberId++,
+      lane: event.lane,
+      attackerSide: event.attackerSide,
+      targetUnitId: event.targetUnitId,
+      targetTowerId: event.targetTowerId,
+      progress: event.toProgress,
+      damage: event.damage,
+      elapsed: 0,
+      duration: 0.68,
+    });
+    if (this.damageNumbers.length > 24) this.damageNumbers.splice(0, this.damageNumbers.length - 24);
   }
 
   private progressPoint(lane: LaneId, progress: number): { x: number; y: number } {
@@ -258,6 +288,33 @@ export class BattleSceneController extends Component {
         [backX + Math.cos(angle - Math.PI / 2) * arrowWidth, backY + Math.sin(angle - Math.PI / 2) * arrowWidth],
       ], impactColor);
       if (progress < 0.12) this.ring(start.x, start.y, 5 + progress * 52, color, 2);
+    }
+  }
+
+  private drawDamageNumbers(used: Set<string>): void {
+    const snapshot = this.battle.getSnapshot();
+    const poolSize = 16;
+    for (const effect of this.damageNumbers) {
+      const targetUnits = effect.attackerSide === 'player'
+        ? snapshot.enemyUnits : snapshot.playerUnits;
+      const target = effect.targetUnitId === undefined
+        ? undefined : targetUnits.find((unit) => unit.id === effect.targetUnitId);
+      const point = effect.targetTowerId
+        ? this.towerPoint(effect.targetTowerId)
+        : target
+          ? this.unitPosition(target)
+          : this.progressPoint(effect.lane, effect.progress);
+      const progress = Math.max(0, Math.min(1, effect.elapsed / effect.duration));
+      const rise = progress * 28;
+      const sideOffset = ((effect.id % 3) - 1) * 13;
+      const color = effect.attackerSide === 'player'
+        ? (progress > 0.72 ? new Color(167, 217, 235) : new Color(236, 249, 255))
+        : (progress > 0.72 ? new Color(235, 167, 141) : new Color(255, 231, 216));
+      const key = 'damage-pop-' + (effect.id % poolSize);
+      this.label(key, '-' + Math.round(effect.damage),
+        point.x + sideOffset + 18, point.y + 24 + rise,
+        18, color, 74, 32);
+      used.add(key);
     }
   }
 
@@ -758,6 +815,7 @@ export class BattleSceneController extends Component {
     for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
     this.drawProjectileEffects();
     this.drawCombatEffects();
+    this.drawDamageNumbers(used);
 
     // Hand cards are live hit targets in the bottom tray.
     this.box(-340, -575, 680, 170, new Color(17, 31, 39), 20);
