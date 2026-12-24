@@ -86,7 +86,8 @@ export type BattleEvent =
   | { type: 'last-stand-offer'; kingHpRatio: number }
   | { type: 'overdrive-expired' }
   | { type: 'tower-damaged'; towerId: BattleTower['id']; hp: number; maxHp: number }
-  | { type: 'combat-hit'; lane: LaneId; attackerSide: 'player' | 'enemy'; attackStyle: 'melee' | 'projectile' | 'spell'; fromProgress: number; toProgress: number; targetKind: 'unit' | 'tower'; targetTowerId?: BattleTower['id']; attackerTowerId?: BattleTower['id']; damage: number }
+  | { type: 'projectile-launched'; projectileId: number; lane: LaneId; attackerSide: 'player' | 'enemy'; fromProgress: number; toProgress: number; targetKind: 'unit' | 'tower'; targetUnitId?: number; targetTowerId?: BattleTower['id']; attackerTowerId?: BattleTower['id']; travelSeconds: number }
+  | { type: 'combat-hit'; lane: LaneId; attackerSide: 'player' | 'enemy'; attackStyle: 'melee' | 'spell' | 'impact'; fromProgress: number; toProgress: number; targetKind: 'unit' | 'tower'; targetUnitId?: number; targetTowerId?: BattleTower['id']; damage: number }
   | { type: 'unit-died'; unitId: number; side: 'player' | 'enemy'; lane: LaneId; progress: number; cardId?: string }
   | { type: 'unit-deployed'; cardId: string; lane: LaneId }
   | { type: 'tactical-slot-unlocked'; cardId: string }
