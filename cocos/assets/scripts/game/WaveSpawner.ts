@@ -155,9 +155,9 @@ export class WaveSpawner {
     // Choke waves use readable combined-arms packets rather than unrelated random units.
     // Even slots form the vanguard; odd slots add a ranged siege/support escort.
     if (offset === 0) return chokeIndex % 2 === 0 ? 'elite' : 'brute';
-    if (offset === 1) return chokeIndex % 4 === 0 ? 'raider' : 'siege';
+    if (offset % 2 === 1) return chokeIndex % 4 === 0 && offset === 1 ? 'raider' : 'siege';
 
-    // Extra units keep the selected ghost faction's roster identity.
+    // Additional vanguards keep the selected ghost faction's roster identity.
     const roster = this.faction.roster;
     return roster[(chokeIndex + offset) % roster.length];
   }
