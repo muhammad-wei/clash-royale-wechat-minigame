@@ -5,6 +5,15 @@ import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/Battle
 
 const { ccclass } = _decorator;
 
+interface UnitDeathVisualEffect {
+  id: number;
+  side: 'player' | 'enemy';
+  lane: LaneId;
+  progress: number;
+  elapsed: number;
+  duration: number;
+}
+
 interface CombatVisualEffect {
   id: number;
   lane: LaneId;
@@ -37,6 +46,8 @@ export class BattleSceneController extends Component {
   private visualEffects: CombatVisualEffect[] = [];
   private nextVisualEffectId = 1;
   private visualClock = 0;
+  private deathEffects: UnitDeathVisualEffect[] = [];
+  private nextDeathEffectId = 1;
   private touchHandler = (event: any) => this.handleTouch(event);
 
   onLoad(): void {
@@ -57,6 +68,7 @@ export class BattleSceneController extends Component {
       if (event.type === 'province-selection-required') this.provincePicker = true;
       if (event.type === 'last-stand-offer') this.lastStandPrompt = true;
       if (event.type === 'combat-hit') this.addCombatEffect(event);
+      if (event.type === 'unit-died') this.addDeathEffect(event);
       if (event.type === 'match-ended') {
         this.lastStandPrompt = false;
         this.selectedCard = null;
@@ -81,7 +93,21 @@ export class BattleSceneController extends Component {
     this.visualClock += visualDt;
     for (const effect of this.visualEffects) effect.elapsed += visualDt;
     this.visualEffects = this.visualEffects.filter((effect) => effect.elapsed < effect.duration);
+    for (const effect of this.deathEffects) effect.elapsed += visualDt;
+    this.deathEffects = this.deathEffects.filter((effect) => effect.elapsed < effect.duration);
     this.render();
+  }
+
+  private addDeathEffect(event: Extract<BattleEvent, { type: 'unit-died' }>): void {
+    this.deathEffects.push({
+      id: this.nextDeathEffectId++,
+      side: event.side,
+      lane: event.lane,
+      progress: event.progress,
+      elapsed: 0,
+      duration: 0.36,
+    });
+    if (this.deathEffects.length > 24) this.deathEffects.splice(0, this.deathEffects.length - 24);
   }
 
   private addCombatEffect(event: Extract<BattleEvent, { type: 'combat-hit' }>): void {
@@ -169,6 +195,24 @@ export class BattleSceneController extends Component {
 
       if (effect.targetKind === 'tower' && progress > 0.5) {
         this.ring(end.x, end.y, 22 + (progress - 0.5) * 22, impactColor, 3);
+      }
+    }
+
+    // A brief team-colored burst remains after a unit is removed from simulation.
+    for (const effect of this.deathEffects) {
+      const point = this.progressPoint(effect.lane, effect.progress);
+      const progress = Math.max(0, Math.min(1, effect.elapsed / effect.duration));
+      const color = effect.side === 'player'
+        ? new Color(151, 218, 244)
+        : new Color(244, 143, 113);
+      const radius = 5 + progress * 25;
+      this.ring(point.x, point.y, radius, color, Math.max(1, 3 - progress * 2));
+      for (let ray = 0; ray < 6; ray++) {
+        const angle = (Math.PI * 2 * ray) / 6;
+        const inner = radius * 0.62;
+        const outer = radius + 6;
+        this.line(point.x + Math.cos(angle) * inner, point.y + Math.sin(angle) * inner,
+          point.x + Math.cos(angle) * outer, point.y + Math.sin(angle) * outer, color, 2);
       }
     }
   }
