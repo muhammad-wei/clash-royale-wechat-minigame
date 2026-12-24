@@ -21,6 +21,10 @@ export interface UnitCardStats {
   role: UnitRole;
   splashRadius?: number;
   towerDamageMultiplier?: number;
+  /** Healing per support action; target search uses attackRange. */
+  healAmount?: number;
+  /** Seconds between healing actions; falls back to attackInterval. */
+  healInterval?: number;
 }
 
 export interface SpellEffect {
@@ -85,6 +89,8 @@ export const CARD_DATA_JSON_SCHEMA = {
         role: { enum: ['melee', 'ranged', 'building', 'support'] },
         splashRadius: { type: 'number', minimum: 0 },
         towerDamageMultiplier: { type: 'number', exclusiveMinimum: 0 },
+        healAmount: { type: 'number', exclusiveMinimum: 0 },
+        healInterval: { type: 'number', exclusiveMinimum: 0 },
       },
     },
     effect: {
@@ -200,10 +206,19 @@ export const CARD_DATA: readonly CardDefinition[] = [
     cost: 4,
     kind: 'unit',
     rarity: 'epic',
-    description: 'Support unit; prototype tuning uses modest direct damage.',
+    description: 'Heals the most injured nearby ally; fires a light bolt when no ally needs aid.',
     prefabKey: 'unit-field-medic',
     unlockAt: 'progression',
-    stats: { hp: 680, damage: 38, attackInterval: 1.25, attackRange: 0.18, moveSpeed: 0.14, role: 'support' },
+    stats: {
+      hp: 680,
+      damage: 32,
+      attackInterval: 1.35,
+      attackRange: 0.2,
+      moveSpeed: 0.14,
+      role: 'support',
+      healAmount: 125,
+      healInterval: 1.35,
+    },
   },
   {
     id: 'ballista',
