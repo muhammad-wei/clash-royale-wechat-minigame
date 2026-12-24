@@ -382,7 +382,7 @@ export class BattleSceneController extends Component {
     const laneCenter = unit.lane === 'left' ? -158 : 158;
     const formationOffsets = [-18, -9, 0, 9, 18];
     const formationIndex = (unit.id * 7) % formationOffsets.length;
-    const yStagger = ((unit.id * 3) % 3 - 1) * 5;
+    const yStagger = ((unit.id * 7) % 3 - 1) * 5;
     return {
       x: laneCenter + formationOffsets[formationIndex],
       y: 410 - unit.progress * 570 + yStagger,
