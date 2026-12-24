@@ -74,6 +74,10 @@ export class AdManager {
   private storage: KeyValueStorage | null = null;
   private adUnitId = AD_UNIT_ID;
   private ad: RewardedVideoAd | null = null;
+  private adGeneration = 0;
+  private adQuarantined = false;
+  private requestSequence = 0;
+  private activeRequestId = 0;
   private busy = false;
   private pendingClose:
     | ((result: { status: 'completed' | 'skipped' | 'error' }) => void)
@@ -89,7 +93,11 @@ export class AdManager {
     this.wxApi = options.wxApi ?? null;
     this.storage = options.storage ?? null;
     if (options.adUnitId) this.adUnitId = options.adUnitId;
+    // Invalidate callbacks from any previously configured RewardedVideoAd instance.
+    this.adGeneration++;
     this.ad = null;
+    this.adQuarantined = false;
+    this.activeRequestId = ++this.requestSequence;
     this.busy = false;
     this.pendingClose = null;
   }
@@ -97,51 +105,56 @@ export class AdManager {
   async showRewarded(placement: RewardedPlacement): Promise<RewardedResult> {
     void placement; // Placement is retained for analytics at the UI/controller layer.
     if (this.busy) return { status: 'busy' };
+    const requestId = ++this.requestSequence;
+    this.activeRequestId = requestId;
     this.busy = true;
+    let ad: RewardedVideoAd | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      const ad = this.getAd();
+      ad = this.getAd();
       if (!ad) return this.resolveUnavailable();
 
       const closeResult = new Promise<{ status: 'completed' | 'skipped' | 'error' }>((resolve) => {
-        this.pendingClose = resolve;
+        this.pendingClose = (result) => {
+          if (this.activeRequestId === requestId) resolve(result);
+        };
       });
-
-      // Timeout includes both load() and show(); neither may hang the battle UI.
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
       const timeoutResult = new Promise<{ status: 'completed' | 'skipped' | 'error' }>((resolve) => {
         timeoutId = setTimeout(() => resolve({ status: 'error' }), AD_CLOSE_TIMEOUT_MS);
       });
       const adFlow = (async () => {
-        await ad.load();
-        await ad.show();
+        await ad!.load();
+        await ad!.show();
         return closeResult;
       })();
 
-      let result: { status: 'completed' | 'skipped' | 'error' };
-      try {
-        // Also race the event promise directly so an onError/no-fill callback
-        // can release the battle even if load() itself never settles.
-        result = await Promise.race([adFlow, closeResult, timeoutResult]);
-      } finally {
-        if (timeoutId !== undefined) clearTimeout(timeoutId);
+      // An error event can release a request even if load() itself never settles.
+      const result = await Promise.race([adFlow, closeResult, timeoutResult]);
+      if (result.status === 'error') {
+        // RewardedVideoAd close/error events contain no request ID. Quarantine
+        // this instance so a late callback cannot complete a subsequent reward.
+        this.quarantineAd(ad);
+        return this.resolveUnavailable();
       }
-
-      if (result.status === 'completed') {
-        return { status: 'completed', source: 'ad' };
-      }
-      if (result.status === 'skipped') return { status: 'skipped' };
-      return this.resolveUnavailable();
+      if (result.status === 'completed') return { status: 'completed', source: 'ad' };
+      return { status: 'skipped' };
     } catch {
-      this.pendingClose = null;
+      if (ad) this.quarantineAd(ad);
       return this.resolveUnavailable();
     } finally {
-      this.pendingClose = null;
-      this.busy = false;
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      // A reconfiguration/reset may have superseded this asynchronous request.
+      if (this.activeRequestId === requestId) {
+        this.pendingClose = null;
+        this.busy = false;
+        this.activeRequestId = 0;
+      }
     }
   }
 
   private getAd(): RewardedVideoAd | null {
+    if (this.adQuarantined) return null;
     if (this.ad) return this.ad;
     const api = this.wxApi;
     if (!api || typeof api.createRewardedVideoAd !== 'function'
@@ -151,18 +164,29 @@ export class AdManager {
 
     try {
       const ad = api.createRewardedVideoAd({ adUnitId: this.adUnitId });
+      const generation = ++this.adGeneration;
+      this.ad = ad;
       ad.onClose((result) => {
+        if (this.ad !== ad || this.adGeneration !== generation || this.adQuarantined) return;
         // Strict completion check: closing/skipping early must not grant a reward.
         this.pendingClose?.({ status: result?.isEnded === true ? 'completed' : 'skipped' });
       });
       ad.onError(() => {
+        if (this.ad !== ad || this.adGeneration !== generation) return;
+        this.quarantineAd(ad);
         this.pendingClose?.({ status: 'error' });
       });
-      this.ad = ad;
       return ad;
     } catch {
       return null;
     }
+  }
+
+  private quarantineAd(ad: RewardedVideoAd): void {
+    if (this.ad !== ad) return;
+    this.adQuarantined = true;
+    this.ad = null;
+    this.adGeneration++;
   }
 
   private resolveUnavailable(): RewardedResult {
@@ -211,6 +235,8 @@ export class AdManager {
 
   /** Useful when the app returns from a backgrounded ad or page transition. */
   resetInFlightRequest(): void {
+    if (this.busy && this.ad) this.quarantineAd(this.ad);
+    this.activeRequestId = ++this.requestSequence;
     this.pendingClose = null;
     this.busy = false;
   }

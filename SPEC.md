@@ -301,3 +301,9 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 
 - Last Stand revive and no-ad continue actions respond only inside their respective visible controls.
 - Province selection responds only inside one of the three visible province buttons; taps outside all three do not silently choose the nearest edge option.
+
+
+### Reward callback isolation
+
+- A rewarded-video instance that errors, times out or is reset while active is quarantined so late native callbacks cannot grant a later placement.
+- Reconfiguration invalidates prior listener generations; stale asynchronous cleanup cannot release a newer request's busy guard.

@@ -1760,6 +1760,35 @@ test('challenge sharing invokes WeChat share but does not verify a group share',
 });
 
 
+test('rewarded ad errors quarantine late callbacks from future reward requests', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  let errorHandler: ((error: unknown) => void) | null = null;
+  let showCalls = 0;
+  const fakeAd = {
+    async load() {},
+    async show() { showCalls++; },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError(callback: (error: unknown) => void) {
+      errorHandler = callback;
+    },
+  };
+  const ads = AdManager.instance;
+  ads.configure({ wxApi: { createRewardedVideoAd: () => fakeAd }, storage, adUnitId: 'test-ad-late-callback' });
+
+  const firstRequest = ads.showRewarded('overdrive-elixir');
+  errorHandler?.(new Error('video overlay failed'));
+  assert.deepEqual(await firstRequest, { status: 'completed', source: 'daily-free-pass' });
+
+  // A delayed close event from the failed instance must not complete this new request.
+  const secondRequest = ads.showRewarded('post-match-chest');
+  closeHandler?.({ isEnded: true });
+  assert.deepEqual(await secondRequest, { status: 'unavailable', offerShareFallback: true });
+  assert.equal(showCalls, 1, 'a quarantined ad object must never be shown again this session');
+});
+
 test('rewarded-video load failure falls back without blocking the run', async () => {
   const storage = createMemoryStorage();
   const fakeAd = {

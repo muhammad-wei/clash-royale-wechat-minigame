@@ -291,3 +291,8 @@ The initial challenge resolver prefers a valid `getEnterOptionsSync()` query and
 ### Modal and picker input
 
 Last Stand buttons and province picker buttons use dedicated engine-independent hit-test helpers with finite-coordinate guards. Touches outside visible controls are inert instead of being coerced into a reward or province choice. Boundary cases are regression-tested.
+
+
+### Rewarded ad error isolation
+
+AdManager binds native callbacks to a specific ad-object generation. Timeout/error/reset quarantines that object for the current configuration because native close events contain no request identifier. Stale callbacks are ignored, and an older request cannot clear the busy flag of a newer request after reconfiguration.
