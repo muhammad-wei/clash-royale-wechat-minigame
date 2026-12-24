@@ -399,6 +399,20 @@ test('ghost wave composition is deterministic for the same province and day seed
   assert.deepEqual(runSchedule(), runSchedule());
 });
 
+test('siege wave enemies retain their kind and use ranged combat', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  for (const tower of battle.towers) {
+    tower.hp = 1_000_000;
+    tower.maxHp = 1_000_000;
+  }
+
+  for (let step = 0; step < 820; step++) battle.update(0.1);
+
+  assert.ok(battle.enemyUnits.some((unit) => unit.enemyKind === 'siege' && unit.role === 'ranged'));
+});
+
 test('local provincial contribution board carries an explicit disclaimer', () => {
   const storage = createMemoryStorage();
   const board = new ProvinceLeaderboard(storage);
