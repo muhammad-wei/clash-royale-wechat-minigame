@@ -165,9 +165,9 @@ export class BattleSceneController extends Component {
       : Math.max(0, Math.ceil(snapshot.durationSeconds - snapshot.elapsedSeconds)) + 's',
       270, 465, 26, new Color(255, 224, 158)); used.add('timer');
     this.label('energy', '能量 ' + Math.floor(snapshot.energy) + ' / ' + snapshot.energyCap,
-      -245, -390, 20, new Color(157, 220, 255)); used.add('energy');
-    this.box(-330, -418, 660, 10, new Color(31, 49, 54), 5);
-    this.box(-330, -418, 660 * snapshot.energy / snapshot.energyCap, 10, new Color(85, 184, 225), 5);
+      -245, -370, 20, new Color(157, 220, 255)); used.add('energy');
+    this.box(-330, -398, 660, 10, new Color(31, 49, 54), 5);
+    this.box(-330, -398, 660 * snapshot.energy / snapshot.energyCap, 10, new Color(85, 184, 225), 5);
 
     for (const tower of snapshot.towers) this.drawTower(tower, used);
     for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
@@ -244,7 +244,7 @@ export class BattleSceneController extends Component {
     }
 
     this.label('wallet', '金币 ' + this.battle.walletGold + '   碎片 ' + this.battle.walletCardShards,
-      0, -650, 15, new Color(224, 208, 171)); used.add('wallet');
+      0, -625, 15, new Color(224, 208, 171)); used.add('wallet');
     this.hideUnusedLabels(used);
   }
 
