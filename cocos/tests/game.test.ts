@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus, isPauseControlHit } from '../assets/scripts/game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -25,6 +25,21 @@ function completeTutorial(battle: BattleManager): void {
   battle.startTutorial();
   for (let step = 0; step < 500; step++) battle.update(0.1);
 }
+
+test('result screen only activates the visible chest and restart controls', () => {
+  assert.equal(getResultTouchAction(-275, -65), 'claim-base');
+  assert.equal(getResultTouchAction(275, -65), 'claim-triple');
+  assert.equal(getResultTouchAction(-7, -30), 'claim-base');
+  assert.equal(getResultTouchAction(7, -30), 'claim-triple');
+  assert.equal(getResultTouchAction(0, -30), null, 'the gap between chest buttons must be inert');
+  assert.equal(getResultTouchAction(-300, -30), null);
+  assert.equal(getResultTouchAction(300, -30), null);
+  assert.equal(getResultTouchAction(0, -155), 'restart');
+  assert.equal(getResultTouchAction(153, -93), 'restart');
+  assert.equal(getResultTouchAction(154, -120), null);
+  assert.equal(getResultTouchAction(0, -92.99), null);
+  assert.equal(getResultTouchAction(Number.NaN, -30), null);
+});
 
 test('pause control has a touch-safe hitbox and rejects coordinates outside it', () => {
   assert.equal(isPauseControlHit(250, 395), true);

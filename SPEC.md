@@ -278,3 +278,9 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 
 - The battle pause control uses a dedicated touch-safe hitbox aligned to its visible button.
 - Pause input is resolved before selected-card lane deployment so a selected card cannot consume a pause tap.
+
+
+### Result-screen input safety
+
+- Only the visible base chest, optional triple-reward chest and restart buttons accept taps.
+- Empty gaps between chest actions and decorative result-panel areas are inert; a stray tap must never initiate a rewarded-video request.

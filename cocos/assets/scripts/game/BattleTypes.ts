@@ -12,6 +12,20 @@ export function isPauseControlHit(x: number, y: number): boolean {
   return Number.isFinite(x) && Number.isFinite(y)
     && x >= 242 && x <= 348 && y >= 387 && y <= 455;
 }
+
+export type ResultTouchAction = 'claim-base' | 'claim-triple' | 'restart' | null;
+
+/** Hit-test the result buttons only; empty gaps and decorative panel areas are inert. */
+export function getResultTouchAction(x: number, y: number): ResultTouchAction {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (y >= -73 && y <= 1) {
+    if (x >= -283 && x <= -7) return 'claim-base';
+    if (x >= 7 && x <= 283) return 'claim-triple';
+    return null;
+  }
+  if (x >= -153 && x <= 153 && y >= -163 && y <= -93) return 'restart';
+  return null;
+}
 export type EnemyVisualMark = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
 /** Stable visual identity key for the five enemy classes; null is used for friendly units. */

@@ -5,7 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus, isPauseControlHit } from './game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -1437,12 +1437,12 @@ export class BattleSceneController extends Component {
 
     if (phase === 'result') {
       if (this.rewardRequestBusy) return;
-      if (y >= -100 && y <= -5) {
-        if (this.battle.canClaimResultChest) {
-          if (x < 0) this.claimBaseChest();
-          else void this.requestTripledChest();
-        }
-      } else if (y >= -190 && y < -105) {
+      const action = getResultTouchAction(x, y);
+      if (action === 'claim-base' && this.battle.canClaimResultChest) {
+        this.claimBaseChest();
+      } else if (action === 'claim-triple' && this.battle.canClaimResultChest) {
+        void this.requestTripledChest();
+      } else if (action === 'restart') {
         if (this.battle.canClaimResultChest) this.battle.claimResultChest();
         this.resultChestText = '';
         this.battle.startDefenseRun();

@@ -271,3 +271,8 @@ Unit gait now follows actual normalized-position changes between render frames. 
 ### Input priority and pause control
 
 The pause button is resolved before selected-card lane deployment. Its hitbox follows the visible control with a small touch margin; taps elsewhere on the battlefield retain their deployment behavior. The hit-test helper is engine-independent and regression-tested.
+
+
+### Result-screen hit testing
+
+Result actions use a pure button hit-test helper aligned to the rendered chest and restart controls. The empty gap between base and triple reward buttons, and decorative portions of the result panel, do not trigger either action. Boundary and invalid-coordinate cases are regression-tested.
