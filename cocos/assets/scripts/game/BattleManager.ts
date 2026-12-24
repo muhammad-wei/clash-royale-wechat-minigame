@@ -427,13 +427,13 @@ export class BattleManager {
     if (this.phase !== 'battle' && this.phase !== 'tutorial') return 'inactive-battle';
     const card = CARD_BY_ID.get(cardId);
     if (!card) return 'unknown-card';
-    if (this.energy + 1e-9 < card.cost) return 'insufficient-energy';
 
     const handIndex = source === 'hand' ? this.hand.indexOf(cardId) : -1;
     const isTacticalCard = source === 'reserve'
       && this.tacticalSlotUnlocked
       && this.tacticalSlotCardId === cardId;
     if (handIndex < 0 && !isTacticalCard) return 'card-not-available';
+    if (this.energy + 1e-9 < card.cost) return 'insufficient-energy';
 
     if (card.kind === 'spell') {
       if (card.effect?.kind !== 'lane-damage') return 'unsupported-card';

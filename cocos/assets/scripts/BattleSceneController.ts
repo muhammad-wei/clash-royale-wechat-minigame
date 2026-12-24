@@ -970,6 +970,7 @@ export class BattleSceneController extends Component {
       case 'no-spell-target': return '这条路线没有敌军，' + this.cardName(this.selectedCard ?? '') + ' 无法命中';
       case 'unsupported-card': return '这张卡暂时无法部署，请重新选择';
     }
+    return '部署失败，请重新选择卡牌';
   }
 
   private render(): void {
@@ -1026,12 +1027,16 @@ export class BattleSceneController extends Component {
         207, -430, 15, new Color(255, 226, 164), 220, 30); used.add('reserve');
     }
 
-    if (snapshot.phase === 'tutorial') {
-      this.label('hint', this.cardSelectionHint('点击下方卡牌，再点击一条战线部署', snapshot.energy),
-        0, 475, 17, new Color(255, 242, 196), 650, 40); used.add('hint');
-    } else if (snapshot.phase === 'battle') {
-      this.label('hint', this.cardSelectionHint('选择卡牌部署，守住两条战线', snapshot.energy),
-        0, 475, 17, new Color(255, 242, 196), 650, 40); used.add('hint');
+    if (snapshot.phase === 'tutorial' || snapshot.phase === 'battle') {
+      const defaultHint = snapshot.phase === 'tutorial'
+        ? '点击下方卡牌，再点击一条战线部署' : '选择卡牌部署，守住两条战线';
+      const hasSelection = this.selectedCard !== null;
+      this.label('hint', this.cardSelectionHint(defaultHint, snapshot.energy),
+        hasSelection ? 105 : 0, hasSelection ? -350 : 475,
+        hasSelection ? 15 : 16, new Color(255, 242, 196), hasSelection ? 400 : 320, 36);
+      used.add('hint');
+    }
+    if (snapshot.phase === 'battle') {
       const overdriveReady = this.battle.canRequestOverdrive;
       const mythicReady = this.battle.canRequestEmergencyMythicDrop;
       this.box(-322, 322, 194, 48, overdriveReady ? new Color(44, 102, 126) : new Color(50, 59, 59), 11);
