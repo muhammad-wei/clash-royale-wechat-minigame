@@ -645,6 +645,8 @@ test('siege enemies prioritize defensive buildings over nearby infantry', () => 
   completeTutorial(battle);
   battle.startDefenseRun('zhejiang', '2026-12-24');
   battle.energy = 10;
+  battle.hand[0] = 'ballista';
+  battle.hand[1] = 'squire';
   assert.equal(battle.deployCard('ballista', 'left'), true);
   assert.equal(battle.deployCard('squire', 'left'), true);
 
