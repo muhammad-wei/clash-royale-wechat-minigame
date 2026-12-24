@@ -88,6 +88,7 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - **Tactical targeting:** melee defenders engage the nearest enemy; ranged defenders and defensive buildings prioritize siege, elite, brute, raider, then scout targets within range. Defense towers use the same threat order before distance.
 - **Frontline protection:** ordinary enemies prefer a Shieldbearer when it is in range, then a Tempest Titan, then the nearest defender. Siege enemies prefer defensive buildings such as Ballista or Frost Turret when one is in range.
 - Target selection is deterministic. Priorities are initial playtest rules and must be tuned from observed match outcomes, not treated as final competitive balance.
+- **Damage counters:** melee units deal +15% damage to scouts/raiders; ranged/support units deal +20% damage to brutes/elites; defensive buildings deal +25% damage to siege enemies. Meteor Fall uses its printed spell damage without a role bonus. Splash secondary damage is calculated from the adjusted primary hit.
 
 ## 5. Rewarded-video placements
 
