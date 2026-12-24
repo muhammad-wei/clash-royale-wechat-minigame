@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
+import { getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -39,6 +39,15 @@ test('tower health status uses stable warning critical and destroyed thresholds'
   assert.equal(getTowerHealthStatus(Number.NaN, 1000, true), 'destroyed');
 });
 
+
+test('enemy visual marks preserve a distinct identity for every enemy class', () => {
+  assert.equal(getEnemyVisualMark('scout'), 'scout');
+  assert.equal(getEnemyVisualMark('raider'), 'raider');
+  assert.equal(getEnemyVisualMark('brute'), 'brute');
+  assert.equal(getEnemyVisualMark('elite'), 'elite');
+  assert.equal(getEnemyVisualMark('siege'), 'siege');
+  assert.equal(getEnemyVisualMark(undefined), null);
+});
 
 test('lane threat readout uses proximity and swarm pressure thresholds', () => {
   const enemy = (lane: 'left' | 'right', progress: number, isDead = false) => ({

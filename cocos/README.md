@@ -251,3 +251,8 @@ The repository's `cc-shim.d.ts` exists only so the engine-independent repository
 ### Live lane-pressure HUD
 
 The top HUD compares both routes in real time. Each route displays its living enemy count and a safe, warning or critical label based on normalized enemy progress: warning at 55% progress (or a two-enemy group at 45%), critical at 82% (or a four-enemy group at 45%). The readout ignores defeated/invalid units and evaluates lanes independently. It is a presentation-only summary and does not change combat decisions.
+
+
+### Enemy class visual emblems
+
+Each enemy displays a small emblem above its health bar. Scout, Raider, Brute, Elite and Siege each have a distinct geometric mark and color palette. The marks are rendered directly with Cocos Graphics and do not create per-unit text nodes or require external art assets.

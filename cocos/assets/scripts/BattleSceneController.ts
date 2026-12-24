@@ -5,7 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
+import { getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -785,6 +785,44 @@ export class BattleSceneController extends Component {
 
     // Team-facing health bars sit just ahead of each unit's head.
     this.drawHealthBar(x, y + facing * 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
+    this.drawEnemyClassEmblem(unit, x, y);
+  }
+
+  private drawEnemyClassEmblem(unit: CombatUnit, x: number, y: number): void {
+    const mark = getEnemyVisualMark(unit.enemyKind);
+    if (!mark || unit.side !== 'enemy') return;
+
+    const palette: Record<typeof mark, { base: Color; accent: Color }> = {
+      scout: { base: new Color(92, 125, 91), accent: new Color(219, 241, 174) },
+      raider: { base: new Color(139, 91, 55), accent: new Color(255, 202, 128) },
+      brute: { base: new Color(111, 58, 54), accent: new Color(238, 165, 131) },
+      elite: { base: new Color(111, 82, 133), accent: new Color(246, 216, 143) },
+      siege: { base: new Color(65, 91, 111), accent: new Color(190, 224, 240) },
+    };
+    const { base, accent } = palette[mark];
+    const emblemY = y - 47;
+    this.circle(x, emblemY, 9, new Color(25, 35, 37, 225));
+    this.circle(x, emblemY, 7, base);
+
+    // Each class uses a different geometric mark so it remains identifiable at small scale.
+    if (mark === 'scout') {
+      this.polygon([[x, emblemY + 5], [x + 4, emblemY], [x, emblemY - 5], [x - 4, emblemY]], accent);
+    } else if (mark === 'raider') {
+      this.line(x - 4, emblemY + 3, x, emblemY - 2, accent, 2);
+      this.line(x, emblemY - 2, x + 4, emblemY + 3, accent, 2);
+      this.line(x - 3, emblemY - 1, x, emblemY - 5, accent, 1.5);
+      this.line(x, emblemY - 5, x + 3, emblemY - 1, accent, 1.5);
+    } else if (mark === 'brute') {
+      this.box(x - 4, emblemY - 4, 8, 8, accent, 1);
+      this.box(x - 1, emblemY - 6, 2, 12, base, 1);
+    } else if (mark === 'elite') {
+      this.polygon([[x - 5, emblemY + 3], [x - 4, emblemY - 3], [x, emblemY], [x + 4, emblemY - 3], [x + 5, emblemY + 3]], accent);
+      this.line(x - 4, emblemY - 4, x + 4, emblemY - 4, accent, 1.5);
+    } else {
+      this.line(x - 5, emblemY, x + 5, emblemY, accent, 2);
+      this.line(x, emblemY - 5, x, emblemY + 5, accent, 2);
+      this.circle(x, emblemY, 2, base);
+    }
   }
 
   private drawTowerDamageEffects(): void {

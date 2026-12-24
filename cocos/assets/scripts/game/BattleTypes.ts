@@ -6,6 +6,13 @@ export type BattleResultKind = 'victory' | 'defeat' | 'draw';
 export type EnemyKind = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
 export type TowerHealthStatus = 'stable' | 'warning' | 'critical' | 'destroyed';
+export type EnemyVisualMark = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
+
+/** Stable visual identity key for the five enemy classes; null is used for friendly units. */
+export function getEnemyVisualMark(kind?: EnemyKind): EnemyVisualMark | null {
+  return kind ?? null;
+}
+
 
 /** Shared tower HUD thresholds. HP values are clamped; invalid or zero HP is destroyed. */
 export function getTowerHealthStatus(hp: number, maxHp: number, alive: boolean): TowerHealthStatus {

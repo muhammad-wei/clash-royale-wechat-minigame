@@ -80,6 +80,10 @@ The normalized progress axis begins at the enemy spawn edge (0) and ends at play
 
 The shared `getTowerHealthStatus(hp, maxHp, alive)` contract drives both the Cocos HUD and engine-independent tests. A live tower is stable above 55% HP, warning at or below 55%, and critical at or below 30%; zero HP or an inactive tower is destroyed. The HUD shows percentage/state text, keeps warning/critical rings visible, and animates a bounded 0.48-second impact ring from `tower-damaged` events. The 45-second tutorial presents context-sensitive prompts: deploy a first defender, observe the frontline and automatic energy regeneration, then monitor tower health before the training ends. These are presentation cues only; they do not change simulation rules or wave timing.
 
+#### Enemy visual identity
+
+The vector renderer draws a compact class emblem above each enemy health bar. Scout, Raider, Brute, Elite and Siege have separate geometric marks and palettes, keyed by the typed `EnemyKind` through `getEnemyVisualMark()`. The helper is engine-independent and returns null for units without an enemy kind; the renderer also gates emblems to the enemy side. Emblems are drawn with existing Graphics primitives, so they add no sprite dependencies and create no per-unit Label nodes. These marks supplement, rather than replace, the existing body silhouettes and colors.
+
 #### Live lane-pressure readout
 
 `getLaneThreatSummary(enemies, lane)` derives a compact route warning from living enemy progress without mutating BattleManager state. Progress is normalized from enemy spawn (0) toward player defenses (1). A route is warning when its most advanced enemy reaches 55% progress or at least two living enemies reach 45%; it is critical when one enemy reaches 82% or at least four reach 45%. Otherwise it is safe. Defeated units and non-finite progress values are excluded, and left/right lanes are evaluated independently. The renderer displays both summaries and living enemy counts beside the match timer. This is an information-only HUD aid; it does not alter targeting, wave cadence, or combat balance.
