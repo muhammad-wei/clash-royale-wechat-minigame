@@ -954,6 +954,134 @@ test('Field Medic fires a support bolt when no nearby ally needs healing', () =>
   assert.equal(target.hp, 1200, 'support attack damage must wait for the projectile to arrive');
 });
 
+test('Field Medic heals a nearby injured ally and caps healing at missing HP', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'field-medic';
+  assert.equal(battle.deployCard('field-medic', 'left'), true);
+  battle.hand[0] = 'squire';
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  const medic = battle.playerUnits.find((unit) => unit.cardId === 'field-medic')!;
+  const squire = battle.playerUnits.find((unit) => unit.cardId === 'squire')!;
+  assert.ok(medic && squire);
+  squire.hp = squire.maxHp - 40;
+
+  const heals: Extract<import('../assets/scripts/game/BattleTypes').BattleEvent, { type: 'unit-healed' }>[] = [];
+  battle.onEvent((event) => {
+    if (event.type === 'unit-healed') heals.push(event);
+  });
+  battle.update(1 / 60);
+
+  assert.equal(squire.hp, squire.maxHp);
+  assert.deepEqual(heals.map((event) => ({
+    healer: event.healerUnitId,
+    target: event.targetUnitId,
+    amount: event.amount,
+    hp: event.hp,
+    maxHp: event.maxHp,
+  })), [{
+    healer: medic.id,
+    target: squire.id,
+    amount: 40,
+    hp: squire.maxHp,
+    maxHp: squire.maxHp,
+  }]);
+});
+
+test('Field Medic heals the ally with the lowest health percentage first', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'field-medic';
+  assert.equal(battle.deployCard('field-medic', 'left'), true);
+  battle.hand[0] = 'shieldbearer';
+  assert.equal(battle.deployCard('shieldbearer', 'left'), true);
+
+  const medic = battle.playerUnits.find((unit) => unit.cardId === 'field-medic')!;
+  const shieldbearer = battle.playerUnits.find((unit) => unit.cardId === 'shieldbearer')!;
+  const squire = {
+    id: 9601, cardId: 'squire', side: 'player' as const, lane: 'left' as const,
+    role: 'melee' as const, hp: 420, maxHp: 920, damage: 105,
+    attackInterval: 1.15, attackCooldown: 99, attackRange: 0.075,
+    moveSpeed: 0.22, progress: medic.progress, isBuilding: false, isDead: false,
+  };
+  shieldbearer.hp = 900; // 60.8% health; squire is at 45.7%.
+  battle.playerUnits.push(squire);
+
+  let healedTargetId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'unit-healed') healedTargetId = event.targetUnitId;
+  });
+  battle.update(1 / 60);
+
+  assert.equal(healedTargetId, squire.id);
+  assert.equal(squire.hp, 545);
+  assert.equal(shieldbearer.hp, 900);
+});
+
+test('Field Medic fires a support bolt when no nearby ally needs healing', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.hand[0] = 'field-medic';
+  assert.equal(battle.deployCard('field-medic', 'left'), true);
+  const medic = battle.playerUnits[0]!;
+
+  const target = {
+    id: 9602, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'scout' as const,
+    hp: 1200, maxHp: 1200, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.7, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  let attackerId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerCardId === 'field-medic') {
+      attackerId = event.attackerUnitId;
+    }
+  });
+  battle.update(1 / 60);
+
+  assert.equal(attackerId, medic.id);
+  assert.equal(target.hp, 1200, 'support attack damage must wait for the projectile to arrive');
+});
+
+test('choke-point waves deploy vanguard and siege support together in one lane', () => {
+  const spawner = new WaveSpawner();
+  const spawns: import('../assets/scripts/game/BattleTypes').EnemySpawn[] = [];
+  spawner.start('siege', 'zhejiang', '2026-12-24', 150);
+  spawner.update(72, (spawn) => spawns.push(spawn));
+
+  const pairedWave = spawns.filter((spawn) => spawn.wave === 6);
+  assert.equal(pairedWave.length, 2);
+  assert.deepEqual(pairedWave.map((spawn) => spawn.kind), ['brute', 'siege']);
+  assert.equal(pairedWave[0].lane, pairedWave[1].lane,
+    'vanguard and siege support should travel as a same-lane packet');
+  assert.deepEqual(pairedWave.map((spawn) => spawn.memberIndex), [0, 1]);
+});
+
+test('four-unit choke waves split into two paired packets across both lanes', () => {
+  const spawner = new WaveSpawner();
+  const spawns: import('../assets/scripts/game/BattleTypes').EnemySpawn[] = [];
+  spawner.start('siege', 'zhejiang', '2026-12-24', 150);
+  spawner.update(104, (spawn) => spawns.push(spawn));
+
+  const pairedWave = spawns.filter((spawn) => spawn.wave === 9);
+  assert.equal(pairedWave.length, 4);
+  assert.equal(pairedWave[0].lane, pairedWave[1].lane);
+  assert.equal(pairedWave[2].lane, pairedWave[3].lane);
+  assert.notEqual(pairedWave[0].lane, pairedWave[2].lane,
+    'the second combined-arms packet should pressure the opposite lane');
+  assert.equal(pairedWave[1].kind, 'raider');
+  assert.equal(pairedWave[3].kind, 'siege');
+});
+
 test('local provincial contribution board carries an explicit disclaimer', () => {
   const storage = createMemoryStorage();
   const board = new ProvinceLeaderboard(storage);
