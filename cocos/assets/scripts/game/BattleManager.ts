@@ -425,26 +425,29 @@ export class BattleManager {
         if (enemy.hp <= 0) this.markUnitDead(enemy);
       }
     } else if (card.stats) {
-      const unit: CombatUnit = {
-        id: this.nextEntityId++,
-        cardId: card.id,
-        side: 'player',
-        lane,
-        role: card.stats.role,
-        hp: card.stats.hp,
-        maxHp: card.stats.hp,
-        damage: card.stats.damage,
-        attackInterval: card.stats.attackInterval,
-        attackCooldown: 0,
-        attackRange: card.stats.attackRange,
-        moveSpeed: card.stats.moveSpeed,
-        progress: card.stats.role === 'building' ? 0.83 : 0.88,
-        splashRadius: card.stats.splashRadius,
-        towerDamageMultiplier: card.stats.towerDamageMultiplier,
-        isBuilding: card.kind === 'building',
-        isDead: false,
-      };
-      this.playerUnits.push(unit);
+      const unitCount = card.unitCount ?? 1;
+      for (let index = 0; index < unitCount; index++) {
+        const unit: CombatUnit = {
+          id: this.nextEntityId++,
+          cardId: card.id,
+          side: 'player',
+          lane,
+          role: card.stats.role,
+          hp: card.stats.hp / unitCount,
+          maxHp: card.stats.hp / unitCount,
+          damage: card.stats.damage / unitCount,
+          attackInterval: card.stats.attackInterval,
+          attackCooldown: 0,
+          attackRange: card.stats.attackRange,
+          moveSpeed: card.stats.moveSpeed,
+          progress: card.stats.role === 'building' ? 0.83 : 0.88,
+          splashRadius: card.stats.splashRadius,
+          towerDamageMultiplier: card.stats.towerDamageMultiplier,
+          isBuilding: card.kind === 'building',
+          isDead: false,
+        };
+        this.playerUnits.push(unit);
+      }
     } else {
       return false;
     }
