@@ -154,7 +154,7 @@ A later real shared leaderboard could use a serverless aggregation function with
 3. Call startTutorial().
 4. Call update(dt) from the Cocos component lifecycle.
 5. At 45 seconds, BattleManager transitions to intermission, persists tutorial completion, emits tutorial-completed and province-selection-required.
-6. UI selects a province/city, calls selectProvince(id), then startDefenseRun().
+6. The Cocos scene either applies a validated incoming friend-challenge province/day seed or opens the province picker; after selection, the intermission menu exposes the local board, optional share action and start-run control.
 
 ### 3.2 Defensive run
 
@@ -166,7 +166,13 @@ A later real shared leaderboard could use a serverless aggregation function with
 6. If King HP falls below 15%, BattleManager pauses and emits last-stand-offer once.
 7. King destruction ends in defeat; survival until timeout ends in victory.
 
-### 3.3 Pause and rewarded ads
+### 3.3 Local province board and seeded challenges
+
+The scene constructs `ProvinceLeaderboard` with the same local storage adapter used by `BattleManager`. A completed run contributes 3 points for victory, 2 for draw or 1 for defeat. The intermission board sorts the local device and deterministic simulated rivals, and explicitly discloses that scores are local and not shared. No real cross-device ranking is implied.
+
+The adjacent share action is user-initiated and calls `RewardedBattleHooks.shareChallenge`. Its challenge ID is a validated pair of supported province ID and calendar-day seed. `BattleSceneController` reads `getLaunchOptionsSync` / `getEnterOptionsSync`, and listens for WeChat `onShow` options when a shared link opens an already-running mini game. Valid challenges select the same province/day seed for the next run; an incoming challenge never mutates an active run. Invalid IDs are ignored. The `onShow` listener is removed when the scene is destroyed.
+
+### 3.4 Pause and rewarded ads
 
 BattleManager phase becomes paused. Its update(dt) returns immediately while paused, so match time, wave scheduling, energy, movement and attack cooldowns do not advance during a native ad overlay.
 
@@ -191,13 +197,12 @@ Local storage is convenience persistence only. It is not tamper-resistant and mu
 
 ## 5. Cocos scene / prefab integration
 
-The repository contains the TypeScript domain modules, not a finished Cocos scene or art bundle. In the Cocos editor:
-- Create a portrait Canvas scene.
-- Add two lane roots and place one bridge prefab in each lane at 0.5 progress.
-- Add the two Princess Tower prefabs and central King Tower prefab.
-- Create unit/building/effect prefabs for the logical prefab keys in DeckAndCardData.
-- Add a scene controller Component that calls BattleManager.update(dt), listens for events, maps snapshots to Node positions, and binds UI buttons.
-- Configure WeChat AppID and build using Cocos Creator's WeChat Mini Game target.
+The repository contains the engine-independent TypeScript domain modules and a runtime-generated `BattleSceneController`, but it does not yet contain a serialized Cocos scene or production art bundle. In the Cocos Creator editor:
+- Create a portrait Canvas scene and attach `BattleSceneController` to the Canvas node.
+- The controller creates its static battlefield and dynamic graphics layers, binds touch input, subscribes to battle events and advances `BattleManager` from the component update loop.
+- Keep the Cocos editor's bundled `cc` declarations authoritative; the repository shim exists only for the plain Node typecheck and must not create duplicate declarations in the editor.
+- Production sprites/prefabs remain a separate asset-integration milestone. Preserve the stable logical prefab keys in `DeckAndCardData` when replacing vector placeholders.
+- Configure the WeChat AppID and build using Cocos Creator's WeChat Mini Game target.
 
 Prefab art and animation are intentionally separate from the simulation. Placeholder art can use original simple shapes while balancing is underway.
 
