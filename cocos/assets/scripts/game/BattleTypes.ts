@@ -29,6 +29,12 @@ export interface BattleTower {
   alive: boolean;
 }
 
+export interface CombatHitEffect {
+  kind: 'slow';
+  durationSeconds: number;
+  speedMultiplier: number;
+}
+
 export interface CombatUnit {
   id: number;
   cardId?: string;
@@ -36,6 +42,9 @@ export interface CombatUnit {
   lane: LaneId;
   role: 'melee' | 'ranged' | 'building' | 'support';
   enemyKind?: EnemyKind;
+  onHitEffect?: CombatHitEffect;
+  slowRemainingSeconds?: number;
+  slowFactor?: number;
   hp: number;
   maxHp: number;
   damage: number;
@@ -90,6 +99,7 @@ export type BattleEvent =
   | { type: 'projectile-launched'; projectileId: number; lane: LaneId; attackerSide: 'player' | 'enemy'; fromProgress: number; toProgress: number; targetKind: 'unit' | 'tower'; targetUnitId?: number; targetTowerId?: BattleTower['id']; attackerTowerId?: BattleTower['id']; travelSeconds: number }
   | { type: 'combat-hit'; lane: LaneId; attackerSide: 'player' | 'enemy'; attackStyle: 'melee' | 'spell' | 'impact'; fromProgress: number; toProgress: number; targetKind: 'unit' | 'tower'; targetUnitId?: number; targetTowerId?: BattleTower['id']; damage: number }
   | { type: 'unit-died'; unitId: number; side: 'player' | 'enemy'; lane: LaneId; progress: number; cardId?: string }
+  | { type: 'unit-slowed'; unitId: number; lane: LaneId; durationSeconds: number; speedMultiplier: number }
   | { type: 'unit-deployed'; cardId: string; lane: LaneId }
   | { type: 'tactical-slot-unlocked'; cardId: string }
   | { type: 'stage-changed'; stage: 'warmup' | 'choke-point' }
