@@ -4,6 +4,7 @@ import { BattleManager } from '../assets/scripts/game/BattleManager';
 import { WaveSpawner } from '../assets/scripts/game/WaveSpawner';
 import { AdManager } from '../assets/scripts/game/AdManager';
 import { ProvinceLeaderboard } from '../assets/scripts/game/ProvinceLeaderboard';
+import { CARD_BY_ID, STARTER_DECK_IDS } from '../assets/scripts/game/DeckAndCardData';
 
 function createMemoryStorage() {
   const values = new Map<string, string>();
@@ -1080,6 +1081,15 @@ test('four-unit choke waves split into two paired packets across both lanes', ()
     'the second combined-arms packet should pressure the opposite lane');
   assert.equal(pairedWave[1].kind, 'raider');
   assert.equal(pairedWave[3].kind, 'siege');
+});
+
+test('Field Medic is available in the starter deck and Bridge Runner remains progression content', () => {
+  assert.equal(STARTER_DECK_IDS.length, 8);
+  assert.ok(STARTER_DECK_IDS.includes('field-medic'));
+  assert.equal(STARTER_DECK_IDS.includes('bridge-runner'), false);
+  assert.equal(CARD_BY_ID.get('field-medic')?.unlockAt, 'starter');
+  assert.equal(CARD_BY_ID.get('bridge-runner')?.unlockAt, 'progression');
+  assert.equal(CARD_BY_ID.get('field-medic')?.stats?.healAmount, 125);
 });
 
 test('local provincial contribution board carries an explicit disclaimer', () => {
