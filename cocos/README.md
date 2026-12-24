@@ -26,7 +26,7 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 
 ## Cocos scene and prefab wiring
 
-Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations:
+Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The immutable grass/river/bridge arena is cached in its own Graphics node at scene load; only the foreground battle/UI layer is cleared and redrawn each frame. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations:
 
 - bridge-left, bridge-right
 - tower-princess-left, tower-princess-right, tower-king
