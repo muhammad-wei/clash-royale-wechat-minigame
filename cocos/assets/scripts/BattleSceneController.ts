@@ -11,6 +11,17 @@ import type { BattleChallengeSeed, LaneId, BattleEvent, CombatUnit, BattleTower 
 
 const { ccclass } = _decorator;
 
+interface MiniGameLaunchOptions {
+  query?: Record<string, unknown>;
+}
+
+interface MiniGameLifecycleApi {
+  getLaunchOptionsSync?: () => MiniGameLaunchOptions;
+  getEnterOptionsSync?: () => MiniGameLaunchOptions;
+  onShow?: (callback: (options?: MiniGameLaunchOptions) => void) => void;
+  offShow?: (callback: (options?: MiniGameLaunchOptions) => void) => void;
+}
+
 interface UnitDeathVisualEffect {
   id: number;
   side: 'player' | 'enemy';
@@ -78,6 +89,7 @@ interface TowerDamageVisualEffect {
 @ccclass('BattleSceneController')
 export class BattleSceneController extends Component {
   private battle!: BattleManager;
+  private miniGameApi: MiniGameLifecycleApi | null = null;
   private provinceBoard!: ProvinceLeaderboard;
   private pendingChallenge: BattleChallengeSeed | null = null;
   private provinceBoardOpen = false;
@@ -114,6 +126,7 @@ export class BattleSceneController extends Component {
   private waveAlertText = '';
   private waveAlertRemaining = 0;
   private touchHandler = (event: any) => this.handleTouch(event);
+  private miniGameShowHandler = (options?: MiniGameLaunchOptions) => this.handleMiniGameShow(options);
 
   onLoad(): void {
     const storage = {
@@ -122,9 +135,10 @@ export class BattleSceneController extends Component {
     };
     this.battle = new BattleManager({ storage });
     this.provinceBoard = new ProvinceLeaderboard(storage);
-    const wxApi = (globalThis as unknown as { wx?: unknown }).wx;
-    this.pendingChallenge = this.readIncomingChallenge(wxApi);
-    AdManager.instance.configure({ wxApi: wxApi as never, storage });
+    this.miniGameApi = (globalThis as unknown as { wx?: MiniGameLifecycleApi }).wx ?? null;
+    this.pendingChallenge = this.readIncomingChallenge(this.miniGameApi);
+    this.miniGameApi?.onShow?.(this.miniGameShowHandler);
+    AdManager.instance.configure({ wxApi: this.miniGameApi as never, storage });
     this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
     this.node.getComponent(UITransform)!.setContentSize(750, 1334);
     const background = new Node('BattlefieldBackgroundLayer');
@@ -198,23 +212,34 @@ export class BattleSceneController extends Component {
 
   onDestroy(): void {
     this.node.off(Node.EventType.TOUCH_END, this.touchHandler, this);
+    this.miniGameApi?.offShow?.(this.miniGameShowHandler);
+    this.miniGameApi = null;
     game.off(Game.EVENT_HIDE, this.handleAppHide, this);
     game.off(Game.EVENT_SHOW, this.handleAppShow, this);
     this.unsubscribeBattleEvents?.();
     this.unsubscribeBattleEvents = null;
   }
 
-  private readIncomingChallenge(wxApi: unknown): BattleChallengeSeed | null {
+  private readIncomingChallenge(api: MiniGameLifecycleApi | null): BattleChallengeSeed | null {
     try {
-      const api = wxApi as {
-        getLaunchOptionsSync?: () => { query?: Record<string, unknown> };
-        getEnterOptionsSync?: () => { query?: Record<string, unknown> };
-      } | null;
       const launch = api?.getLaunchOptionsSync?.() ?? api?.getEnterOptionsSync?.();
       return parseBattleChallengeId(launch?.query?.challengeId);
     } catch {
       return null;
     }
+  }
+
+  private handleMiniGameShow(options?: MiniGameLaunchOptions): void {
+    const challenge = parseBattleChallengeId(options?.query?.challengeId);
+    if (!challenge || !this.battle) return;
+    this.pendingChallenge = challenge;
+    if (this.battle.phase === 'battle' || this.battle.phase === 'paused' || this.battle.phase === 'result') {
+      this.challengeNoticeText = '好友挑战已收到 · 下一局使用';
+      this.challengeNoticeRemaining = 5;
+    } else {
+      this.applyPendingChallenge();
+    }
+    this.render();
   }
 
   private applyPendingChallenge(): void {
@@ -1421,20 +1446,20 @@ export class BattleSceneController extends Component {
       used.add('province-board-title');
       board.entries.forEach((entry, index) => {
         const name = entry.isLocalPlayer ? '本设备' : '模拟对手 ' + (index + 1);
-        const y = 286 - index * 42;
+        const y = 280 - index * 43;
         this.label('province-board-row-' + index,
           (index + 1) + '　' + name + '　' + entry.points + ' 点', 0, y,
           17, entry.isLocalPlayer ? new Color(178, 231, 212) : new Color(221, 229, 213), 490, 32);
         used.add('province-board-row-' + index);
       });
-      this.label('province-board-disclaimer', '仅保存在本设备 · 不与其他玩家共享', 0, 151,
+      this.label('province-board-disclaimer', '仅保存在本设备 · 不与其他玩家共享', 0, 137,
         14, new Color(193, 205, 188), 490, 28);
       used.add('province-board-disclaimer');
-      this.box(-65, 91, 130, 42, new Color(73, 125, 102), 10);
-      this.label('province-board-close', '关闭', 0, 112, 17, new Color(250, 242, 218), 120, 28);
+      this.box(-65, 78, 130, 40, new Color(73, 125, 102), 10);
+      this.label('province-board-close', '关闭', 0, 98, 17, new Color(250, 242, 218), 120, 28);
       used.add('province-board-close');
     }
-    if (this.challengeNoticeRemaining > 0 && this.challengeNoticeText) {
+    if (!this.provinceBoardOpen && this.challengeNoticeRemaining > 0 && this.challengeNoticeText) {
       this.box(-240, 200, 480, 42, new Color(27, 52, 59, 238), 10);
       this.label('challenge-notice', this.challengeNoticeText, 0, 221,
         15, new Color(219, 241, 231), 455, 30);
@@ -1555,14 +1580,14 @@ export class BattleSceneController extends Component {
       } else if (action === 'restart') {
         if (this.battle.canClaimResultChest) this.battle.claimResultChest();
         this.resultChestText = '';
-        this.battle.startDefenseRun();
+        this.startDefenseRunFromMenu();
       }
       return;
     }
 
     if (phase === 'idle' || phase === 'intermission') {
       if (this.provinceBoardOpen) {
-        if (x >= -78 && x <= 78 && y >= 83 && y <= 151) this.provinceBoardOpen = false;
+        if (x >= -78 && x <= 78 && y >= 70 && y <= 126) this.provinceBoardOpen = false;
         return;
       }
       if (y >= -103 && y <= -7 && this.battle.tutorialCompleted
