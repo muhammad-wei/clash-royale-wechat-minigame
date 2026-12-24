@@ -286,3 +286,8 @@ The live Cocos scene now integrates ProvinceLeaderboard: run results add local c
 The Cocos scene also listens for WeChat show events, not just the cold-launch options. A valid incoming challenge opened while the game is already alive is queued for the next run; an active battle's province/seed is never mutated mid-match. The WeChat show listener is detached when the scene is destroyed.
 
 The initial challenge resolver prefers a valid `getEnterOptionsSync()` query and falls back to `getLaunchOptionsSync()` only when the current enter query does not contain a valid challenge. This avoids a non-null launch-options object masking the actual entry challenge.
+
+
+### Modal and picker input
+
+Last Stand buttons and province picker buttons use dedicated engine-independent hit-test helpers with finite-coordinate guards. Touches outside visible controls are inert instead of being coerced into a reward or province choice. Boundary cases are regression-tested.

@@ -295,3 +295,9 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 - When a share link opens an already-running mini game, the show-event query is queued for the next run; an active run is never re-seeded in place.
 
 - When both WeChat enter and launch option records exist, challenge intake prefers a valid current enter query; it falls back to the launch query only if the enter query is absent or invalid.
+
+
+### Modal and picker hit-test safety
+
+- Last Stand revive and no-ad continue actions respond only inside their respective visible controls.
+- Province selection responds only inside one of the three visible province buttons; taps outside all three do not silently choose the nearest edge option.

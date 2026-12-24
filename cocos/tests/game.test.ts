@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, createBattleChallengeId, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId, resolveBattleChallengeSeed } from '../assets/scripts/game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, createBattleChallengeId, getLastStandTouchAction, getLaneThreatSummary, getProvincePickerSelection, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId, resolveBattleChallengeSeed } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -75,6 +75,31 @@ test('the parsed friend challenge reproduces the same deterministic wave roster'
     return { faction: spawner.ghostFactionId, roster };
   };
   assert.deepEqual(makeRoster(fromEnter), makeRoster(fromLaunch));
+});
+
+test('Last Stand only activates its visible revive and continue buttons', () => {
+  assert.equal(getLastStandTouchAction(-270, -45), 'revive');
+  assert.equal(getLastStandTouchAction(270, -45), 'continue');
+  assert.equal(getLastStandTouchAction(-278, 25), 'revive');
+  assert.equal(getLastStandTouchAction(278, -53), 'continue');
+  assert.equal(getLastStandTouchAction(0, -20), null);
+  assert.equal(getLastStandTouchAction(-300, -20), null);
+  assert.equal(getLastStandTouchAction(300, -20), null);
+  assert.equal(getLastStandTouchAction(-100, -54), null);
+  assert.equal(getLastStandTouchAction(Number.NaN, 0), null);
+});
+
+test('province picker maps only taps inside the three visible province buttons', () => {
+  assert.equal(getProvincePickerSelection(-190, 50), 0);
+  assert.equal(getProvincePickerSelection(0, 50), 1);
+  assert.equal(getProvincePickerSelection(190, 50), 2);
+  assert.equal(getProvincePickerSelection(-280, -3), 0);
+  assert.equal(getProvincePickerSelection(280, 105), 2);
+  assert.equal(getProvincePickerSelection(-300, 50), null);
+  assert.equal(getProvincePickerSelection(300, 50), null);
+  assert.equal(getProvincePickerSelection(95, 50), null);
+  assert.equal(getProvincePickerSelection(0, 120), null);
+  assert.equal(getProvincePickerSelection(Number.NaN, 50), null);
 });
 
 test('result screen only activates the visible chest and restart controls', () => {

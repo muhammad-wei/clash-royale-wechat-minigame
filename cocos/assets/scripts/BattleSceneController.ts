@@ -6,7 +6,7 @@ import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import { ProvinceLeaderboard } from './game/ProvinceLeaderboard';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { createBattleChallengeId, getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId, resolveBattleChallengeSeed } from './game/BattleTypes';
+import { createBattleChallengeId, getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLastStandTouchAction, getLaneThreatSummary, getProvincePickerSelection, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId, resolveBattleChallengeSeed } from './game/BattleTypes';
 import type { BattleChallengeSeed, LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -1547,9 +1547,9 @@ export class BattleSceneController extends Component {
     }
 
     if (this.provincePicker) {
-      if (y >= 0 && y <= 125) {
-        const index = Math.max(0, Math.min(2, Math.floor((x + 285) / 190)));
-        const provinces = ['east-china', 'south-china', 'north-china'];
+      const index = getProvincePickerSelection(x, y);
+      if (index !== null) {
+        const provinces = ['east-china', 'south-china', 'north-china'] as const;
         this.battle.selectProvince(provinces[index]);
         this.provincePicker = false;
         this.render();
@@ -1559,14 +1559,13 @@ export class BattleSceneController extends Component {
 
     if (this.lastStandPrompt) {
       if (this.rewardRequestBusy) return;
-      if (y >= -80 && y <= 45) {
-        if (x < 0) {
-          void this.requestLastStandRevive();
-        } else {
-          // The ad is optional; this button is the honest no-ad continuation path.
-          this.lastStandPrompt = false;
-          this.battle.resume();
-        }
+      const action = getLastStandTouchAction(x, y);
+      if (action === 'revive') {
+        void this.requestLastStandRevive();
+      } else if (action === 'continue') {
+        // The ad is optional; this button is the honest no-ad continuation path.
+        this.lastStandPrompt = false;
+        this.battle.resume();
       }
       return;
     }

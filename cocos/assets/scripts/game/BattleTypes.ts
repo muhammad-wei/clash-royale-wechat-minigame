@@ -58,6 +58,25 @@ export function isPauseControlHit(x: number, y: number): boolean {
     && x >= 242 && x <= 348 && y >= 387 && y <= 455;
 }
 
+export type LastStandTouchAction = 'revive' | 'continue' | null;
+
+/** Only the two visible Last Stand buttons are actionable. */
+export function getLastStandTouchAction(x: number, y: number): LastStandTouchAction {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || y < -53 || y > 25) return null;
+  if (x >= -278 && x <= -7) return 'revive';
+  if (x >= 7 && x <= 278) return 'continue';
+  return null;
+}
+
+/** Map a touch to one of the three visible province buttons, otherwise null. */
+export function getProvincePickerSelection(x: number, y: number): 0 | 1 | 2 | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || y < -3 || y > 105) return null;
+  if (x >= -280 && x <= -100) return 0;
+  if (x >= -90 && x <= 90) return 1;
+  if (x >= 100 && x <= 280) return 2;
+  return null;
+}
+
 export type ResultTouchAction = 'claim-base' | 'claim-triple' | 'restart' | null;
 
 /** Hit-test the result buttons only; empty gaps and decorative panel areas are inert. */
