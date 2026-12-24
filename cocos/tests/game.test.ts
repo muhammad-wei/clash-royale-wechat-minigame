@@ -319,6 +319,17 @@ test('Frost Turret applies its slow only after the projectile reaches the enemy'
   assert.equal(slowed, 1);
   assert.equal(target.slowFactor, 0.55);
   assert.ok((target.slowRemainingSeconds ?? 0) > 0);
+
+  const frostTurret = battle.playerUnits.find((unit) => unit.cardId === 'frost-turret');
+  assert.ok(frostTurret);
+  frostTurret.attackCooldown = 99; // Isolate the status duration from repeated turret shots.
+  const beforeSlowStep = target.progress;
+  battle.update(1 / 60);
+  assert.ok(Math.abs((target.progress - beforeSlowStep) - 0.12 * 0.55 / 60) < 1e-6);
+
+  for (let frame = 0; frame < 112; frame++) battle.update(1 / 60);
+  assert.equal(target.slowRemainingSeconds, 0);
+  assert.equal(target.slowFactor, 1);
 });
 
 test('Spear Trio deploys three independent bodies with preserved aggregate stats', () => {
