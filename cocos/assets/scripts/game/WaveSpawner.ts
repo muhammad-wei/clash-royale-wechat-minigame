@@ -116,11 +116,16 @@ export class WaveSpawner {
     const chokeWave = !tutorial && waveIndex >= WARMUP_WAVE_TIMES.length;
     const chokeIndex = chokeWave ? waveIndex - WARMUP_WAVE_TIMES.length : 0;
     const count = tutorial ? 1 : chokeWave ? Math.min(4, 2 + Math.floor(chokeIndex / 2)) : 1 + (waveIndex % 2);
-    const lane: LaneId = this.nextRandom() < 0.5 ? 'left' : 'right';
+    const leadLane: LaneId = this.nextRandom() < 0.5 ? 'left' : 'right';
 
     for (let index = 0; index < count; index++) {
       const kind = this.pickEnemyKind(tutorial, chokeWave, chokeIndex, index);
       const template = ENEMY_STATS[kind];
+      // Choke-point waves deploy in two-unit packets: vanguard and support share a lane.
+      // A second packet alternates to the opposite lane, creating two-front pressure.
+      const lanePacket = chokeWave ? Math.floor(index / 2) : index;
+      const lane = lanePacket % 2 === 0
+        ? leadLane : leadLane === 'left' ? 'right' : 'left';
       const tutorialScale = tutorial ? 0.38 : 1;
       const warmupScale = !tutorial && !chokeWave ? 0.78 : 1;
       const pressureScale = chokeWave ? 1 + Math.min(0.45, chokeIndex * 0.035) : 1;
@@ -146,9 +151,14 @@ export class WaveSpawner {
   private pickEnemyKind(tutorial: boolean, chokeWave: boolean, chokeIndex: number, offset: number): EnemyKind {
     if (tutorial) return 'scout';
     if (!chokeWave) return offset === 0 ? 'scout' : 'raider';
-    if (chokeIndex === 0) return offset === 0 ? 'elite' : 'raider';
+
+    // Choke waves use readable combined-arms packets rather than unrelated random units.
+    // Even slots form the vanguard; odd slots add a ranged siege/support escort.
+    if (offset === 0) return chokeIndex % 2 === 0 ? 'elite' : 'brute';
+    if (offset === 1) return chokeIndex % 4 === 0 ? 'raider' : 'siege';
+
+    // Extra units keep the selected ghost faction's roster identity.
     const roster = this.faction.roster;
-    if (chokeIndex % 3 === 2 && offset === 0) return 'siege';
     return roster[(chokeIndex + offset) % roster.length];
   }
 
