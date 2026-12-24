@@ -795,6 +795,46 @@ test('defensive buildings deal bonus damage to siege enemies', () => {
     'Ballista should deal 145 base damage with a 25% anti-siege bonus (rounded to 181)');
 });
 
+test('splash damage is derived from the adjusted counter hit', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'bombardier';
+  assert.equal(battle.deployCard('bombardier', 'left'), true);
+
+  const primaryTarget = {
+    id: 9551, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'brute' as const,
+    hp: 2000, maxHp: 2000, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.7, isBuilding: false, isDead: false,
+  };
+  const splashTarget = {
+    id: 9552, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'brute' as const,
+    hp: 2000, maxHp: 2000, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.68, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(primaryTarget, splashTarget);
+
+  let impactDamage = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'combat-hit' && event.attackStyle === 'impact'
+      && event.targetUnitId === primaryTarget.id) impactDamage = event.damage;
+  });
+
+  battle.update(1 / 60);
+  for (let frame = 0; frame < 12; frame++) battle.update(1 / 60);
+
+  assert.equal(impactDamage, 98,
+    'Bombardier should receive the 20% ranged-vs-brute bonus before its splash is calculated');
+  assert.equal(primaryTarget.hp, 1902);
+  assert.ok(Math.abs(splashTarget.hp - 1955.9) < 1e-6,
+    'secondary splash should apply 45% of the adjusted 98 damage');
+});
+
 test('meteor spell damage does not receive a unit-role counter bonus', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
