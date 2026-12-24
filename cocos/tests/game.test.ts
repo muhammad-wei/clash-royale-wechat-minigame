@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -24,6 +25,20 @@ function completeTutorial(battle: BattleManager): void {
   battle.startTutorial();
   for (let step = 0; step < 500; step++) battle.update(0.1);
 }
+
+test('tower health status uses stable warning critical and destroyed thresholds', () => {
+  assert.equal(getTowerHealthStatus(1000, 1000, true), 'stable');
+  assert.equal(getTowerHealthStatus(551, 1000, true), 'stable');
+  assert.equal(getTowerHealthStatus(550, 1000, true), 'warning');
+  assert.equal(getTowerHealthStatus(301, 1000, true), 'warning');
+  assert.equal(getTowerHealthStatus(300, 1000, true), 'critical');
+  assert.equal(getTowerHealthStatus(1, 1000, true), 'critical');
+  assert.equal(getTowerHealthStatus(0, 1000, true), 'destroyed');
+  assert.equal(getTowerHealthStatus(1000, 1000, false), 'destroyed');
+  assert.equal(getTowerHealthStatus(500, 0, true), 'destroyed');
+  assert.equal(getTowerHealthStatus(Number.NaN, 1000, true), 'destroyed');
+});
+
 
 test('tutorial completes at 45 seconds and grants the starter chest only once', () => {
   const storage = createMemoryStorage();

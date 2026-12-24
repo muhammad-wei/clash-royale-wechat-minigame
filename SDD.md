@@ -76,6 +76,10 @@ BattleManager exposes `getCardDeploymentFailure(cardId, lane, source)` as a read
 
 The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates. Battle rules advance at a fixed 1/60-second step with bounded catch-up; renderer frame rate does not directly control combat step size.
 
+#### Tower health and tutorial guidance
+
+The shared `getTowerHealthStatus(hp, maxHp, alive)` contract drives both the Cocos HUD and engine-independent tests. A live tower is stable above 55% HP, warning at or below 55%, and critical at or below 30%; zero HP or an inactive tower is destroyed. The HUD shows percentage/state text, keeps warning/critical rings visible, and animates a bounded 0.48-second impact ring from `tower-damaged` events. The 45-second tutorial presents context-sensitive prompts: deploy a first defender, observe the frontline and automatic energy regeneration, then monitor tower health before the training ends. These are presentation cues only; they do not change simulation rules or wave timing.
+
 #### Deterministic tactical targeting
 
 - Friendly melee units acquire the nearest enemy in range.

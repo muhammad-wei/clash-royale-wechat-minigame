@@ -5,6 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
+import { getTowerHealthStatus } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -61,6 +62,13 @@ interface DamageNumberVisualEffect {
   duration: number;
 }
 
+interface TowerDamageVisualEffect {
+  id: number;
+  towerId: BattleTower['id'];
+  elapsed: number;
+  duration: number;
+}
+
 /**
  * Runtime-generated playable battlefield. Attach to the scene Canvas node.
  * The scene is deliberately asset-free: all shapes are original vector primitives,
@@ -93,6 +101,8 @@ export class BattleSceneController extends Component {
   private visualClock = 0;
   private deathEffects: UnitDeathVisualEffect[] = [];
   private nextDeathEffectId = 1;
+  private towerDamageEffects: TowerDamageVisualEffect[] = [];
+  private nextTowerDamageEffectId = 1;
   private waveAlertText = '';
   private waveAlertRemaining = 0;
   private touchHandler = (event: any) => this.handleTouch(event);
@@ -138,6 +148,7 @@ export class BattleSceneController extends Component {
           + ' · ' + (event.lane === 'left' ? '左路' : '右路');
         this.deploymentFeedbackRemaining = 1.5;
       }
+      if (event.type === 'tower-damaged') this.addTowerDamageEffect(event.towerId);
       if (event.type === 'unit-died') this.addDeathEffect(event);
       if (event.type === 'wave-spawned') {
         this.waveAlertText = event.elite ? '精英敌军来袭！' : '第 ' + event.wave + ' 波敌军来袭';
@@ -155,6 +166,7 @@ export class BattleSceneController extends Component {
         this.visualEffects.length = 0;
         this.damageNumbers.length = 0;
         this.deathEffects.length = 0;
+        this.towerDamageEffects.length = 0;
       }
     });
 
@@ -208,7 +220,21 @@ export class BattleSceneController extends Component {
     this.damageNumbers = this.damageNumbers.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.deathEffects) effect.elapsed += visualDt;
     this.deathEffects = this.deathEffects.filter((effect) => effect.elapsed < effect.duration);
+    for (const effect of this.towerDamageEffects) effect.elapsed += visualDt;
+    this.towerDamageEffects = this.towerDamageEffects.filter((effect) => effect.elapsed < effect.duration);
     this.render();
+  }
+
+  private addTowerDamageEffect(towerId: BattleTower['id']): void {
+    this.towerDamageEffects.push({
+      id: this.nextTowerDamageEffectId++,
+      towerId,
+      elapsed: 0,
+      duration: 0.48,
+    });
+    if (this.towerDamageEffects.length > 12) {
+      this.towerDamageEffects.splice(0, this.towerDamageEffects.length - 12);
+    }
   }
 
   private addDeathEffect(event: Extract<BattleEvent, { type: 'unit-died' }>): void {
@@ -761,6 +787,18 @@ export class BattleSceneController extends Component {
     this.drawHealthBar(x, y + facing * 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
   }
 
+  private drawTowerDamageEffects(): void {
+    for (const effect of this.towerDamageEffects) {
+      const point = this.towerPoint(effect.towerId);
+      const progress = Math.max(0, Math.min(1, effect.elapsed / effect.duration));
+      const alpha = Math.round(220 * (1 - progress));
+      const flash = new Color(255, 116, 91, alpha);
+      const radius = 19 + progress * 43;
+      this.ring(point.x, point.y, radius, flash, Math.max(1, 4 - progress * 3));
+      this.ring(point.x, point.y, radius * 0.52, new Color(255, 199, 157, Math.round(alpha * 0.8)), 2);
+    }
+  }
+
   private drawTower(tower: BattleTower, used: Set<string>): void {
     const x = tower.id === 'king' ? 0 : tower.id === 'princess-left' ? -158 : 158;
     const y = tower.id === 'king' ? -225 : -145;
@@ -802,11 +840,38 @@ export class BattleSceneController extends Component {
     const flag = tower.id === 'king' ? new Color(216, 178, 91) : new Color(74, 143, 176);
     this.polygon([[flagX + 1, flagY + 24], [flagX + 28, flagY + 18], [flagX + 1, flagY + 9]], flag);
 
-    this.drawHealthBar(x, y + h + 46, w, tower.hp / tower.maxHp);
+    const status = getTowerHealthStatus(tower.hp, tower.maxHp, tower.alive);
+    const hpRatio = Math.max(0, Math.min(1, tower.hp / Math.max(1, tower.maxHp)));
+    const hpY = y + h + 46;
+    this.drawHealthBar(x, hpY, w, hpRatio);
     const name = tower.id === 'king' ? '主城' : tower.id === 'princess-left' ? '左侧箭塔' : '右侧箭塔';
     const key = 'tower-' + tower.id;
     this.label(key, name, x, y + h / 2, tower.id === 'king' ? 17 : 15, new Color(255, 244, 220), 130, 34);
     used.add(key);
+
+    const statusText = status === 'destroyed' ? '失守'
+      : status === 'critical' ? '危急 ' + Math.ceil(hpRatio * 100) + '%'
+      : status === 'warning' ? '警戒 ' + Math.ceil(hpRatio * 100) + '%'
+      : Math.ceil(hpRatio * 100) + '%';
+    const statusColor = status === 'critical' || status === 'destroyed'
+      ? new Color(255, 143, 119)
+      : status === 'warning' ? new Color(255, 218, 151) : new Color(209, 225, 205);
+    const statusX = x + w / 2 + 34;
+    this.label('tower-status-' + tower.id, statusText, statusX, hpY,
+      12, statusColor, 78, 24);
+    used.add('tower-status-' + tower.id);
+
+    if (status === 'warning' || status === 'critical') {
+      const pulse = Math.sin(this.visualClock * (status === 'critical' ? 9 : 5)) * 2;
+      this.ring(x, y + h / 2, w * 0.66 + pulse,
+        status === 'critical' ? new Color(255, 118, 93, 210) : new Color(255, 205, 121, 150),
+        status === 'critical' ? 3 : 2);
+      if (status === 'critical') {
+        this.label('tower-warning-' + tower.id, tower.id === 'king' ? '主城危急' : '箭塔危急',
+          x, y + h + 76, 13, new Color(255, 158, 132), 120, 25);
+        used.add('tower-warning-' + tower.id);
+      }
+    }
   }
 
   private drawCardPanel(cardId: string, index: number, energy: number): void {
@@ -946,6 +1011,22 @@ export class BattleSceneController extends Component {
     }
   }
 
+  private tutorialGuidance(elapsedSeconds: number, friendlyUnitCount: number): string {
+    if (friendlyUnitCount === 0) {
+      return '训练 1/3 · 选择一张卡牌，再点击左路或右路部署守军';
+    }
+    if (elapsedSeconds < 18) {
+      return '训练 2/3 · 观察守军拦截敌军；两条路线分别保护对应箭塔';
+    }
+    if (elapsedSeconds < 31) {
+      return '训练 2/3 · 能量会自动恢复，试着为下一波保留费用';
+    }
+    if (elapsedSeconds < 39) {
+      return '训练 3/3 · 留意箭塔生命值，优先支援压力较大的一路';
+    }
+    return '训练即将完成 · 继续防守，随后选择你的守护阵营';
+  }
+
   private cardSelectionHint(defaultHint: string, energy: number): string {
     if (!this.selectedCard) return defaultHint;
     const card = CARD_BY_ID.get(this.selectedCard);
@@ -1062,6 +1143,7 @@ export class BattleSceneController extends Component {
 
     this.drawDeploymentTargets(used);
     for (const tower of snapshot.towers) this.drawTower(tower, used);
+    this.drawTowerDamageEffects();
     for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
     for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
     this.drawProjectileEffects();
@@ -1087,9 +1169,13 @@ export class BattleSceneController extends Component {
 
     if (snapshot.phase === 'tutorial' || snapshot.phase === 'battle') {
       const defaultHint = snapshot.phase === 'tutorial'
-        ? '点击下方卡牌，再点击一条战线部署' : '选择卡牌部署，守住两条战线';
+        ? this.tutorialGuidance(snapshot.elapsedSeconds, snapshot.playerUnits.length)
+        : '选择卡牌部署，守住两条战线';
       const hasSelection = this.selectedCard !== null;
-      this.label('hint', this.cardSelectionHint(defaultHint, snapshot.energy),
+      const hintText = hasSelection
+        ? this.cardSelectionHint(defaultHint, snapshot.energy)
+        : defaultHint;
+      this.label('hint', hintText,
         hasSelection ? 105 : 0, hasSelection ? -350 : 475,
         hasSelection ? 15 : 16, new Color(255, 242, 196), hasSelection ? 400 : 320, 36);
       used.add('hint');

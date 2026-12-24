@@ -231,6 +231,8 @@ The simulation uses distinct typed events for projectile launch, confirmed comba
 - Visual effects are time-limited and capped (48 projectiles, 48 hit effects, 24 death effects) to prevent unbounded accumulation.
 - Subtle footstep/gait motion is visual-only; it does not alter the fixed-step simulation or gameplay positions.
 - Friendly units face toward the enemy entrance and enemies face toward the defended towers; the facing transform mirrors equipment and health-bar placement.
+- Tower HUD shows live HP percentages and clear stable/warning/critical/destroyed states. Warning and critical towers receive persistent ring cues; tower-damaged events trigger bounded short impact pulses.
+- The 45-second tutorial prompt changes with first deployment, frontline observation/energy regeneration, tower-health monitoring and completion.
 - The four-card hand shows affordability through dimmed styling. Selecting a card displays its name, cost and deployment instruction; insufficient energy updates as it regenerates. Both lane tap zones receive a subtle overlay and independent availability labels. Only eligible routes are highlighted, unit/building cards preview their deployment point, and spells mark the most advanced living enemy in each eligible lane. Failed deployment taps explain the specific reason (including an empty spell lane), and successful use confirms the lane. The extra tactical reserve slot is a distinct selectable chip and deploys through its own `reserve` source.
 - Combat effects are driven by real simulation events, not by looping decorative animations.
 

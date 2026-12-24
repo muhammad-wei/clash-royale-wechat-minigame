@@ -5,6 +5,19 @@ export type BattlePhase = 'idle' | 'tutorial' | 'intermission' | 'battle' | 'pau
 export type BattleResultKind = 'victory' | 'defeat' | 'draw';
 export type EnemyKind = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
+export type TowerHealthStatus = 'stable' | 'warning' | 'critical' | 'destroyed';
+
+/** Shared tower HUD thresholds. HP values are clamped; invalid or zero HP is destroyed. */
+export function getTowerHealthStatus(hp: number, maxHp: number, alive: boolean): TowerHealthStatus {
+  if (!alive || !Number.isFinite(hp) || !Number.isFinite(maxHp) || maxHp <= 0 || hp <= 0) {
+    return 'destroyed';
+  }
+  const ratio = Math.max(0, Math.min(1, hp / maxHp));
+  if (ratio <= 0.3) return 'critical';
+  if (ratio <= 0.55) return 'warning';
+  return 'stable';
+}
+
 export interface BridgeDefinition {
   id: 'bridge-left' | 'bridge-right';
   lane: LaneId;

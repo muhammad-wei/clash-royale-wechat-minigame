@@ -90,6 +90,8 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - Defensive structures are stationary. Spell cards resolve their lane effect once.
 - Card selection shows the selected card's name and energy cost. The deployment prompt updates as energy regenerates; an attempted deployment must explain whether the battle phase, card availability, energy, or selected spell lane prevents it. A successful use receives visible lane confirmation.
 - While a card is selected, both lane tap zones receive a subtle overlay and clear labels. Only deployable lanes receive the active highlight; a lane with no living spell target is visibly marked unavailable. Unit/building cards preview their player-side arrival point, while spells mark the most advanced living enemy in each valid lane.
+- Tower health is shown as a percentage with shared stable (>55%), warning (≤55%) and critical (≤30%) states; destroyed towers remain explicitly marked as lost. Warning/critical towers have persistent state cues, and confirmed tower damage triggers a short impact pulse.
+- The 45-second tutorial uses state-aware prompts for initial deployment, observing the frontline and energy, and monitoring tower health before finishing.
 - Mythic options are high-cost emergency cards and are not part of the normal starter deck.
 - The bonus tactical reserve slot beyond the normal four-card hand unlocks after surviving 90 seconds of Stage 2. It draws one extra card from the deck and refills when played. It is not gated by a forced or unverifiable group-share check.
 - **Tactical targeting:** melee defenders engage the nearest enemy; ranged defenders and defensive buildings prioritize siege, elite, brute, raider, then scout targets within range. Defense towers use the same threat order before distance.
@@ -191,6 +193,8 @@ Acceptance:
 - Tower damage, Princess-to-King targeting, King defeat, and victory-on-survival work.
 - Selected cards show their energy requirement and left/right deployment instruction; rejected deployments display an actionable reason, and successful deployments are visibly confirmed.
 - Selected-card targeting visibly highlights both lanes, marks each lane's current eligibility, and previews the unit/building drop point or the spell's valid enemy target.
+- Tower health status thresholds are consistent and test-covered: stable above 55%, warning at or below 55%, critical at or below 30%, and destroyed at zero HP or when the tower is not alive. Damage produces a short impact pulse and low-health towers remain visually obvious.
+- Tutorial guidance reflects the current step and deployment state rather than repeating one generic hint.
 - Each rewarded placement can grant at most once per run; skipped ads never grant the ad reward.
 - A no-fill technical fallback is limited to one per local day.
 - A result chest can be claimed once only.
