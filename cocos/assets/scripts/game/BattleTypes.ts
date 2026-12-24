@@ -55,6 +55,9 @@ export interface CombatUnit {
   progress: number;
   splashRadius?: number;
   towerDamageMultiplier?: number;
+  /** Optional healing support values; healing uses attackCooldown as its cadence. */
+  healAmount?: number;
+  healInterval?: number;
   isBuilding: boolean;
   isDead: boolean;
 }
@@ -100,6 +103,7 @@ export type BattleEvent =
   | { type: 'combat-hit'; lane: LaneId; attackerSide: 'player' | 'enemy'; attackStyle: 'melee' | 'spell' | 'impact'; fromProgress: number; toProgress: number; targetKind: 'unit' | 'tower'; targetUnitId?: number; targetTowerId?: BattleTower['id']; damage: number }
   | { type: 'unit-died'; unitId: number; side: 'player' | 'enemy'; lane: LaneId; progress: number; cardId?: string }
   | { type: 'unit-slowed'; unitId: number; lane: LaneId; durationSeconds: number; speedMultiplier: number }
+  | { type: 'unit-healed'; healerUnitId: number; targetUnitId: number; lane: LaneId; amount: number; hp: number; maxHp: number; progress: number }
   | { type: 'unit-deployed'; cardId: string; lane: LaneId }
   | { type: 'tactical-slot-unlocked'; cardId: string }
   | { type: 'stage-changed'; stage: 'warmup' | 'choke-point' }
