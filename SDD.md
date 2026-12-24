@@ -91,6 +91,10 @@ These are initial AI heuristics. They do not use hidden randomness, so identical
 
 The attacking role is stored on a launched projectile so the matchup remains correct even if the attacker is removed before impact.
 
+#### Support healing
+
+Field Medic has explicit `healAmount` and `healInterval` stats in the card definition. Each simulation step it searches living player units (excluding itself) in the same lane and within its attack range. It prioritizes the lowest HP ratio, then the largest missing HP, then stable unit ID. A heal is capped to the target's missing HP and emits `unit-healed`; the support unit holds position while an injured ally is in range and uses the same attack cooldown for healing cadence. When no ally needs healing, it returns to its ranged attack behavior. Healing resolution is deterministic and entirely local.
+
 The tutorial is 45 seconds and guaranteed to clear: enemy waves cannot destroy tutorial towers. It grants its starter chest once and transitions to province selection. The regular defensive run begins after selection and lasts 150 seconds by default. Stage 2 begins at 60 seconds into that run.
 
 ### 2.5 AdManager.ts
