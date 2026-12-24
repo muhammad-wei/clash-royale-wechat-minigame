@@ -74,6 +74,7 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - At 60 seconds the choke-point phase begins. Enemy composition, group size, and cadence increase gradually.
 - A run ends in victory if the player survives to the timer; it ends in defeat if the King Tower reaches zero HP.
 - Pause must freeze battle time, energy regeneration, wave scheduling, unit movement, and attack cooldowns.
+- If WeChat backgrounds the game during a tutorial or defensive run, pause automatically. Returning to the foreground must leave the run paused until the player explicitly taps Continue; do not override an existing player- or rewarded-ad-owned pause.
 
 ## 4. Cards and energy
 

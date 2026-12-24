@@ -138,7 +138,20 @@ These are logical keys, not existing art files. Add the actual Prefabs/Sprites/A
       }
     }
 
-The snippet is a scene-integration template, not a complete scene. Add Node/prefab properties and render synchronization in your actual scene controller. Cocos lifecycle events should also pause/resume the simulation appropriately when the app is backgrounded.
+The snippet is a scene-integration template, not a complete scene. Add Node/prefab properties and render synchronization in your actual scene controller.
+
+### App lifecycle safety
+
+`BattleSceneController` listens to Cocos Creator's `Game.EVENT_HIDE` / `Game.EVENT_SHOW`. If the app is hidden during active play, `AppLifecyclePause` pauses the simulation and clears the currently selected card. When the app returns, the pause overlay remains visible and requires an explicit Continue tap. The lifecycle helper only resumes a pause it owns; it does not interfere with a pause already opened by a player or a rewarded-video flow. Both Cocos event listeners and the battle-event subscription are detached in `onDestroy()`.
+
+
+
+### Lifecycle pause contract
+
+- Active tutorial/battle: app hide pauses the simulation.
+- Foreground show: remains paused until an explicit Continue tap.
+- A pause already owned by manual controls or rewarded-ad flow is never overridden.
+- Cocos listeners and BattleManager subscriptions are detached on scene destruction.
 
 ## WeChat rewarded video integration
 

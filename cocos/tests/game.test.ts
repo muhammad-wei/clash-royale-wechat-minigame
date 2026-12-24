@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { BattleManager } from '../assets/scripts/game/BattleManager';
 import { WaveSpawner } from '../assets/scripts/game/WaveSpawner';
 import { AdManager } from '../assets/scripts/game/AdManager';
@@ -333,6 +334,123 @@ test('pause freezes time, wave spawning, and energy regeneration', () => {
   assert.equal(battle.elapsedSeconds, elapsed);
   assert.equal(battle.energy, energy);
   assert.equal(battle.enemyUnits.length, enemies);
+});
+
+
+test('app background pauses active play and foreground requires explicit resume', () => {
+  const lifecycle = new AppLifecyclePause();
+  let phase: 'tutorial' | 'paused' = 'tutorial';
+  let pauseCalls = 0;
+  let resumeCalls = 0;
+  const battle = {
+    get phase() { return phase; },
+    pause() {
+      pauseCalls++;
+      if (phase !== 'tutorial') return false;
+      phase = 'paused';
+      return true;
+    },
+    resume() {
+      resumeCalls++;
+      if (phase !== 'paused') return false;
+      phase = 'tutorial';
+      return true;
+    },
+  };
+
+  assert.equal(lifecycle.onHide(battle), true);
+  assert.equal(phase, 'paused');
+  assert.equal(lifecycle.onHide(battle), false, 'duplicate hide events must not take another pause');
+  assert.equal(pauseCalls, 1);
+  assert.equal(lifecycle.onShow(battle), true);
+  assert.equal(phase, 'paused', 'foreground restoration must not auto-resume the tutorial');
+  assert.equal(resumeCalls, 0);
+  assert.equal(lifecycle.awaitingUserResume, true);
+
+  assert.equal(lifecycle.resume(battle), true);
+  assert.equal(phase, 'tutorial');
+  assert.equal(lifecycle.awaitingUserResume, false);
+  assert.equal(lifecycle.resume(battle), false);
+});
+
+test('app lifecycle does not take over manual/ad pauses and clears stale ownership', () => {
+  const lifecycle = new AppLifecyclePause();
+  let phase: 'battle' | 'paused' = 'paused';
+  const battle = {
+    get phase() { return phase; },
+    pause() { return false; },
+    resume() {
+      if (phase !== 'paused') return false;
+      phase = 'battle';
+      return true;
+    },
+  };
+
+  assert.equal(lifecycle.onHide(battle), false,
+    'a rewarded-ad or manual pause must remain owned by its existing flow');
+  assert.equal(lifecycle.onShow(battle), false);
+  assert.equal(lifecycle.resume(battle), false);
+  assert.equal(phase, 'paused');
+
+  assert.equal(lifecycle.onHide(battle), false);
+  phase = 'battle'; // Another owner resumed while the app was hidden.
+  assert.equal(lifecycle.onShow(battle), false);
+  assert.equal(lifecycle.awaitingUserResume, false);
+});
+
+test('pause freezes unit movement and attack cooldowns until the player resumes', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 6.5;
+
+  const friendly = {
+    id: 9801, cardId: 'squire', side: 'player' as const, lane: 'left' as const,
+    role: 'melee' as const, hp: 920, maxHp: 920, damage: 105,
+    attackInterval: 1.15, attackCooldown: 0.45, attackRange: 0.075,
+    moveSpeed: 0.2, progress: 0.5, isBuilding: false, isDead: false,
+  };
+  const enemy = {
+    id: 9802, side: 'enemy' as const, lane: 'right' as const,
+    role: 'melee' as const, enemyKind: 'scout' as const,
+    hp: 420, maxHp: 420, damage: 38, attackInterval: 1.1,
+    attackCooldown: 0.6, attackRange: 0.055,
+    moveSpeed: 0.2, progress: 0.3, isBuilding: false, isDead: false,
+  };
+  battle.playerUnits.push(friendly);
+  battle.enemyUnits.push(enemy);
+
+  let waveCount = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'wave-spawned') waveCount++;
+  });
+  const before = {
+    elapsed: battle.elapsedSeconds,
+    energy: battle.energy,
+    friendlyProgress: friendly.progress,
+    friendlyCooldown: friendly.attackCooldown,
+    enemyProgress: enemy.progress,
+    enemyCooldown: enemy.attackCooldown,
+    waveCount,
+  };
+
+  assert.equal(battle.pause(), true);
+  for (let frame = 0; frame < 300; frame++) battle.update(0.1);
+
+  assert.equal(battle.elapsedSeconds, before.elapsed);
+  assert.equal(battle.energy, before.energy);
+  assert.equal(friendly.progress, before.friendlyProgress);
+  assert.equal(friendly.attackCooldown, before.friendlyCooldown);
+  assert.equal(enemy.progress, before.enemyProgress);
+  assert.equal(enemy.attackCooldown, before.enemyCooldown);
+  assert.equal(waveCount, before.waveCount);
+
+  assert.equal(battle.resume(), true);
+  battle.update(1 / 60);
+  assert.ok(friendly.progress < before.friendlyProgress);
+  assert.ok(friendly.attackCooldown < before.friendlyCooldown);
+  assert.ok(enemy.progress > before.enemyProgress);
+  assert.ok(enemy.attackCooldown < before.enemyCooldown);
 });
 
 test('Frost Turret applies its slow only after the projectile reaches the enemy', () => {

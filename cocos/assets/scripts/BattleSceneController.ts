@@ -1,4 +1,5 @@
-import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, sys } from 'cc';
+import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, sys, Game, game } from 'cc';
+import { AppLifecyclePause } from './game/AppLifecyclePause';
 import { BattleManager } from './game/BattleManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
@@ -65,6 +66,8 @@ interface DamageNumberVisualEffect {
 @ccclass('BattleSceneController')
 export class BattleSceneController extends Component {
   private battle!: BattleManager;
+  private readonly lifecyclePause = new AppLifecyclePause();
+  private unsubscribeBattleEvents: (() => void) | null = null;
   private graphics: any;
   private backgroundGraphics: any;
   private labels = new Map<string, any>();
@@ -110,8 +113,10 @@ export class BattleSceneController extends Component {
     this.graphics = dynamicGraphics;
 
     this.node.on(Node.EventType.TOUCH_END, this.touchHandler, this);
+    game.on(Game.EVENT_HIDE, this.handleAppHide, this);
+    game.on(Game.EVENT_SHOW, this.handleAppShow, this);
 
-    this.battle.onEvent((event: BattleEvent) => {
+    this.unsubscribeBattleEvents = this.battle.onEvent((event: BattleEvent) => {
       if (event.type === 'province-selection-required') this.provincePicker = true;
       if (event.type === 'last-stand-offer') this.lastStandPrompt = true;
       if (event.type === 'projectile-launched') this.addProjectileEffect(event);
@@ -147,6 +152,25 @@ export class BattleSceneController extends Component {
 
   onDestroy(): void {
     this.node.off(Node.EventType.TOUCH_END, this.touchHandler, this);
+    game.off(Game.EVENT_HIDE, this.handleAppHide, this);
+    game.off(Game.EVENT_SHOW, this.handleAppShow, this);
+    this.unsubscribeBattleEvents?.();
+    this.unsubscribeBattleEvents = null;
+  }
+
+  private handleAppHide(): void {
+    if (!this.battle) return;
+    if (this.lifecyclePause.onHide(this.battle)) {
+      this.selectedCard = null;
+      this.selectedCardSource = 'hand';
+    }
+  }
+
+  private handleAppShow(): void {
+    if (!this.battle) return;
+    // Foreground restoration is deliberately not a resume action.
+    this.lifecyclePause.onShow(this.battle);
+    this.render();
   }
 
   update(dt: number): void {
@@ -879,7 +903,8 @@ export class BattleSceneController extends Component {
 
     if (snapshot.phase === 'paused' && !this.lastStandPrompt) {
       this.box(-250, -65, 500, 150, new Color(18, 31, 39), 22);
-      this.label('pause-title', '战斗已暂停', 0, 45, 26, new Color(255, 220, 159)); used.add('pause-title');
+      this.label('pause-title', this.lifecyclePause.awaitingUserResume ? '后台暂停 · 点击继续' : '战斗已暂停',
+        0, 45, 26, new Color(255, 220, 159)); used.add('pause-title');
       this.box(-120, -45, 240, 58, new Color(73, 125, 102), 12);
       this.label('pause-resume', '继续', 0, -16, 20); used.add('pause-resume');
     }
@@ -928,7 +953,10 @@ export class BattleSceneController extends Component {
     const phase = this.battle.phase;
 
     if (phase === 'paused' && !this.lastStandPrompt) {
-      if (y >= -85 && y <= 25) this.battle.resume();
+      if (y >= -85 && y <= 25) {
+        if (this.lifecyclePause.awaitingUserResume) this.lifecyclePause.resume(this.battle);
+        else this.battle.resume();
+      }
       return;
     }
 

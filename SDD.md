@@ -153,7 +153,7 @@ BattleManager phase becomes paused. Its update(dt) returns immediately while pau
 
 Cocos UI opens a modal and calls RewardedBattleHooks from the button's user gesture. On a completed ad or daily fallback pass, the requested battle effect is applied. On skip/failure/dismissal, the run resumes without the reward.
 
-The Cocos host should also respond to app hide/show events and avoid simulating elapsed background time on resume.
+The Cocos host listens to `Game.EVENT_HIDE` and `Game.EVENT_SHOW`. Hiding the app automatically pauses an active tutorial or defensive run. Returning to the foreground does not auto-resume; the player must tap Continue. `AppLifecyclePause` tracks only pauses it initiated, so an existing manual pause or rewarded-ad pause remains owned by its original flow. Event listeners and the BattleManager subscription are removed when the scene is destroyed.
 
 ## 4. Data persistence
 
