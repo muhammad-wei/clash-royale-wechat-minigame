@@ -448,6 +448,8 @@ export class BattleManager {
           progress: card.stats.role === 'building' ? 0.83 : 0.88,
           splashRadius: card.stats.splashRadius,
           towerDamageMultiplier: card.stats.towerDamageMultiplier,
+          healAmount: card.stats.healAmount,
+          healInterval: card.stats.healInterval,
           onHitEffect: card.onHitEffect,
           isBuilding: card.kind === 'building',
           isDead: false,
@@ -479,6 +481,19 @@ export class BattleManager {
     for (const unit of this.playerUnits) {
       if (unit.isDead) continue;
       unit.attackCooldown = Math.max(0, unit.attackCooldown - dt);
+
+      // A Field Medic commits its next support action to healing before attacking.
+      // If an ally is injured but the cooldown is active, the medic holds position.
+      const healingTarget = unit.role === 'support' && (unit.healAmount ?? 0) > 0
+        ? this.findMostInjuredFriendly(unit) : undefined;
+      if (healingTarget) {
+        if (unit.attackCooldown <= 0) {
+          unit.attackCooldown = unit.healInterval ?? unit.attackInterval;
+          this.healFriendlyUnit(unit, healingTarget);
+        }
+        continue;
+      }
+
       const target = this.findTargetForFriendlyUnit(unit);
       if (target) {
         if (unit.attackCooldown <= 0) {
@@ -765,6 +780,41 @@ export class BattleManager {
       return distanceDifference || a.id - b.id;
     });
     return candidates[0];
+  }
+
+  private findMostInjuredFriendly(healer: CombatUnit): CombatUnit | undefined {
+    const candidates = this.playerUnits.filter((unit) =>
+      unit.id !== healer.id
+      && !unit.isDead
+      && unit.lane === healer.lane
+      && unit.hp < unit.maxHp
+      && Math.abs(unit.progress - healer.progress) <= healer.attackRange,
+    );
+    candidates.sort((a, b) => {
+      const healthRatioDifference = a.hp / a.maxHp - b.hp / b.maxHp;
+      if (Math.abs(healthRatioDifference) > 1e-9) return healthRatioDifference;
+      const missingHpDifference = (b.maxHp - b.hp) - (a.maxHp - a.hp);
+      return missingHpDifference || a.id - b.id;
+    });
+    return candidates[0];
+  }
+
+  private healFriendlyUnit(healer: CombatUnit, target: CombatUnit): void {
+    if (healer.isDead || target.isDead || target.hp >= target.maxHp) return;
+    const requested = Math.max(0, healer.healAmount ?? 0);
+    const restored = Math.min(requested, target.maxHp - target.hp);
+    if (restored <= 0) return;
+    target.hp = Math.min(target.maxHp, target.hp + restored);
+    this.emit({
+      type: 'unit-healed',
+      healerUnitId: healer.id,
+      targetUnitId: target.id,
+      lane: target.lane,
+      amount: restored,
+      hp: target.hp,
+      maxHp: target.maxHp,
+      progress: target.progress,
+    });
   }
 
   /**
