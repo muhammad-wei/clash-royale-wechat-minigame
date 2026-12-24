@@ -133,7 +133,7 @@ export class WaveSpawner {
         id: `ghost-${this.faction.id}-${this.nextEnemyId++}`,
         wave: waveIndex + 1,
         kind,
-        lane: index % 2 === 0 ? lane : lane === 'left' ? 'right' : 'left',
+        lane,
         hp: Math.round(template.hp * tutorialScale * warmupScale * pressureScale),
         damage: Math.round(template.damage * tutorialScale * warmupScale * pressureScale),
         attackInterval: template.attackInterval,
