@@ -6,7 +6,7 @@ import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import { ProvinceLeaderboard } from './game/ProvinceLeaderboard';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { createBattleChallengeId, getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId } from './game/BattleTypes';
+import { createBattleChallengeId, getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId, resolveBattleChallengeSeed } from './game/BattleTypes';
 import type { BattleChallengeSeed, LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -221,12 +221,19 @@ export class BattleSceneController extends Component {
   }
 
   private readIncomingChallenge(api: MiniGameLifecycleApi | null): BattleChallengeSeed | null {
+    let enterQuery: unknown = null;
+    let launchQuery: unknown = null;
     try {
-      const launch = api?.getLaunchOptionsSync?.() ?? api?.getEnterOptionsSync?.();
-      return parseBattleChallengeId(launch?.query?.challengeId);
+      enterQuery = api?.getEnterOptionsSync?.()?.query;
     } catch {
-      return null;
+      // Continue to the launch-options fallback if this SDK method is unavailable.
     }
+    try {
+      launchQuery = api?.getLaunchOptionsSync?.()?.query;
+    } catch {
+      // A malformed or unavailable launch record does not invalidate a valid enter query.
+    }
+    return resolveBattleChallengeSeed(enterQuery, launchQuery);
   }
 
   private handleMiniGameShow(options?: MiniGameLaunchOptions): void {

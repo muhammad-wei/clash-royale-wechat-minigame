@@ -293,3 +293,5 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 - The optional share control creates a province/day challenge ID. Incoming valid challenge IDs select the same supported province and day seed, so both devices generate the same deterministic ghost roster. Invalid IDs are ignored and sharing never grants a reward.
 
 - When a share link opens an already-running mini game, the show-event query is queued for the next run; an active run is never re-seeded in place.
+
+- When both WeChat enter and launch option records exist, challenge intake prefers a valid current enter query; it falls back to the launch query only if the enter query is absent or invalid.

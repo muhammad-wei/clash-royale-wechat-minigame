@@ -40,6 +40,18 @@ export function parseBattleChallengeId(value: unknown): BattleChallengeSeed | nu
   return { provinceId: parts[0], daySeed: parts[1] };
 }
 
+/** Prefer the current entry query, then fall back to the original launch query. */
+export function resolveBattleChallengeSeed(
+  enterQuery: unknown,
+  launchQuery: unknown,
+): BattleChallengeSeed | null {
+  const fromQuery = (query: unknown): BattleChallengeSeed | null => {
+    if (!query || typeof query !== 'object' || Array.isArray(query)) return null;
+    return parseBattleChallengeId((query as Record<string, unknown>).challengeId);
+  };
+  return fromQuery(enterQuery) ?? fromQuery(launchQuery);
+}
+
 /** Pause button hitbox with a small touch margin around the rendered control. */
 export function isPauseControlHit(x: number, y: number): boolean {
   return Number.isFinite(x) && Number.isFinite(y)

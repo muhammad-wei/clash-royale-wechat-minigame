@@ -247,3 +247,5 @@ The Cocos renderer derives a short windup cue from each combat unit's remaining 
 ### Movement and attack animation state
 
 The renderer infers locomotion from consecutive simulation progress snapshots rather than cooldown heuristics. This keeps gait synchronized with actual movement and avoids walking-in-place while a unit is attacking. Attack follow-through uses a pure cooldown-window helper and vector weapon cues; the visual state is non-authoritative and cannot affect deterministic combat.
+
+The cold-start challenge resolver separately inspects enter and launch option queries, preferring a valid current entry and falling back to the launch query. It does not allow an empty-but-present launch options object to shadow a valid enter challenge.
