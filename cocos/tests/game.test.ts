@@ -119,8 +119,10 @@ test('ranged attacks launch first and apply damage only when the projectile arri
     attackInterval: 1,
     attackCooldown: 0,
     attackRange: 0.075,
-    moveSpeed: 0.12,
-    progress: 0.88,
+    // Keep the target inside Ranger range but outside Princess/King tower range,
+    // so this test isolates the unit-fired projectile and its impact timing.
+    moveSpeed: 0,
+    progress: 0.7,
     isBuilding: false,
     isDead: false,
   };
@@ -147,7 +149,8 @@ test('ranged attacks launch first and apply damage only when the projectile arri
 
   battle.resume();
   for (let frame = 0; frame < 20; frame++) battle.update(1 / 60);
-  assert.ok(target.hp < 1200, 'ranged damage should apply after the remaining projectile travel time');
+  assert.equal(target.hp, 1142,
+    'the single Ranger projectile should deal its 58 damage exactly once after travel time');
 });
 
 test('projectile fizzles without damage when its target dies before impact', () => {
