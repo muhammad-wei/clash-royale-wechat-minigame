@@ -197,7 +197,7 @@ export const CARD_DATA: readonly CardDefinition[] = [
     rarity: 'rare',
     description: 'Fast interceptor that reaches the bridge quickly.',
     prefabKey: 'unit-bridge-runner',
-    unlockAt: 'starter',
+    unlockAt: 'progression',
     stats: { hp: 540, damage: 76, attackInterval: 0.9, attackRange: 0.065, moveSpeed: 0.32, role: 'melee' },
   },
   {
@@ -208,7 +208,7 @@ export const CARD_DATA: readonly CardDefinition[] = [
     rarity: 'epic',
     description: 'Heals the most injured nearby ally; fires a light bolt when no ally needs aid.',
     prefabKey: 'unit-field-medic',
-    unlockAt: 'progression',
+    unlockAt: 'starter',
     stats: {
       hp: 680,
       damage: 32,
@@ -279,7 +279,7 @@ export const STARTER_DECK_IDS: readonly string[] = [
   'longbow',
   'spear-trio',
   'bombardier',
-  'bridge-runner',
+  'field-medic',
   'ballista',
 ];
 
