@@ -32,6 +32,7 @@ interface PendingProjectile {
   attackerUnitId?: number;
   attackerCardId?: string;
   attackerEnemyKind?: CombatUnit['enemyKind'];
+  attackerRole?: CombatUnit['role'];
   fromProgress: number;
   toProgress: number;
   targetKind: 'unit' | 'tower';
@@ -425,8 +426,8 @@ export class BattleManager {
         'unit', card.effect.damage);
       for (const enemy of laneTargets) {
         if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
-        enemy.hp -= card.effect.damage;
-        if (enemy.hp <= 0) this.markUnitDead(enemy);
+        // Spells use their authored damage without a unit-role matchup bonus.
+        this.damageEnemy(enemy, card.effect.damage, 0, 'spell');
       }
     } else if (card.stats) {
       const unitCount = card.unitCount ?? 1;
@@ -489,6 +490,7 @@ export class BattleManager {
               attackerSide: 'player',
               attackerUnitId: unit.id,
               attackerCardId: unit.cardId,
+              attackerRole: unit.role,
               fromProgress: unit.progress,
               targetKind: 'unit',
               targetUnitId: target.id,
@@ -498,9 +500,9 @@ export class BattleManager {
               onHitEffect: unit.onHitEffect,
             });
           } else {
+            const dealtDamage = this.damageEnemy(target, unit.damage, unit.splashRadius, unit.role);
             this.emitCombatHit(unit.lane, 'player', 'melee', unit.progress, target.progress,
-              'unit', unit.damage, undefined, target.id);
-            this.damageEnemy(target, unit.damage, unit.splashRadius);
+              'unit', dealtDamage, undefined, target.id);
           }
         }
       } else if (!unit.isBuilding) {
@@ -700,10 +702,12 @@ export class BattleManager {
       const target = targetUnits.find((unit) => unit.id === projectile.targetUnitId && !unit.isDead);
       if (!target) continue;
 
-      this.emitCombatHit(projectile.lane, projectile.attackerSide, 'impact',
-        projectile.fromProgress, target.progress, 'unit', projectile.damage, undefined, target.id);
       if (projectile.attackerSide === 'player') {
-        this.damageEnemy(target, projectile.damage, projectile.splashRadius);
+        const dealtDamage = this.damageEnemy(
+          target, projectile.damage, projectile.splashRadius, projectile.attackerRole,
+        );
+        this.emitCombatHit(projectile.lane, projectile.attackerSide, 'impact',
+          projectile.fromProgress, target.progress, 'unit', dealtDamage, undefined, target.id);
         const slowEffect = projectile.onHitEffect;
         if (slowEffect?.kind === 'slow' && !target.isDead) {
           target.slowRemainingSeconds = Math.max(target.slowRemainingSeconds ?? 0, slowEffect.durationSeconds);
@@ -717,6 +721,8 @@ export class BattleManager {
           });
         }
       } else {
+        this.emitCombatHit(projectile.lane, projectile.attackerSide, 'impact',
+          projectile.fromProgress, target.progress, 'unit', projectile.damage, undefined, target.id);
         target.hp -= projectile.damage;
         if (target.hp <= 0) this.markUnitDead(target);
       }
@@ -790,18 +796,44 @@ export class BattleManager {
     return candidates[0];
   }
 
-  private damageEnemy(target: CombatUnit, damage: number, splashRadius = 0): void {
-    target.hp -= damage;
+  /**
+   * Small, deterministic counter matrix:
+   * - melee catches light scouts/raiders (+15%);
+   * - ranged fire is effective against heavy brutes/elites (+20%);
+   * - defensive structures punish siege units (+25%).
+   * Spells and unmatched pairings use their printed base damage.
+   */
+  private getDamageMultiplier(
+    attackerRole: CombatUnit['role'] | 'spell' | undefined,
+    target: CombatUnit,
+  ): number {
+    if (attackerRole === 'melee'
+      && (target.enemyKind === 'scout' || target.enemyKind === 'raider')) return 1.15;
+    if ((attackerRole === 'ranged' || attackerRole === 'support')
+      && (target.enemyKind === 'brute' || target.enemyKind === 'elite')) return 1.2;
+    if (attackerRole === 'building' && target.enemyKind === 'siege') return 1.25;
+    return 1;
+  }
+
+  private damageEnemy(
+    target: CombatUnit,
+    damage: number,
+    splashRadius = 0,
+    attackerRole?: CombatUnit['role'] | 'spell',
+  ): number {
+    const appliedDamage = Math.round(damage * this.getDamageMultiplier(attackerRole, target));
+    target.hp -= appliedDamage;
     if (splashRadius > 0) {
       for (const nearby of this.enemyUnits) {
         if (nearby === target || nearby.isDead || nearby.lane !== target.lane) continue;
         if (Math.abs(nearby.progress - target.progress) <= splashRadius) {
-          nearby.hp -= damage * 0.45;
+          nearby.hp -= appliedDamage * 0.45;
           if (nearby.hp <= 0) this.markUnitDead(nearby);
         }
       }
     }
     if (target.hp <= 0) this.markUnitDead(target);
+    return appliedDamage;
   }
 
   private getLaneTargetTower(lane: LaneId): BattleTower {
