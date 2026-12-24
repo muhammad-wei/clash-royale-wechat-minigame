@@ -85,6 +85,9 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - Defensive structures are stationary. Spell cards resolve their lane effect once.
 - Mythic options are high-cost emergency cards and are not part of the normal starter deck.
 - The bonus tactical reserve slot beyond the normal four-card hand unlocks after surviving 90 seconds of Stage 2. It draws one extra card from the deck and refills when played. It is not gated by a forced or unverifiable group-share check.
+- **Tactical targeting:** melee defenders engage the nearest enemy; ranged defenders and defensive buildings prioritize siege, elite, brute, raider, then scout targets within range. Defense towers use the same threat order before distance.
+- **Frontline protection:** ordinary enemies prefer a Shieldbearer when it is in range, then a Tempest Titan, then the nearest defender. Siege enemies prefer defensive buildings such as Ballista or Frost Turret when one is in range.
+- Target selection is deterministic. Priorities are initial playtest rules and must be tuned from observed match outcomes, not treated as final competitive balance.
 
 ## 5. Rewarded-video placements
 
