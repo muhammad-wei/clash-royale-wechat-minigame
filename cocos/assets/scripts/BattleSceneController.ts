@@ -51,6 +51,7 @@ interface CombatVisualEffect {
 export class BattleSceneController extends Component {
   private battle!: BattleManager;
   private graphics: any;
+  private backgroundGraphics: any;
   private labels = new Map<string, any>();
   private selectedCard: string | null = null;
   private selectedCardSource: 'hand' | 'reserve' = 'hand';
@@ -75,10 +76,22 @@ export class BattleSceneController extends Component {
     this.battle = new BattleManager({ storage });
     this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
     this.node.getComponent(UITransform)!.setContentSize(750, 1334);
-    const art = new Node('BattlefieldVectorLayer');
+    const background = new Node('BattlefieldBackgroundLayer');
+    background.addComponent(UITransform).setContentSize(750, 1334);
+    this.node.addChild(background);
+    this.backgroundGraphics = background.addComponent(Graphics);
+
+    const art = new Node('BattlefieldDynamicLayer');
     art.addComponent(UITransform).setContentSize(750, 1334);
     this.node.addChild(art);
     this.graphics = art.addComponent(Graphics);
+
+    // Draw the immutable arena once. Only the dynamic layer is cleared every frame.
+    const dynamicGraphics = this.graphics;
+    this.graphics = this.backgroundGraphics;
+    this.drawBackdrop();
+    this.graphics = dynamicGraphics;
+
     this.node.on(Node.EventType.TOUCH_END, this.touchHandler, this);
 
     this.battle.onEvent((event: BattleEvent) => {
@@ -684,8 +697,6 @@ export class BattleSceneController extends Component {
     const g = this.graphics;
     const used = new Set<string>();
     g.clear();
-
-    this.drawBackdrop();
 
     const snapshot = this.battle.getSnapshot();
     this.box(-340, 520, 680, 112, new Color(16, 30, 37), 20);
