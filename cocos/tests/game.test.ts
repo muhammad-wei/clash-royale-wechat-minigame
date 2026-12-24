@@ -894,6 +894,33 @@ test('Field Medic heals a nearby injured ally and caps healing at missing HP', (
   }]);
 });
 
+test('Field Medic healing follows its attack cadence instead of healing every frame', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'field-medic';
+  assert.equal(battle.deployCard('field-medic', 'left'), true);
+  battle.hand[0] = 'squire';
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  const squire = battle.playerUnits.find((unit) => unit.cardId === 'squire')!;
+  squire.hp = 500;
+  let healCount = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'unit-healed' && event.targetUnitId === squire.id) healCount++;
+  });
+
+  battle.update(1 / 60);
+  assert.equal(healCount, 1);
+  squire.hp -= 50;
+  battle.update(1 / 60);
+  assert.equal(healCount, 1, 'the medic must not heal again on the next simulation frame');
+
+  for (let frame = 0; frame < 90; frame++) battle.update(1 / 60);
+  assert.equal(healCount, 2, 'the next heal should occur after the configured support interval');
+});
+
 test('Field Medic heals the ally with the lowest health percentage first', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
