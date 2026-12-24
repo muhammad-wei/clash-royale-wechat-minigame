@@ -608,6 +608,19 @@ export class BattleSceneController extends Component {
       }
     }
 
+    if ((unit.slowRemainingSeconds ?? 0) > 0) {
+      const pulse = 18 + Math.sin(this.visualClock * 12 + unit.id) * 2;
+      const frost = new Color(141, 224, 246);
+      this.ring(x, y, pulse, frost, 2);
+      for (let shard = 0; shard < 4; shard++) {
+        const angle = (Math.PI * 2 * shard) / 4 + this.visualClock * 0.35;
+        const sx = x + Math.cos(angle) * (pulse + 3);
+        const sy = y + Math.sin(angle) * (pulse + 3);
+        this.line(sx - 3, sy - 3, sx + 3, sy + 3, frost, 2);
+        this.line(sx - 3, sy + 3, sx + 3, sy - 3, frost, 2);
+      }
+    }
+
     // Team-facing health bars sit just ahead of each unit's head.
     this.drawHealthBar(x, y + facing * 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
   }
