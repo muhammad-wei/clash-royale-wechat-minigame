@@ -176,6 +176,14 @@ The repository now includes `assets/scripts/BattleSceneController.ts`. It create
 
 The first editor screenshot exposed overlapping per-unit name labels and oversized round tower shadows. The controller now removes per-unit text labels, uses deterministic lane formation offsets, adds smaller role/card-specific equipment cues, renders tower shadows as flattened ellipses, and localizes the battlefield title and card names for Chinese-language playtesting. The ellipsis drawing uses the Cocos Creator 3.8 `Graphics.ellipse(cx, cy, rx, ry)` API.
 
+### Combat event-driven presentation
+
+The simulation now emits typed `combat-hit` events for melee attacks, ranged attacks, tower shots and lane spells. `BattleSceneController` turns those events into brief projectiles, slash flashes, spell rings and tower impact pulses. It also emits a `unit-died` event before removing a defeated unit, allowing the renderer to show a short team-colored death burst after the simulation entity is gone.
+
+- Visual effects are time-limited and capped (48 hit effects, 24 death effects) to prevent unbounded accumulation during long sessions.
+- Subtle footstep/gait motion is visual-only; it does not alter the fixed-step simulation or gameplay positions.
+- Combat effects are driven by real simulation events, not by looping decorative animations.
+
 The repository's `cc-shim.d.ts` exists only so the engine-independent repository typecheck can resolve the Cocos module in a plain Node environment. The Cocos Creator editor supplies the real `cc` module declarations during an editor build. Do not copy the shim into a Cocos project if the editor reports duplicate declarations; the actual editor project should use its bundled Cocos typings.
 
 **Not yet verified:** Creator editor compilation, generated WeChat package, device touch scaling, rendering performance or physical-device behavior. Those require opening the project in the installed Cocos Creator version and testing through WeChat DevTools.
