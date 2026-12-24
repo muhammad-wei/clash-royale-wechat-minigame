@@ -232,3 +232,8 @@ Type-check the engine-independent game modules with:
     npm run typecheck:cocos
 
 Then open the Cocos Creator project and build the WeChat Mini Game package through the editor. Verify touch, screen scaling, native ad overlay, app hide/show and data persistence in WeChat DevTools and physical devices. A TypeScript check is not a substitute for a platform build.
+
+
+### Combat anticipation layer
+
+The Cocos renderer derives a short windup cue from each combat unit's remaining attack cooldown. It appears only in the final 22% of the interval, uses team colors, and intensifies near the strike. The pure helper is unit-tested for boundaries and invalid values. This is strictly visual; attack timing and damage resolution remain in BattleManager.

@@ -13,6 +13,15 @@ export function getEnemyVisualMark(kind?: EnemyKind): EnemyVisualMark | null {
   return kind ?? null;
 }
 
+/** Returns 0..1 during the final 22% of a valid attack cooldown; 0 means no tell. */
+export function getAttackWindupProgress(attackCooldown: number, attackInterval: number): number {
+  if (!Number.isFinite(attackCooldown) || !Number.isFinite(attackInterval)
+    || attackCooldown <= 0 || attackInterval <= 0) return 0;
+  const windupWindow = attackInterval * 0.22;
+  if (attackCooldown > windupWindow) return 0;
+  return Math.max(0, Math.min(1, 1 - attackCooldown / windupWindow));
+}
+
 
 /** Shared tower HUD thresholds. HP values are clamped; invalid or zero HP is destroyed. */
 export function getTowerHealthStatus(hp: number, maxHp: number, alive: boolean): TowerHealthStatus {

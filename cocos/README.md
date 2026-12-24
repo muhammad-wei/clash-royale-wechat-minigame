@@ -256,3 +256,8 @@ The top HUD compares both routes in real time. Each route displays its living en
 ### Enemy class visual emblems
 
 Each enemy displays a small emblem above its health bar. Scout, Raider, Brute, Elite and Siege each have a distinct geometric mark and color palette. The marks are rendered directly with Cocos Graphics and do not create per-unit text nodes or require external art assets.
+
+
+### Attack anticipation cues
+
+Combat units briefly show a small team-colored weapon-side tell during the final 22% of a valid attack cooldown. The cue is derived from simulation cooldown state and never changes damage timing. Support units are excluded because their cooldown may represent healing rather than an attack. First attacks do not flash prematurely.

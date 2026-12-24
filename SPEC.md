@@ -258,3 +258,10 @@ Reference: [2026 WeChat IAA incentive update reporting, Sina Finance (14 Nov 202
 ## 11. Definition of done
 
 A stage is complete only when its acceptance criteria pass, documentation is updated, and there is no known critical blocker. Code being present is not the same as a stage being complete.
+
+
+### Attack anticipation readability
+
+- Units with a valid attack cooldown display a brief team-colored anticipation cue during the final 22% of their attack interval.
+- The cue is presentation-only: it does not delay damage, change cooldowns, alter targeting, or affect deterministic simulation outcomes.
+- First attacks (zero cooldown), invalid timing values and support healing actions do not display a misleading attack tell.

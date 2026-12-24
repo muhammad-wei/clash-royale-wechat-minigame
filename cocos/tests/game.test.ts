@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
+import { getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -39,6 +39,18 @@ test('tower health status uses stable warning critical and destroyed thresholds'
   assert.equal(getTowerHealthStatus(Number.NaN, 1000, true), 'destroyed');
 });
 
+
+test('attack anticipation only activates during the final valid cooldown window', () => {
+  assert.equal(getAttackWindupProgress(1, 1), 0);
+  assert.equal(getAttackWindupProgress(0.22, 1), 0);
+  assert.ok(Math.abs(getAttackWindupProgress(0.11, 1) - 0.5) < 1e-9);
+  assert.equal(getAttackWindupProgress(0.001, 1), 1 - 0.001 / 0.22);
+  assert.equal(getAttackWindupProgress(0, 1), 0, 'first/immediate attacks do not show a false windup');
+  assert.equal(getAttackWindupProgress(-0.1, 1), 0);
+  assert.equal(getAttackWindupProgress(0.1, 0), 0);
+  assert.equal(getAttackWindupProgress(Number.NaN, 1), 0);
+  assert.equal(getAttackWindupProgress(0.1, Number.POSITIVE_INFINITY), 0);
+});
 
 test('enemy visual marks preserve a distinct identity for every enemy class', () => {
   assert.equal(getEnemyVisualMark('scout'), 'scout');

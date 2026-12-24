@@ -5,7 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
+import { getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -786,6 +786,25 @@ export class BattleSceneController extends Component {
     // Team-facing health bars sit just ahead of each unit's head.
     this.drawHealthBar(x, y + facing * 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
     this.drawEnemyClassEmblem(unit, x, y);
+    this.drawAttackAnticipation(unit, x, y, facing);
+  }
+
+  /** A short visual-only tell before the next melee/ranged strike; simulation timing is unchanged. */
+  private drawAttackAnticipation(unit: CombatUnit, x: number, y: number, facing: number): void {
+    if (unit.role === 'support' || unit.isDead) return;
+    const progress = getAttackWindupProgress(unit.attackCooldown, unit.attackInterval);
+    if (progress <= 0) return;
+    const pointX = x + facing * (unit.isBuilding ? 22 : 20);
+    const pointY = y + facing * 7;
+    const color = unit.side === 'player'
+      ? new Color(177, 235, 255, Math.round(100 + progress * 140))
+      : new Color(255, 190, 142, Math.round(100 + progress * 140));
+    const radius = 4 + progress * 5;
+    this.ring(pointX, pointY, radius, color, 1.5 + progress);
+    this.line(pointX - radius * 0.55, pointY, pointX + radius * 0.55, pointY, color, 1.5);
+    if (progress > 0.72) {
+      this.circle(pointX, pointY, 2 + progress, new Color(255, 245, 208));
+    }
   }
 
   private drawEnemyClassEmblem(unit: CombatUnit, x: number, y: number): void {
