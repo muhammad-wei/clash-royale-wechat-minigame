@@ -162,8 +162,9 @@ export class AdManager {
       return null;
     }
 
+    let ad: RewardedVideoAd | null = null;
     try {
-      const ad = api.createRewardedVideoAd({ adUnitId: this.adUnitId });
+      ad = api.createRewardedVideoAd({ adUnitId: this.adUnitId });
       const generation = ++this.adGeneration;
       this.ad = ad;
       ad.onClose((result) => {
@@ -173,11 +174,12 @@ export class AdManager {
       });
       ad.onError(() => {
         if (this.ad !== ad || this.adGeneration !== generation) return;
-        this.quarantineAd(ad);
+        this.quarantineAd(ad!);
         this.pendingClose?.({ status: 'error' });
       });
       return ad;
     } catch {
+      if (ad) this.quarantineAd(ad);
       return null;
     }
   }

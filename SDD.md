@@ -251,6 +251,10 @@ The renderer infers locomotion from consecutive simulation progress snapshots ra
 The cold-start challenge resolver separately inspects enter and launch option queries, preferring a valid current entry and falling back to the launch query. It does not allow an empty-but-present launch options object to shadow a valid enter challenge.
 
 
+#### Cocos touch hit-test safety
+
+Modal actions are resolved before battlefield deployment. The Last Stand revive/continue buttons, three province-picker choices, pause button, result chest actions, and restart action each use a dedicated finite-coordinate hitbox matched to the rendered button bounds. Taps outside visible province choices do not coerce to the nearest option; the gap between optional chest actions is inert. These hit-test helpers are independent of Cocos and covered by unit tests.
+
 #### Rewarded ad callback isolation
 
 WeChat `RewardedVideoAd` close/error callbacks do not carry a request identifier. The manager therefore associates each callback listener with the current ad-object generation. An ad instance that times out, errors or is manually reset while active is quarantined for the remainder of the configured session; its late callbacks cannot resolve a later placement. Reconfiguration invalidates callbacks from the old generation, and an old request's `finally` block cannot clear a newer request's busy state.
