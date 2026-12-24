@@ -34,6 +34,16 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 
 These are deterministic first-pass AI rules. They are tactical preferences, not hard taunts or pathfinding; future balance work should test whether they create meaningful counterplay without making the enemy behaviour feel unfair.
 
+### First-pass damage counters
+
+- Melee: +15% damage against Scout/Raider.
+- Ranged and support: +20% damage against Brute/Elite.
+- Defensive buildings: +25% damage against Siege.
+- Meteor Fall uses its listed spell damage without a role bonus.
+- Splash secondary hits use 45% of the adjusted primary damage. Projectile events retain the attacker's role to resolve the correct counter after travel time.
+
+These are starting balance values and should be adjusted using playtest results.
+
 ## Cocos scene and prefab wiring
 
 Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The immutable grass/river/bridge arena is cached in its own Graphics node at scene load; only the foreground battle/UI layer is cleared and redrawn each frame. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations:
