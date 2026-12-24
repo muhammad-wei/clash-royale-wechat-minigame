@@ -1760,6 +1760,37 @@ test('challenge sharing invokes WeChat share but does not verify a group share',
 });
 
 
+test('rewarded ad configuration is idempotent for the same WeChat singleton', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  let createCalls = 0;
+  let closeRegistrations = 0;
+  let errorRegistrations = 0;
+  let showCalls = 0;
+  const fakeAd = {
+    async load() {},
+    async show() {
+      showCalls++;
+      closeHandler?.({ isEnded: true });
+    },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeRegistrations++;
+      closeHandler = callback;
+    },
+    onError() { errorRegistrations++; },
+  };
+  const wxApi = { createRewardedVideoAd: () => { createCalls++; return fakeAd; } };
+  const ads = AdManager.instance;
+  ads.configure({ wxApi, storage, adUnitId: 'test-idempotent-ad' });
+  assert.deepEqual(await ads.showRewarded('overdrive-elixir'), { status: 'completed', source: 'ad' });
+  ads.configure({ wxApi, storage, adUnitId: 'test-idempotent-ad' });
+  assert.deepEqual(await ads.showRewarded('post-match-chest'), { status: 'completed', source: 'ad' });
+  assert.equal(createCalls, 1);
+  assert.equal(closeRegistrations, 1);
+  assert.equal(errorRegistrations, 1);
+  assert.equal(showCalls, 2);
+});
+
 test('rewarded ad errors quarantine late callbacks from future reward requests', async () => {
   const storage = createMemoryStorage();
   let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;

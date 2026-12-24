@@ -296,3 +296,8 @@ Last Stand buttons and province picker buttons use dedicated engine-independent 
 ### Rewarded ad error isolation
 
 AdManager binds native callbacks to a specific ad-object generation. Timeout/error/reset quarantines that object for the current configuration because native close events contain no request identifier. Stale callbacks are ignored, and an older request cannot clear the busy flag of a newer request after reconfiguration.
+
+
+#### WeChat rewarded-video singleton setup
+
+`AdManager.configure()` is idempotent when called again with the same WeChat API object and Ad Unit ID. It preserves the existing rewarded-video instance, its one-time `onClose` / `onError` subscriptions, and a quarantined state after native failure. Only a genuinely different API object or placement invalidates that configuration generation.

@@ -258,3 +258,8 @@ Modal actions are resolved before battlefield deployment. The Last Stand revive/
 #### Rewarded ad callback isolation
 
 WeChat `RewardedVideoAd` close/error callbacks do not carry a request identifier. The manager therefore associates each callback listener with the current ad-object generation. An ad instance that times out, errors or is manually reset while active is quarantined for the remainder of the configured session; its late callbacks cannot resolve a later placement. Reconfiguration invalidates callbacks from the old generation, and an old request's `finally` block cannot clear a newer request's busy state.
+
+
+#### WeChat rewarded-video singleton setup
+
+`AdManager.configure()` is idempotent when called again with the same WeChat API object and Ad Unit ID. It preserves the existing rewarded-video instance, its one-time `onClose` / `onError` subscriptions, and a quarantined state after native failure. Only a genuinely different API object or placement invalidates that configuration generation.

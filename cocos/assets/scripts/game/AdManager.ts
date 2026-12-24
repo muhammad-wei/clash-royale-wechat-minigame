@@ -90,10 +90,18 @@ export class AdManager {
     storage?: KeyValueStorage | null;
     adUnitId?: string;
   }): void {
-    this.wxApi = options.wxApi ?? null;
+    const nextApi = options.wxApi ?? null;
+    const nextAdUnitId = options.adUnitId || this.adUnitId;
     this.storage = options.storage ?? null;
-    if (options.adUnitId) this.adUnitId = options.adUnitId;
-    // Invalidate callbacks from any previously configured RewardedVideoAd instance.
+
+    // The WeChat rewarded-video API is a singleton. Repeated scene/configuration
+    // setup with the same API and placement must preserve the existing instance,
+    // its one-time event listeners, and any quarantine after a native failure.
+    if (nextApi === this.wxApi && nextAdUnitId === this.adUnitId) return;
+
+    // A genuinely different runtime/placement invalidates the prior generation.
+    this.wxApi = nextApi;
+    this.adUnitId = nextAdUnitId;
     this.adGeneration++;
     this.ad = null;
     this.adQuarantined = false;

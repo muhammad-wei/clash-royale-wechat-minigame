@@ -307,3 +307,6 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 
 - A rewarded-video instance that errors, times out or is reset while active is quarantined so late native callbacks cannot grant a later placement.
 - Reconfiguration invalidates prior listener generations; stale asynchronous cleanup cannot release a newer request's busy guard.
+
+
+WeChat rewarded-video setup is idempotent for the same API object and Ad Unit ID. The manager keeps its one ad instance and its single pair of event subscriptions across repeated scene initialization; a quarantined instance is not silently re-created during the same configuration.
