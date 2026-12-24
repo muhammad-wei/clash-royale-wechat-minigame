@@ -532,6 +532,148 @@ test('siege wave enemies retain their kind and use ranged combat', () => {
   assert.ok(battle.enemyUnits.some((unit) => unit.enemyKind === 'siege' && unit.role === 'ranged'));
 });
 
+test('ranged defenders prioritize siege threats over closer scouts', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('ranger', 'left'), true);
+  const ranger = battle.playerUnits[0];
+  assert.ok(ranger);
+
+  const scout = {
+    id: 9101,
+    side: 'enemy' as const,
+    lane: 'left' as const,
+    role: 'melee' as const,
+    enemyKind: 'scout' as const,
+    hp: 2000, maxHp: 2000, damage: 20, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.05, moveSpeed: 0,
+    progress: 0.8, isBuilding: false, isDead: false,
+  };
+  const siege = {
+    id: 9102,
+    side: 'enemy' as const,
+    lane: 'left' as const,
+    role: 'ranged' as const,
+    enemyKind: 'siege' as const,
+    hp: 2000, maxHp: 2000, damage: 20, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.05, moveSpeed: 0,
+    progress: 0.71, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(scout, siege);
+
+  let rangerTargetId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerUnitId === ranger.id) {
+      rangerTargetId = event.targetUnitId;
+    }
+  });
+  battle.update(1 / 60);
+
+  assert.equal(rangerTargetId, siege.id,
+    'ranged units should focus the highest-threat enemy that is inside their attack range');
+});
+
+test('defense towers prioritize siege threats over enemies closer to the tower', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+
+  const scout = {
+    id: 9201, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'scout' as const,
+    hp: 2000, maxHp: 2000, damage: 20, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.05, moveSpeed: 0,
+    progress: 0.96, isBuilding: false, isDead: false,
+  };
+  const siege = {
+    id: 9202, side: 'enemy' as const, lane: 'left' as const,
+    role: 'ranged' as const, enemyKind: 'siege' as const,
+    hp: 2000, maxHp: 2000, damage: 20, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.05, moveSpeed: 0,
+    progress: 0.8, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(scout, siege);
+
+  let princessTargetId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerTowerId === 'princess-left') {
+      princessTargetId = event.targetUnitId;
+    }
+  });
+  battle.update(1 / 60);
+
+  assert.equal(princessTargetId, siege.id,
+    'tower defenses should intercept siege enemies before lower-threat units');
+});
+
+test('shieldbearers draw ordinary enemy attacks away from nearby lighter units', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  assert.equal(battle.deployCard('shieldbearer', 'left'), true);
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  const shieldbearer = battle.playerUnits.find((unit) => unit.cardId === 'shieldbearer')!;
+  const squire = battle.playerUnits.find((unit) => unit.cardId === 'squire')!;
+  assert.ok(shieldbearer && squire);
+
+  const raider = {
+    id: 9301, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'raider' as const,
+    hp: 5000, maxHp: 5000, damage: 50, attackInterval: 1,
+    attackCooldown: 0, attackRange: 0.1, moveSpeed: 0,
+    progress: 0.9, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(raider);
+
+  let raiderTargetId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'combat-hit' && event.attackerSide === 'enemy'
+      && event.targetKind === 'unit') raiderTargetId = event.targetUnitId;
+  });
+  battle.update(1 / 60);
+
+  assert.notEqual(shieldbearer.id, squire.id);
+  assert.equal(raiderTargetId, shieldbearer.id,
+    'shieldbearer should act as the frontline aggro target when in range');
+});
+
+test('siege enemies prioritize defensive buildings over nearby infantry', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  assert.equal(battle.deployCard('ballista', 'left'), true);
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  const ballista = battle.playerUnits.find((unit) => unit.cardId === 'ballista')!;
+  const squire = battle.playerUnits.find((unit) => unit.cardId === 'squire')!;
+  assert.ok(ballista && squire && ballista.isBuilding);
+
+  const siege = {
+    id: 9401, side: 'enemy' as const, lane: 'left' as const,
+    role: 'ranged' as const, enemyKind: 'siege' as const,
+    hp: 5000, maxHp: 5000, damage: 35, attackInterval: 1,
+    attackCooldown: 0, attackRange: 0.2, moveSpeed: 0,
+    progress: 0.88, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(siege);
+
+  let siegeTargetId: number | undefined;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerUnitId === siege.id) {
+      siegeTargetId = event.targetUnitId;
+    }
+  });
+  battle.update(1 / 60);
+
+  assert.notEqual(ballista.id, squire.id);
+  assert.equal(siegeTargetId, ballista.id,
+    'siege enemies should focus defensive structures when they can reach them');
+});
+
 test('local provincial contribution board carries an explicit disclaimer', () => {
   const storage = createMemoryStorage();
   const board = new ProvinceLeaderboard(storage);
