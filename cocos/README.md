@@ -178,9 +178,14 @@ The first editor screenshot exposed overlapping per-unit name labels and oversiz
 
 ### Combat event-driven presentation
 
-The simulation now emits typed `combat-hit` events for melee attacks, ranged attacks, tower shots and lane spells. `BattleSceneController` turns those events into brief projectiles, slash flashes, spell rings and tower impact pulses. It also emits a `unit-died` event before removing a defeated unit, allowing the renderer to show a short team-colored death burst after the simulation entity is gone.
+The simulation uses distinct typed events for projectile launch, confirmed combat impact and unit death. Ranged units and towers now enqueue deterministic projectiles with a short fixed travel time; damage is applied only when the projectile reaches a still-valid target. If the target moves during flight, the renderer tracks its current lane position. If the target dies first, the projectile fizzles without applying damage. Melee attacks remain immediate, while lane spells resolve immediately with a dedicated area-impact effect.
 
-- Visual effects are time-limited and capped (48 hit effects, 24 death effects) to prevent unbounded accumulation during long sessions.
+`BattleSceneController` draws projectile trails/arrowheads, melee slash flashes, spell rings, confirmed impact pulses and short team-colored death bursts after defeated units are removed from the simulation.
+
+- Projectile travel and damage resolution run on the fixed 60 Hz simulation clock.
+- Pausing freezes both pending projectile resolution and its visual flight; resuming continues from the remaining travel time.
+- The queue is cleared at the end of a match and on tutorial completion. A Last Stand pause preserves unprocessed projectiles.
+- Visual effects are time-limited and capped (48 projectiles, 48 hit effects, 24 death effects) to prevent unbounded accumulation.
 - Subtle footstep/gait motion is visual-only; it does not alter the fixed-step simulation or gameplay positions.
 - Combat effects are driven by real simulation events, not by looping decorative animations.
 
