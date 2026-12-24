@@ -105,29 +105,236 @@ export class BattleSceneController extends Component {
     return { x: unit.lane === 'left' ? -158 : 158, y: 410 - unit.progress * 570 };
   }
 
+  private line(x1: number, y1: number, x2: number, y2: number, color: any, width = 2): void {
+    const g = this.graphics;
+    g.lineWidth = width;
+    g.strokeColor = color;
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+  }
+
+  private polygon(points: number[][], color: any): void {
+    const g = this.graphics;
+    if (points.length < 3) return;
+    g.fillColor = color;
+    g.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) g.lineTo(points[i][0], points[i][1]);
+    g.close();
+    g.fill();
+  }
+
+  private drawBackdrop(): void {
+    // Layered grassland, deliberately drawn in the runtime to avoid external art dependencies.
+    this.box(-375, -667, 750, 1334, new Color(18, 35, 42), 0);
+    this.box(-354, -330, 708, 820, new Color(33, 69, 59), 28);
+    this.box(-342, -318, 684, 796, new Color(69, 119, 83), 24);
+    this.box(-330, -306, 660, 772, new Color(79, 133, 91), 20);
+
+    // Two broad, readable deployment lanes.
+    for (const x of [-158, 158]) {
+      this.box(x - 39, -292, 78, 720, new Color(78, 91, 72), 22);
+      this.box(x - 33, -288, 66, 712, new Color(154, 139, 100), 20);
+      this.box(x - 25, -284, 50, 704, new Color(177, 158, 112), 18);
+      this.line(x, -276, x, -18, new Color(205, 190, 145), 2);
+      this.line(x, 82, x, 405, new Color(205, 190, 145), 2);
+    }
+
+    // River, banks and subtle water highlights.
+    this.box(-334, 8, 668, 72, new Color(48, 91, 91), 8);
+    this.box(-334, 14, 668, 58, new Color(54, 126, 145), 5);
+    this.box(-334, 11, 668, 5, new Color(128, 166, 135), 2);
+    this.box(-334, 70, 668, 6, new Color(128, 166, 135), 2);
+    for (let i = 0; i < 8; i++) {
+      const x = -292 + i * 82;
+      this.line(x, 28 + (i % 2) * 13, x + 28, 28 + (i % 2) * 13,
+        new Color(119, 178, 177), 2);
+    }
+
+    // Stone bridges sit above the water and visually connect both lane paths.
+    for (const x of [-158, 158]) {
+      this.box(x - 57, 4, 114, 72, new Color(62, 72, 68), 9);
+      this.box(x - 52, 8, 104, 64, new Color(174, 151, 111), 7);
+      this.box(x - 47, 12, 94, 56, new Color(196, 174, 133), 5);
+      for (let i = 0; i < 5; i++) {
+        this.box(x - 44 + i * 22, 15, 15, 50, new Color(177, 153, 115), 2);
+        this.line(x - 41 + i * 22, 18, x - 41 + i * 22, 61, new Color(214, 194, 153), 1);
+      }
+      this.box(x - 60, 0, 120, 7, new Color(92, 105, 94), 3);
+      this.box(x - 60, 73, 120, 7, new Color(92, 105, 94), 3);
+    }
+
+    // Grass tufts, small stones and shrubs; fixed positions keep every device deterministic.
+    const tufts = [
+      [-292, 340], [-270, 250], [-300, 160], [-286, 18], [-292, -105], [-286, -260],
+      [-224, 300], [-226, 150], [-225, -20], [-230, -260], [225, 300], [228, 145],
+      [230, -20], [226, -250], [292, 340], [288, 240], [292, 112], [295, -120], [290, -260],
+      [-90, 365], [72, 365], [-92, -285], [84, -285],
+    ];
+    for (const [x, y] of tufts) {
+      this.line(x - 5, y, x - 9, y + 9, new Color(145, 179, 105), 2);
+      this.line(x, y, x + 1, y + 12, new Color(173, 194, 118), 2);
+      this.line(x + 4, y, x + 9, y + 8, new Color(119, 160, 91), 2);
+      this.circle(x + 12, y - 2, 3, new Color(205, 184, 123));
+    }
+
+    // Enemy approach gate at the far end of the field (decorative, not a target).
+    this.box(-92, 390, 184, 32, new Color(66, 72, 61), 7);
+    this.box(-82, 395, 164, 24, new Color(116, 93, 67), 4);
+    this.box(-64, 398, 12, 20, new Color(75, 65, 53), 2);
+    this.box(52, 398, 12, 20, new Color(75, 65, 53), 2);
+    this.line(-92, 420, -92, 448, new Color(74, 59, 48), 5);
+    this.line(92, 420, 92, 448, new Color(74, 59, 48), 5);
+    this.polygon([[-94, 448], [-35, 448], [-35, 418]], new Color(181, 92, 72));
+    this.polygon([[94, 448], [35, 448], [35, 418]], new Color(181, 92, 72));
+
+    // Decorative field stones.
+    for (const [x, y] of [[-305, 205], [305, 205], [-300, -185], [300, -185], [-80, 95], [80, 95]]) {
+      this.box(x - 5, y - 3, 11, 7, new Color(130, 139, 111), 3);
+    }
+  }
+
   private drawUnit(unit: CombatUnit, used: Set<string>): void {
     const { x, y } = this.unitPosition(unit);
-    const color = unit.side === 'player' ? new Color(82, 185, 231) : new Color(231, 112, 88);
-    this.circle(x, y, unit.isBuilding ? 25 : 19, color);
-    this.circle(x, y + 4, unit.isBuilding ? 10 : 8, new Color(244, 238, 215));
-    this.drawHealthBar(x, y - 28, 48, unit.hp / unit.maxHp);
+    const friendly = unit.side === 'player';
+    const armor = friendly ? new Color(57, 137, 183) : new Color(181, 75, 65);
+    const trim = friendly ? new Color(163, 216, 224) : new Color(244, 171, 125);
+    const dark = friendly ? new Color(36, 76, 99) : new Color(92, 48, 48);
+
+    // Soft ground shadow and team-colored base ring.
+    this.circle(x, y - 8, unit.isBuilding ? 25 : 21, new Color(43, 65, 52));
+    this.circle(x, y - 5, unit.isBuilding ? 23 : 19, dark);
+    this.circle(x, y - 4, unit.isBuilding ? 19 : 15, armor);
+
+    if (unit.isBuilding || unit.role === 'building') {
+      this.box(x - 18, y - 15, 36, 28, dark, 7);
+      this.box(x - 14, y - 11, 28, 23, armor, 5);
+      this.box(x - 5, y + 2, 10, 25, new Color(75, 71, 61), 4);
+      this.box(x - 3, y + 15, 6, 15, trim, 2);
+    } else {
+      // Boots, tunic and helmet create a readable miniature fighter silhouette.
+      this.box(x - 10, y - 16, 7, 9, dark, 3);
+      this.box(x + 3, y - 16, 7, 9, dark, 3);
+      this.box(x - 12, y - 8, 24, 22, armor, 7);
+      this.box(x - 9, y - 3, 18, 5, trim, 2);
+      this.circle(x, y + 16, 9, new Color(224, 184, 137));
+      this.box(x - 11, y + 18, 22, 7, dark, 4);
+      this.box(x - 7, y + 19, 14, 4, trim, 2);
+
+      if (unit.role === 'ranged') {
+        // Bow and quiver.
+        this.line(x + 11, y - 7, x + 20, y + 10, new Color(111, 76, 48), 3);
+        this.line(x + 20, y + 10, x + 11, y + 20, new Color(111, 76, 48), 3);
+        this.line(x + 11, y - 7, x + 11, y + 20, new Color(224, 208, 175), 1);
+        this.line(x - 12, y + 8, x - 18, y + 24, new Color(119, 83, 53), 3);
+      } else {
+        // Shield and short sword.
+        this.circle(x - 15, y - 2, 8, new Color(190, 153, 91));
+        this.circle(x - 15, y - 2, 5, trim);
+        this.line(x + 10, y - 2, x + 22, y + 15, new Color(211, 216, 206), 4);
+        this.line(x + 7, y + 2, x + 15, y - 5, new Color(111, 76, 48), 3);
+      }
+
+      if (unit.role === 'support') {
+        this.circle(x, y + 16, 12, new Color(227, 205, 118));
+        this.circle(x, y + 16, 7, new Color(224, 184, 137));
+        this.line(x - 17, y + 20, x + 17, y + 20, new Color(242, 220, 154), 2);
+      }
+    }
+
+    this.drawHealthBar(x, y + 31, 48, unit.hp / unit.maxHp);
     const key = 'unit-' + unit.id;
-    this.label(key, unit.cardId ? (CARD_BY_ID.get(unit.cardId)?.name ?? '兵') : '敌兵', x, y - 49, 14);
+    this.label(key, unit.cardId ? (CARD_BY_ID.get(unit.cardId)?.name ?? '友军') : '敌军',
+      x, y - 41, 13, new Color(250, 244, 221), 120, 34);
     used.add(key);
   }
 
   private drawTower(tower: BattleTower, used: Set<string>): void {
     const x = tower.id === 'king' ? 0 : tower.id === 'princess-left' ? -158 : 158;
     const y = tower.id === 'king' ? -225 : -145;
-    const w = tower.id === 'king' ? 112 : 88;
-    const h = tower.id === 'king' ? 72 : 62;
-    this.box(x - w / 2, y, w, h, tower.alive ? new Color(180, 145, 93) : new Color(68, 65, 61), 12);
-    this.box(x - 8, y + h - 20, 16, 24, new Color(224, 201, 153), 4);
-    this.drawHealthBar(x, y - 14, w, tower.hp / tower.maxHp);
-    const name = tower.id === 'king' ? '主城' : tower.id === 'princess-left' ? '左塔' : '右塔';
+    const w = tower.id === 'king' ? 116 : 94;
+    const h = tower.id === 'king' ? 76 : 64;
+    const alive = tower.alive;
+    const stone = alive ? new Color(164, 153, 126) : new Color(83, 82, 75);
+    const shadow = new Color(44, 57, 52);
+    const roof = tower.id === 'king' ? new Color(89, 112, 119) : new Color(146, 81, 66);
+
+    this.circle(x, y - 4, w * 0.67, shadow);
+    this.box(x - w / 2, y, w, h, shadow, 12);
+    this.box(x - w / 2 + 4, y + 4, w - 8, h - 7, stone, 9);
+    this.box(x - w / 2 + 9, y + 12, w - 18, 8, alive ? new Color(190, 180, 149) : new Color(99, 96, 86), 3);
+
+    // Side buttresses and crenellated parapet.
+    for (const side of [-1, 1]) {
+      this.box(x + side * (w / 2 - 13) - 7, y + 6, 14, h - 2, alive ? new Color(133, 128, 111) : new Color(72, 72, 67), 4);
+      this.box(x + side * (w / 2 - 13) - 9, y + h - 2, 18, 17, stone, 3);
+    }
+    this.box(x - w * 0.31, y + h - 1, w * 0.62, 16, stone, 3);
+    for (let i = -2; i <= 2; i++) {
+      this.box(x + i * 15 - 5, y + h + 7, 10, 13, stone, 2);
+    }
+
+    // Central roof and arrow slit.
+    this.polygon([[x - 31, y + h + 14], [x + 31, y + h + 14], [x, y + h + (tower.id === 'king' ? 43 : 36)]], roof);
+    this.box(x - 4, y + 18, 8, 22, new Color(66, 75, 75), 3);
+    this.box(x - 2, y + 21, 4, 15, new Color(211, 196, 156), 1);
+    if (tower.id === 'king') {
+      this.box(x - 8, y + 3, 16, 30, new Color(101, 78, 59), 5);
+      this.box(x - 5, y + 5, 10, 23, new Color(58, 54, 47), 4);
+    }
+
+    // Small banner identifies the defended keep without using copyrighted imagery.
+    const flagX = x + 25;
+    const flagY = y + h + 28;
+    this.line(flagX, flagY - 7, flagX, flagY + 28, new Color(81, 69, 54), 3);
+    const flag = tower.id === 'king' ? new Color(216, 178, 91) : new Color(74, 143, 176);
+    this.polygon([[flagX + 1, flagY + 24], [flagX + 28, flagY + 18], [flagX + 1, flagY + 9]], flag);
+
+    this.drawHealthBar(x, y + h + 46, w, tower.hp / tower.maxHp);
+    const name = tower.id === 'king' ? '主城' : tower.id === 'princess-left' ? '左侧箭塔' : '右侧箭塔';
     const key = 'tower-' + tower.id;
-    this.label(key, name, x, y + 12, 18);
+    this.label(key, name, x, y + h / 2, tower.id === 'king' ? 17 : 15, new Color(255, 244, 220), 130, 34);
     used.add(key);
+  }
+
+  private drawCardPanel(cardId: string, index: number): void {
+    const card = CARD_BY_ID.get(cardId);
+    const x = -255 + index * 170;
+    const selected = this.selectedCard === cardId;
+    const rarityColor = card?.rarity === 'mythic' ? new Color(201, 134, 75)
+      : card?.rarity === 'epic' ? new Color(149, 116, 194)
+      : card?.rarity === 'rare' ? new Color(91, 159, 204)
+      : new Color(150, 174, 151);
+
+    this.box(x - 78, -568, 156, 120, selected ? new Color(242, 207, 117) : new Color(18, 30, 34), 15);
+    this.box(x - 73, -563, 146, 110, selected ? new Color(83, 111, 111) : new Color(52, 76, 73), 12);
+    this.box(x - 69, -559, 138, 5, rarityColor, 2);
+    this.circle(x + 1, -496, 25, new Color(28, 45, 46));
+    this.circle(x + 1, -496, 20, card?.kind === 'spell' ? new Color(151, 101, 157)
+      : card?.kind === 'building' ? new Color(151, 133, 91) : new Color(74, 131, 151));
+    if (card?.kind === 'building') {
+      this.box(x - 10, -508, 23, 23, new Color(205, 189, 147), 5);
+      this.box(x - 6, -501, 15, 16, new Color(94, 100, 87), 3);
+      this.line(x + 1, -493, x + 13, -480, new Color(219, 204, 169), 3);
+    } else if (card?.kind === 'spell') {
+      this.circle(x + 1, -496, 12, new Color(228, 192, 126));
+      this.line(x - 7, -507, x + 7, -484, new Color(255, 235, 178), 3);
+      this.line(x + 7, -507, x - 7, -484, new Color(255, 235, 178), 3);
+    } else {
+      this.circle(x + 1, -498, 10, new Color(224, 184, 137));
+      this.box(x - 12, -510, 26, 11, rarityColor, 4);
+      this.line(x + 11, -500, x + 19, -486, new Color(227, 218, 196), 3);
+    }
+
+    this.circle(x - 51, -535, 15, new Color(49, 112, 160));
+    this.circle(x - 51, -535, 11, new Color(99, 179, 217));
+    this.label('card-cost-' + index, String(card?.cost ?? '?'), x - 51, -535, 16,
+      new Color(255, 255, 246), 34, 30);
+    this.label('card-' + index, card?.name ?? cardId, x + 12, -535, 14,
+      new Color(250, 244, 221), 108, 32);
+    if (selected) {
+      this.polygon([[x - 10, -455], [x + 10, -455], [x, -443]], new Color(242, 207, 117));
+    }
   }
 
   private render(): void {
@@ -136,19 +343,7 @@ export class BattleSceneController extends Component {
     const used = new Set<string>();
     g.clear();
 
-    // Original clean tactical board palette.
-    this.box(-375, -667, 750, 1334, new Color(22, 43, 48), 0);
-    this.box(-345, -300, 690, 750, new Color(42, 88, 72), 24);
-    this.box(-325, -280, 650, 710, new Color(58, 112, 87), 20);
-    this.box(-8, -275, 16, 690, new Color(46, 91, 72), 0);
-    this.box(-325, 28, 650, 8, new Color(75, 133, 99), 0);
-
-    // Two bridges and lane markings.
-    for (const x of [-158, 158]) {
-      this.box(x - 58, 4, 116, 42, new Color(156, 121, 78), 8);
-      for (let i = 0; i < 5; i++) this.box(x - 48 + i * 24, 8, 12, 34, new Color(190, 155, 105), 2);
-      this.box(x - 3, -265, 6, 675, new Color(90, 146, 105), 2);
-    }
+    this.drawBackdrop();
 
     const snapshot = this.battle.getSnapshot();
     this.box(-340, 520, 680, 112, new Color(16, 30, 37), 20);
@@ -175,14 +370,11 @@ export class BattleSceneController extends Component {
 
     // Hand cards are live hit targets in the bottom tray.
     this.box(-340, -575, 680, 170, new Color(17, 31, 39), 20);
+    this.box(-330, -571, 660, 4, new Color(100, 132, 116), 2);
     snapshot.hand.forEach((cardId, index) => {
-      const card = CARD_BY_ID.get(cardId);
-      const x = -255 + index * 170;
-      const selected = this.selectedCard === cardId;
-      this.box(x - 75, -565, 150, 112,
-        selected ? new Color(84, 128, 154) : new Color(54, 72, 78), 14);
-      this.label('card-' + index, (card?.name ?? cardId) + '\n' + (card?.cost ?? '?') + ' 能量',
-        x, -520, 17, new Color(248, 239, 215), 146, 78); used.add('card-' + index);
+      this.drawCardPanel(cardId, index);
+      used.add('card-' + index);
+      used.add('card-cost-' + index);
     });
     if (snapshot.tacticalSlotCardId) {
       this.label('reserve', '战术槽：' + (CARD_BY_ID.get(snapshot.tacticalSlotCardId)?.name ?? '待命'),
