@@ -17,7 +17,7 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 | Module | Responsibility |
 |---|---|
 | BattleManager.ts | Simulation update, battle state, lanes, bridges, tower HP, energy, hand rotation, pause/resume, win/loss |
-| WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions |
+| WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions; siege enemies use ranged attacks and distinct enemy-kind identities |
 | AdManager.ts | Rewarded-video lifecycle, completion-only grants, one daily local fallback pass, optional share invocation |
 | RewardedBattleHooks.ts | Maps rewarded placements to revive, overdrive, Mythic hand replacement and chest multiplier |
 | DeckAndCardData.ts | Typed 12-card catalogue, 8-card baseline deck, Mythic options and JSON-schema-like validation contract |
