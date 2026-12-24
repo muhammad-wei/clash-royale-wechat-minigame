@@ -16,13 +16,13 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 
 | Module | Responsibility |
 |---|---|
-| BattleManager.ts | Fixed-step simulation, two-lane combat, tower HP, energy/hand cycle, unit squads, delayed projectile impacts, pause/resume, win/loss and timed status effects |
-| WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions; siege enemies use ranged attacks and distinct enemy-kind identities |
+| BattleManager.ts | Fixed-step simulation, two-lane combat, tower HP, energy/hand cycle, unit squads, delayed projectile impacts, pause/resume, win/loss, timed status effects and capped Field Medic healing |
+| WaveSpawner.ts | 45-second tutorial waves, Stage 2 warm-up/choke-point timing, deterministic province-seeded ghost factions and paired vanguard/support packets; siege enemies use ranged attacks |
 | AdManager.ts | Rewarded-video lifecycle, completion-only grants, one daily local fallback pass, optional share invocation |
 | RewardedBattleHooks.ts | Maps rewarded placements to revive, overdrive, Mythic hand replacement and chest multiplier |
-| DeckAndCardData.ts | Typed 12-card catalogue, 8-card baseline deck, unit-count squads, on-hit effects (including Frost Turret slow), Mythic options and JSON-schema-like validation contract |
+| DeckAndCardData.ts | Typed 12-card catalogue, 8-card baseline deck with Field Medic, unit-count squads, on-hit effects, support-heal stats, Mythic options and JSON-schema-like validation contract |
 | ProvinceLeaderboard.ts | Local device contribution points and clearly labelled simulated rival scores |
-| BattleTypes.ts | Shared state/event contracts for projectile launch, confirmed impact, unit death, slow status and the 2-bridge board |
+| BattleTypes.ts | Shared state/event contracts for projectile launch, confirmed impact, unit death, slow/heal status and the 2-bridge board |
 
 ### Tactical target priorities
 
