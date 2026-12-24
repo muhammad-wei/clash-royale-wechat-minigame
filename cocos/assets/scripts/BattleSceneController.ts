@@ -1441,22 +1441,22 @@ export class BattleSceneController extends Component {
     if (this.provinceBoardOpen && (snapshot.phase === 'intermission' || snapshot.phase === 'idle')) {
       const board = this.provinceBoard.getSnapshot(this.battle.provinceId);
       this.box(-360, -500, 720, 1000, new Color(6, 14, 18, 185), 22);
-      this.box(-280, 70, 560, 310, new Color(20, 37, 43), 22);
-      this.label('province-board-title', '阵营贡献榜 · 本机模拟', 0, 346, 25, new Color(245, 218, 165), 500, 40);
+      this.box(-280, 30, 560, 360, new Color(20, 37, 43), 22);
+      this.label('province-board-title', '阵营贡献榜 · 本机模拟', 0, 355, 25, new Color(245, 218, 165), 500, 40);
       used.add('province-board-title');
       board.entries.forEach((entry, index) => {
         const name = entry.isLocalPlayer ? '本设备' : '模拟对手 ' + (index + 1);
-        const y = 280 - index * 43;
+        const y = 290 - index * 45;
         this.label('province-board-row-' + index,
           (index + 1) + '　' + name + '　' + entry.points + ' 点', 0, y,
           17, entry.isLocalPlayer ? new Color(178, 231, 212) : new Color(221, 229, 213), 490, 32);
         used.add('province-board-row-' + index);
       });
-      this.label('province-board-disclaimer', '仅保存在本设备 · 不与其他玩家共享', 0, 137,
+      this.label('province-board-disclaimer', '仅保存在本设备 · 不与其他玩家共享', 0, 108,
         14, new Color(193, 205, 188), 490, 28);
       used.add('province-board-disclaimer');
-      this.box(-65, 78, 130, 40, new Color(73, 125, 102), 10);
-      this.label('province-board-close', '关闭', 0, 98, 17, new Color(250, 242, 218), 120, 28);
+      this.box(-65, 48, 130, 40, new Color(73, 125, 102), 10);
+      this.label('province-board-close', '关闭', 0, 68, 17, new Color(250, 242, 218), 120, 28);
       used.add('province-board-close');
     }
     if (!this.provinceBoardOpen && this.challengeNoticeRemaining > 0 && this.challengeNoticeText) {
@@ -1587,7 +1587,7 @@ export class BattleSceneController extends Component {
 
     if (phase === 'idle' || phase === 'intermission') {
       if (this.provinceBoardOpen) {
-        if (x >= -78 && x <= 78 && y >= 70 && y <= 126) this.provinceBoardOpen = false;
+        if (x >= -78 && x <= 78 && y >= 40 && y <= 96) this.provinceBoardOpen = false;
         return;
       }
       if (y >= -103 && y <= -7 && this.battle.tutorialCompleted
