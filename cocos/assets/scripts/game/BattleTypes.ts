@@ -7,6 +7,39 @@ export type EnemyKind = 'scout' | 'raider' | 'brute' | 'elite' | 'siege';
 
 export type TowerHealthStatus = 'stable' | 'warning' | 'critical' | 'destroyed';
 
+export interface BattleChallengeSeed {
+  provinceId: string;
+  daySeed: string;
+}
+
+const CHALLENGE_PROVINCES = new Set(['east-china', 'south-china', 'north-china']);
+
+function isValidChallengeDay(daySeed: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(daySeed)) return false;
+  const date = new Date(daySeed + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === daySeed;
+}
+
+/** Create a deterministic, share-safe ID for one province/day seed. */
+export function createBattleChallengeId(provinceId: string, daySeed: string): string | null {
+  if (!CHALLENGE_PROVINCES.has(provinceId) || !isValidChallengeDay(daySeed)) return null;
+  return provinceId + '|' + daySeed;
+}
+
+/** Parse a launch query without accepting arbitrary province IDs or malformed dates. */
+export function parseBattleChallengeId(value: unknown): BattleChallengeSeed | null {
+  if (typeof value !== 'string' || value.length > 96) return null;
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+  const parts = decoded.split('|');
+  if (parts.length !== 2 || !createBattleChallengeId(parts[0], parts[1])) return null;
+  return { provinceId: parts[0], daySeed: parts[1] };
+}
+
 /** Pause button hitbox with a small touch margin around the rendered control. */
 export function isPauseControlHit(x: number, y: number): boolean {
   return Number.isFinite(x) && Number.isFinite(y)

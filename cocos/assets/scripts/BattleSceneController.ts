@@ -3,10 +3,11 @@ import { AppLifecyclePause } from './game/AppLifecyclePause';
 import { AdManager } from './game/AdManager';
 import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
+import { ProvinceLeaderboard } from './game/ProvinceLeaderboard';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit } from './game/BattleTypes';
-import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
+import { createBattleChallengeId, getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId } from './game/BattleTypes';
+import type { BattleChallengeSeed, LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
 
@@ -77,6 +78,11 @@ interface TowerDamageVisualEffect {
 @ccclass('BattleSceneController')
 export class BattleSceneController extends Component {
   private battle!: BattleManager;
+  private provinceBoard!: ProvinceLeaderboard;
+  private pendingChallenge: BattleChallengeSeed | null = null;
+  private provinceBoardOpen = false;
+  private challengeNoticeText = '';
+  private challengeNoticeRemaining = 0;
   private readonly lifecyclePause = new AppLifecyclePause();
   private readonly rewardedHooks = new RewardedBattleHooks(AdManager.instance);
   private unsubscribeBattleEvents: (() => void) | null = null;
@@ -115,7 +121,9 @@ export class BattleSceneController extends Component {
       setItem: (key: string, value: string) => sys.localStorage.setItem(key, value),
     };
     this.battle = new BattleManager({ storage });
+    this.provinceBoard = new ProvinceLeaderboard(storage);
     const wxApi = (globalThis as unknown as { wx?: unknown }).wx;
+    this.pendingChallenge = this.readIncomingChallenge(wxApi);
     AdManager.instance.configure({ wxApi: wxApi as never, storage });
     this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
     this.node.getComponent(UITransform)!.setContentSize(750, 1334);
@@ -140,7 +148,10 @@ export class BattleSceneController extends Component {
     game.on(Game.EVENT_SHOW, this.handleAppShow, this);
 
     this.unsubscribeBattleEvents = this.battle.onEvent((event: BattleEvent) => {
-      if (event.type === 'province-selection-required') this.provincePicker = true;
+      if (event.type === 'province-selection-required') {
+        if (this.pendingChallenge) this.applyPendingChallenge();
+        else this.provincePicker = true;
+      }
       if (event.type === 'last-stand-offer') this.lastStandPrompt = true;
       if (event.type === 'projectile-launched') this.addProjectileEffect(event);
       if (event.type === 'combat-hit') this.addCombatEffect(event);
@@ -161,6 +172,9 @@ export class BattleSceneController extends Component {
         this.waveAlertRemaining = 2.6;
       }
       if (event.type === 'match-ended') {
+        const contribution = event.result.kind === 'victory' ? 3
+          : event.result.kind === 'draw' ? 2 : 1;
+        this.provinceBoard.addContribution(this.battle.provinceId, contribution);
         this.lastStandPrompt = false;
         this.selectedCard = null;
         this.selectedCardSource = 'hand';
@@ -174,6 +188,8 @@ export class BattleSceneController extends Component {
 
     if (!this.battle.tutorialCompleted) {
       this.battle.startTutorial();
+    } else if (this.pendingChallenge) {
+      this.applyPendingChallenge();
     } else if (this.battle.provinceId === 'unassigned') {
       this.provincePicker = true;
     }
@@ -186,6 +202,64 @@ export class BattleSceneController extends Component {
     game.off(Game.EVENT_SHOW, this.handleAppShow, this);
     this.unsubscribeBattleEvents?.();
     this.unsubscribeBattleEvents = null;
+  }
+
+  private readIncomingChallenge(wxApi: unknown): BattleChallengeSeed | null {
+    try {
+      const api = wxApi as {
+        getLaunchOptionsSync?: () => { query?: Record<string, unknown> };
+        getEnterOptionsSync?: () => { query?: Record<string, unknown> };
+      } | null;
+      const launch = api?.getLaunchOptionsSync?.() ?? api?.getEnterOptionsSync?.();
+      return parseBattleChallengeId(launch?.query?.challengeId);
+    } catch {
+      return null;
+    }
+  }
+
+  private applyPendingChallenge(): void {
+    if (!this.pendingChallenge) return;
+    this.battle.selectProvince(this.pendingChallenge.provinceId);
+    this.provincePicker = false;
+    this.challengeNoticeText = '好友挑战已载入 · ' + this.pendingChallenge.daySeed;
+    this.challengeNoticeRemaining = 5;
+  }
+
+  private localChallengeDay(): string {
+    const date = new Date();
+    return date.getFullYear() + '-'
+      + String(date.getMonth() + 1).padStart(2, '0') + '-'
+      + String(date.getDate()).padStart(2, '0');
+  }
+
+  private startDefenseRunFromMenu(): void {
+    const challenge = this.pendingChallenge;
+    if (challenge) {
+      this.battle.startDefenseRun(challenge.provinceId, challenge.daySeed);
+      this.pendingChallenge = null;
+      this.challengeNoticeText = '本场使用好友挑战种子';
+      this.challengeNoticeRemaining = 3;
+      return;
+    }
+    this.battle.startDefenseRun();
+  }
+
+  private shareCurrentChallenge(): void {
+    const provinceId = this.battle.provinceId;
+    const daySeed = this.pendingChallenge?.daySeed ?? this.localChallengeDay();
+    const challengeId = createBattleChallengeId(provinceId, daySeed);
+    if (!challengeId) {
+      this.rewardFeedbackText = '当前阵营暂不支持挑战分享';
+      this.rewardFeedbackRemaining = 2.6;
+      return;
+    }
+    const provinceName = provinceId === 'east-china' ? '华东'
+      : provinceId === 'south-china' ? '华南' : '华北';
+    const shared = this.rewardedHooks.shareChallenge(
+      challengeId, '一起守护' + provinceName + ' · Clash Kingdom',
+    );
+    this.rewardFeedbackText = shared ? '已打开好友挑战分享' : '当前环境暂不支持分享';
+    this.rewardFeedbackRemaining = 2.6;
   }
 
   private handleAppHide(): void {
@@ -212,6 +286,8 @@ export class BattleSceneController extends Component {
     if (this.waveAlertRemaining === 0) this.waveAlertText = '';
     this.rewardFeedbackRemaining = Math.max(0, this.rewardFeedbackRemaining - visualDt);
     if (this.rewardFeedbackRemaining === 0) this.rewardFeedbackText = '';
+    this.challengeNoticeRemaining = Math.max(0, this.challengeNoticeRemaining - visualDt);
+    if (this.challengeNoticeRemaining === 0) this.challengeNoticeText = '';
     this.deploymentFeedbackRemaining = Math.max(0, this.deploymentFeedbackRemaining - visualDt);
     if (this.deploymentFeedbackRemaining === 0) this.deploymentFeedbackText = '';
     for (const effect of this.projectileEffects) effect.elapsed += visualDt;
@@ -1327,8 +1403,42 @@ export class BattleSceneController extends Component {
 
     if ((snapshot.phase === 'intermission' || snapshot.phase === 'idle') && !this.provincePicker
       && this.battle.provinceId !== 'unassigned') {
+      this.box(-320, -95, 145, 72, new Color(48, 82, 87), 12);
+      this.label('province-board-open', '本机贡献榜', -247, -58, 16, new Color(229, 242, 222), 140, 34);
+      used.add('province-board-open');
       this.box(-155, -95, 310, 72, new Color(73, 125, 102), 14);
       this.label('start-run', '开始防守', 0, -58, 23, new Color(255, 239, 207)); used.add('start-run');
+      this.box(175, -95, 145, 72, new Color(63, 96, 126), 12);
+      this.label('challenge-share', '邀请好友', 247, -58, 17, new Color(231, 242, 255), 140, 34);
+      used.add('challenge-share');
+    }
+
+    if (this.provinceBoardOpen && (snapshot.phase === 'intermission' || snapshot.phase === 'idle')) {
+      const board = this.provinceBoard.getSnapshot(this.battle.provinceId);
+      this.box(-360, -500, 720, 1000, new Color(6, 14, 18, 185), 22);
+      this.box(-280, 70, 560, 310, new Color(20, 37, 43), 22);
+      this.label('province-board-title', '阵营贡献榜 · 本机模拟', 0, 346, 25, new Color(245, 218, 165), 500, 40);
+      used.add('province-board-title');
+      board.entries.forEach((entry, index) => {
+        const name = entry.isLocalPlayer ? '本设备' : '模拟对手 ' + (index + 1);
+        const y = 286 - index * 42;
+        this.label('province-board-row-' + index,
+          (index + 1) + '　' + name + '　' + entry.points + ' 点', 0, y,
+          17, entry.isLocalPlayer ? new Color(178, 231, 212) : new Color(221, 229, 213), 490, 32);
+        used.add('province-board-row-' + index);
+      });
+      this.label('province-board-disclaimer', '仅保存在本设备 · 不与其他玩家共享', 0, 151,
+        14, new Color(193, 205, 188), 490, 28);
+      used.add('province-board-disclaimer');
+      this.box(-65, 91, 130, 42, new Color(73, 125, 102), 10);
+      this.label('province-board-close', '关闭', 0, 112, 17, new Color(250, 242, 218), 120, 28);
+      used.add('province-board-close');
+    }
+    if (this.challengeNoticeRemaining > 0 && this.challengeNoticeText) {
+      this.box(-240, 200, 480, 42, new Color(27, 52, 59, 238), 10);
+      this.label('challenge-notice', this.challengeNoticeText, 0, 221,
+        15, new Color(219, 241, 231), 455, 30);
+      used.add('challenge-notice');
     }
 
     if (snapshot.phase === 'paused' && !this.lastStandPrompt) {
@@ -1451,8 +1561,17 @@ export class BattleSceneController extends Component {
     }
 
     if (phase === 'idle' || phase === 'intermission') {
-      if (y >= -105 && y <= -15 && this.battle.tutorialCompleted
-        && this.battle.provinceId !== 'unassigned') this.battle.startDefenseRun();
+      if (this.provinceBoardOpen) {
+        if (x >= -78 && x <= 78 && y >= 83 && y <= 151) this.provinceBoardOpen = false;
+        return;
+      }
+      if (y >= -103 && y <= -7 && this.battle.tutorialCompleted
+        && this.battle.provinceId !== 'unassigned') {
+        if (x >= -328 && x <= -167) this.provinceBoardOpen = true;
+        else if (x >= 167 && x <= 328) this.shareCurrentChallenge();
+        else if (x >= -163 && x <= 163) this.startDefenseRunFromMenu();
+        this.render();
+      }
       return;
     }
 

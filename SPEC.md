@@ -284,3 +284,10 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 
 - Only the visible base chest, optional triple-reward chest and restart buttons accept taps.
 - Empty gaps between chest actions and decorative result-panel areas are inert; a stray tap must never initiate a rewarded-video request.
+
+
+### Local province board and challenge entry
+
+- The post-tutorial intermission exposes a device-local contribution board with simulated rivals and a visible non-shared disclaimer.
+- Completed runs add local contribution points: victory 3, draw 2, defeat 1.
+- The optional share control creates a province/day challenge ID. Incoming valid challenge IDs select the same supported province and day seed, so both devices generate the same deterministic ghost roster. Invalid IDs are ignored and sharing never grants a reward.

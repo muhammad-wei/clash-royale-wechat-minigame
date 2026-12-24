@@ -276,3 +276,8 @@ The pause button is resolved before selected-card lane deployment. Its hitbox fo
 ### Result-screen hit testing
 
 Result actions use a pure button hit-test helper aligned to the rendered chest and restart controls. The empty gap between base and triple reward buttons, and decorative portions of the result panel, do not trigger either action. Boundary and invalid-coordinate cases are regression-tested.
+
+
+### Intermission province board and challenge sharing
+
+The live Cocos scene now integrates ProvinceLeaderboard: run results add local contribution points and the intermission menu can open a board that labels all rival entries as simulated and explicitly says scores are not shared. The adjacent share action is optional and user-initiated. Its challenge ID contains an allow-listed province and validated calendar day; a recipient's supported WeChat launch/enter query is parsed and applied to the next defense run so both players use the same deterministic province/day seed. Invalid challenge values are ignored.

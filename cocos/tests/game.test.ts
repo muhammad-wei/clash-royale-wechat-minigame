@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit } from '../assets/scripts/game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, createBattleChallengeId, getLaneThreatSummary, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -25,6 +25,22 @@ function completeTutorial(battle: BattleManager): void {
   battle.startTutorial();
   for (let step = 0; step < 500; step++) battle.update(0.1);
 }
+
+test('challenge IDs round-trip valid province/day seeds and reject malformed input', () => {
+  const id = createBattleChallengeId('east-china', '2026-12-24');
+  assert.equal(id, 'east-china|2026-12-24');
+  assert.deepEqual(parseBattleChallengeId(id), { provinceId: 'east-china', daySeed: '2026-12-24' });
+  assert.deepEqual(parseBattleChallengeId('east-china%7C2026-12-24'), {
+    provinceId: 'east-china', daySeed: '2026-12-24',
+  });
+  assert.equal(createBattleChallengeId('unknown-region', '2026-12-24'), null);
+  assert.equal(createBattleChallengeId('east-china', '2026-13-40'), null);
+  assert.equal(parseBattleChallengeId('east-china|2026-99-99'), null);
+  assert.equal(parseBattleChallengeId('unknown-region|2026-12-24'), null);
+  assert.equal(parseBattleChallengeId('east-china|2026-12-24|extra'), null);
+  assert.equal(parseBattleChallengeId({ challengeId: id }), null);
+  assert.equal(parseBattleChallengeId('x'.repeat(100)), null);
+});
 
 test('result screen only activates the visible chest and restart controls', () => {
   assert.equal(getResultTouchAction(-275, -65), 'claim-base');
