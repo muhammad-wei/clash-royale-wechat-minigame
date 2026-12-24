@@ -6,7 +6,7 @@
  * scene/controller. No Supercell assets, names, or artwork are used.
  */
 
-import type { LaneId } from './BattleTypes';
+import type { CombatHitEffect, LaneId } from './BattleTypes';
 
 export type CardKind = 'unit' | 'building' | 'spell';
 export type CardRarity = 'common' | 'rare' | 'epic' | 'mythic';
@@ -39,6 +39,7 @@ export interface CardDefinition {
   prefabKey: string;
   /** Number of independently targetable bodies created by this card. */
   unitCount?: number;
+  onHitEffect?: CombatHitEffect;
   stats?: UnitCardStats;
   effect?: SpellEffect;
   unlockAt: 'starter' | 'progression' | 'mythic-event';
@@ -60,6 +61,16 @@ export const CARD_DATA_JSON_SCHEMA = {
     description: { type: 'string' },
     prefabKey: { type: 'string' },
     unitCount: { type: 'integer', minimum: 1, maximum: 5 },
+    onHitEffect: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind', 'durationSeconds', 'speedMultiplier'],
+      properties: {
+        kind: { const: 'slow' },
+        durationSeconds: { type: 'number', exclusiveMinimum: 0, maximum: 10 },
+        speedMultiplier: { type: 'number', minimum: 0.1, maximum: 0.95 },
+      },
+    },
     unlockAt: { enum: ['starter', 'progression', 'mythic-event'] },
     stats: {
       type: 'object',
@@ -211,9 +222,10 @@ export const CARD_DATA: readonly CardDefinition[] = [
     cost: 5,
     kind: 'building',
     rarity: 'epic',
-    description: 'Stationary lane control structure.',
+    description: 'Stationary lane-control structure that slows enemies on impact.',
     prefabKey: 'building-frost-turret',
     unlockAt: 'progression',
+    onHitEffect: { kind: 'slow', durationSeconds: 1.8, speedMultiplier: 0.55 },
     stats: { hp: 760, damage: 92, attackInterval: 1.2, attackRange: 0.27, moveSpeed: 0, role: 'building' },
   },
   {
