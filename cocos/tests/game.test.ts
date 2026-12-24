@@ -136,8 +136,13 @@ test('ranged attacks launch first and apply damage only when the projectile arri
   assert.equal(projectileLaunches, 1);
   assert.equal(target.hp, 1200, 'target must not take ranged damage before travel time elapses');
 
+  battle.pause();
   for (let frame = 0; frame < 20; frame++) battle.update(1 / 60);
-  assert.ok(target.hp < 1200, 'ranged damage should apply after projectile travel time');
+  assert.equal(target.hp, 1200, 'pending projectile damage must remain frozen while the battle is paused');
+
+  battle.resume();
+  for (let frame = 0; frame < 20; frame++) battle.update(1 / 60);
+  assert.ok(target.hp < 1200, 'ranged damage should apply after the remaining projectile travel time');
 });
 
 test('unit death emits one final visual event before the unit is removed', () => {
