@@ -1,6 +1,6 @@
 # Cocos Creator / TypeScript implementation
 
-This folder is the new runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness until the Cocos port has passed device testing; it is not the production runtime for this architecture.
+This folder is the new runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness until the Cocos port has passed device testing; it is not the production runtime for this architecture. The current Cocos scene controller renders an original, asset-free 2D vector battlefield (terrain, river, bridges, castle towers, unit silhouettes and card panels) so the playable scene does not depend on unfinished external art assets.
 
 ## Recommended project setup
 
@@ -26,7 +26,7 @@ Cocos Creator's WeChat workflow generates the platform package and configuration
 
 ## Cocos scene and prefab wiring
 
-Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. Suggested prefab keys:
+Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations:
 
 - bridge-left, bridge-right
 - tower-princess-left, tower-princess-right, tower-king
