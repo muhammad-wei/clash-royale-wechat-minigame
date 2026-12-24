@@ -711,6 +711,111 @@ test('siege enemies prioritize defensive buildings over nearby infantry', () => 
     'siege enemies should focus defensive structures when they can reach them');
 });
 
+test('melee units deal bonus damage to light scouts and raiders', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.hand[0] = 'squire';
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  const target = {
+    id: 9501, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'scout' as const,
+    hp: 2000, maxHp: 2000, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.85, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(target);
+  battle.update(1 / 60);
+
+  assert.equal(target.hp, 1879,
+    'Squire should deal 105 base damage with a 15% light-unit matchup bonus (rounded to 121)');
+});
+
+test('ranged units deal bonus damage to heavy brutes and elites after projectile impact', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.hand[0] = 'ranger';
+  assert.equal(battle.deployCard('ranger', 'left'), true);
+
+  const ranger = battle.playerUnits[0]!;
+  const target = {
+    id: 9502, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'brute' as const,
+    hp: 2000, maxHp: 2000, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.7, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  let launchCount = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerUnitId === ranger.id
+      && event.targetUnitId === target.id) launchCount++;
+  });
+  battle.update(1 / 60);
+  assert.equal(launchCount, 1);
+  assert.equal(target.hp, 2000, 'ranged damage must wait for projectile travel time');
+
+  for (let frame = 0; frame < 12; frame++) battle.update(1 / 60);
+  assert.equal(target.hp, 1930,
+    'Ranger should deal 58 base damage with a 20% heavy-unit matchup bonus (rounded to 70)');
+});
+
+test('defensive buildings deal bonus damage to siege enemies', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'ballista';
+  assert.equal(battle.deployCard('ballista', 'left'), true);
+
+  const ballista = battle.playerUnits.find((unit) => unit.cardId === 'ballista')!;
+  const target = {
+    id: 9503, side: 'enemy' as const, lane: 'left' as const,
+    role: 'ranged' as const, enemyKind: 'siege' as const,
+    hp: 2000, maxHp: 2000, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.68, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  let launchCount = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.attackerUnitId === ballista.id
+      && event.targetUnitId === target.id) launchCount++;
+  });
+  battle.update(1 / 60);
+  assert.equal(launchCount, 1);
+  assert.equal(target.hp, 2000);
+
+  for (let frame = 0; frame < 12; frame++) battle.update(1 / 60);
+  assert.equal(target.hp, 1819,
+    'Ballista should deal 145 base damage with a 25% anti-siege bonus (rounded to 181)');
+});
+
+test('meteor spell damage does not receive a unit-role counter bonus', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'meteor-fall';
+
+  const target = {
+    id: 9504, side: 'enemy' as const, lane: 'left' as const,
+    role: 'melee' as const, enemyKind: 'brute' as const,
+    hp: 2000, maxHp: 2000, damage: 10, attackInterval: 1,
+    attackCooldown: 99, attackRange: 0.04, moveSpeed: 0,
+    progress: 0.7, isBuilding: false, isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  assert.equal(battle.deployCard('meteor-fall', 'left'), true);
+  assert.equal(target.hp, 1460,
+    'Meteor Fall should retain its authored 540 damage rather than inherit ranged bonuses');
+});
+
 test('local provincial contribution board carries an explicit disclaimer', () => {
   const storage = createMemoryStorage();
   const board = new ProvinceLeaderboard(storage);
