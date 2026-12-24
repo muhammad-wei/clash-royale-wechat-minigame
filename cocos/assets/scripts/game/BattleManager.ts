@@ -29,6 +29,9 @@ interface PendingProjectile {
   id: number;
   lane: LaneId;
   attackerSide: 'player' | 'enemy';
+  attackerUnitId?: number;
+  attackerCardId?: string;
+  attackerEnemyKind?: CombatUnit['enemyKind'];
   fromProgress: number;
   toProgress: number;
   targetKind: 'unit' | 'tower';
@@ -484,6 +487,8 @@ export class BattleManager {
             this.launchProjectile({
               lane: unit.lane,
               attackerSide: 'player',
+              attackerUnitId: unit.id,
+              attackerCardId: unit.cardId,
               fromProgress: unit.progress,
               targetKind: 'unit',
               targetUnitId: target.id,
@@ -525,6 +530,8 @@ export class BattleManager {
             this.launchProjectile({
               lane: enemy.lane,
               attackerSide: 'enemy',
+              attackerUnitId: enemy.id,
+              attackerEnemyKind: enemy.enemyKind,
               fromProgress: enemy.progress,
               targetKind: 'unit',
               targetUnitId: defender.id,
@@ -556,6 +563,8 @@ export class BattleManager {
             this.launchProjectile({
               lane: enemy.lane,
               attackerSide: 'enemy',
+              attackerUnitId: enemy.id,
+              attackerEnemyKind: enemy.enemyKind,
               fromProgress: enemy.progress,
               toProgress: 1,
               targetKind: 'tower',
@@ -643,6 +652,9 @@ export class BattleManager {
       projectileId: pending.id,
       lane: pending.lane,
       attackerSide: pending.attackerSide,
+      attackerUnitId: pending.attackerUnitId,
+      attackerCardId: pending.attackerCardId,
+      attackerEnemyKind: pending.attackerEnemyKind,
       fromProgress: pending.fromProgress,
       toProgress: pending.toProgress,
       targetKind: pending.targetKind,
