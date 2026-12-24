@@ -44,6 +44,8 @@ These are deterministic first-pass AI rules. They are tactical preferences, not 
 
 These are starting balance values and should be adjusted using playtest results.
 
+Confirmed `combat-hit` events now also produce short floating damage numbers using the resolved post-counter damage. The controller keeps a bounded label pool and clears transient combat text/effects when the match ends; this avoids creating a new Cocos Label node for every hit.
+
 ## Cocos scene and prefab wiring
 
 Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The immutable grass/river/bridge arena is cached in its own Graphics node at scene load; only the foreground battle/UI layer is cleared and redrawn each frame. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations:
