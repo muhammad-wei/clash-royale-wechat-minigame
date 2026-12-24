@@ -55,9 +55,26 @@ test('challenge intake prefers a valid enter query and falls back to launch opti
     provinceId: 'south-china', daySeed: '2026-12-23',
   });
   assert.equal(resolveBattleChallengeSeed({}, {}), null);
-  assert.equal(resolveBattleChallengeSeed([], oldChallenge), {
+  assert.deepEqual(resolveBattleChallengeSeed([], oldChallenge), {
     provinceId: 'south-china', daySeed: '2026-12-23',
   });
+});
+
+test('the parsed friend challenge reproduces the same deterministic wave roster', () => {
+  const fromEnter = resolveBattleChallengeSeed(
+    { challengeId: 'north-china|2026-12-24' }, null,
+  )!;
+  const fromLaunch = resolveBattleChallengeSeed(
+    null, { challengeId: 'north-china%7C2026-12-24' },
+  )!;
+  const makeRoster = (challenge: { provinceId: string; daySeed: string }) => {
+    const spawner = new WaveSpawner();
+    const roster: unknown[] = [];
+    spawner.start('siege', challenge.provinceId, challenge.daySeed, 150);
+    spawner.update(150, (spawn) => roster.push({ ...spawn }));
+    return { faction: spawner.ghostFactionId, roster };
+  };
+  assert.deepEqual(makeRoster(fromEnter), makeRoster(fromLaunch));
 });
 
 test('result screen only activates the visible chest and restart controls', () => {
