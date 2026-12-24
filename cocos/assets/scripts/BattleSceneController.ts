@@ -5,7 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getTowerHealthStatus } from './game/BattleTypes';
+import { getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -1111,6 +1111,33 @@ export class BattleSceneController extends Component {
     }
   }
 
+  private drawLaneThreatIndicators(enemies: readonly CombatUnit[], used: Set<string>): void {
+    for (const lane of ['left', 'right'] as const) {
+      const summary = getLaneThreatSummary(enemies, lane);
+      const x = lane === 'left' ? -158 : 158;
+      const laneName = lane === 'left' ? '左路' : '右路';
+      const statusText = summary.status === 'critical' ? '危险'
+        : summary.status === 'warning' ? '注意' : '安全';
+      const countText = summary.enemyCount > 9 ? '9+' : String(summary.enemyCount);
+      const panelColor = summary.status === 'critical' ? new Color(91, 43, 39, 238)
+        : summary.status === 'warning' ? new Color(91, 72, 42, 238)
+        : new Color(35, 68, 57, 230);
+      const accent = summary.status === 'critical' ? new Color(255, 125, 103)
+        : summary.status === 'warning' ? new Color(255, 205, 119)
+        : new Color(143, 218, 165);
+      const textColor = summary.status === 'critical' ? new Color(255, 224, 210)
+        : summary.status === 'warning' ? new Color(255, 239, 205)
+        : new Color(216, 244, 220);
+
+      this.box(x - 70, 445, 140, 40, panelColor, 10);
+      this.circle(x - 53, 465, 5, accent);
+      const key = 'lane-pressure-' + lane;
+      this.label(key, laneName + ' · ' + statusText + ' · ' + countText,
+        x + 9, 465, 12, textColor, 116, 28);
+      used.add(key);
+    }
+  }
+
   private render(): void {
     if (!this.graphics || !this.battle) return;
     const g = this.graphics;
@@ -1136,6 +1163,9 @@ export class BattleSceneController extends Component {
       ? Math.max(0, 45 - Math.floor(snapshot.elapsedSeconds)) + 's'
       : Math.max(0, Math.ceil(snapshot.durationSeconds - snapshot.elapsedSeconds)) + 's',
       270, 465, 26, new Color(255, 224, 158)); used.add('timer');
+    if (snapshot.phase === 'tutorial' || snapshot.phase === 'battle' || snapshot.phase === 'paused') {
+      this.drawLaneThreatIndicators(snapshot.enemyUnits, used);
+    }
     this.label('energy', '能量 ' + Math.floor(snapshot.energy) + ' / ' + snapshot.energyCap,
       -245, -370, 20, new Color(157, 220, 255)); used.add('energy');
     this.box(-330, -398, 660, 10, new Color(31, 49, 54), 5);

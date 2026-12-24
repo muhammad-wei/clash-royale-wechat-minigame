@@ -194,6 +194,7 @@ Acceptance:
 - Selected cards show their energy requirement and left/right deployment instruction; rejected deployments display an actionable reason, and successful deployments are visibly confirmed.
 - Selected-card targeting visibly highlights both lanes, marks each lane's current eligibility, and previews the unit/building drop point or the spell's valid enemy target.
 - Tower health status thresholds are consistent and test-covered: stable above 55%, warning at or below 55%, critical at or below 30%, and destroyed at zero HP or when the tower is not alive. Damage produces a short impact pulse and low-health towers remain visually obvious.
+- The HUD compares left/right lane pressure using living enemy positions; safe/warning/critical thresholds are shared and test-covered, and defeated or invalid enemies never inflate pressure.
 - Tutorial guidance reflects the current step and deployment state rather than repeating one generic hint.
 - Each rewarded placement can grant at most once per run; skipped ads never grant the ad reward.
 - A no-fill technical fallback is limited to one per local day.

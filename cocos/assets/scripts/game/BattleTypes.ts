@@ -75,6 +75,37 @@ export interface CombatUnit {
   isDead: boolean;
 }
 
+export type LaneThreatStatus = 'safe' | 'warning' | 'critical';
+
+export interface LaneThreatSummary {
+  status: LaneThreatStatus;
+  enemyCount: number;
+  furthestProgress: number | null;
+}
+
+/**
+ * Summarizes pressure on one route using living enemy positions only.
+ * Progress runs from the enemy spawn edge (0) toward player defenses (1).
+ */
+export function getLaneThreatSummary(
+  enemies: readonly Pick<CombatUnit, 'lane' | 'progress' | 'isDead'>[],
+  lane: LaneId,
+): LaneThreatSummary {
+  const positions = enemies
+    .filter((enemy) => enemy.lane === lane && !enemy.isDead && Number.isFinite(enemy.progress))
+    .map((enemy) => Math.max(0, Math.min(1, enemy.progress)));
+  const furthestProgress = positions.length > 0 ? Math.max(...positions) : null;
+  const midPressureCount = positions.filter((progress) => progress >= 0.45).length;
+  const status: LaneThreatStatus = furthestProgress !== null
+    && (furthestProgress >= 0.82 || midPressureCount >= 4)
+    ? 'critical'
+    : furthestProgress !== null && (furthestProgress >= 0.55 || midPressureCount >= 2)
+      ? 'warning'
+      : 'safe';
+
+  return { status, enemyCount: positions.length, furthestProgress };
+}
+
 export interface EnemySpawn {
   id: string;
   wave: number;

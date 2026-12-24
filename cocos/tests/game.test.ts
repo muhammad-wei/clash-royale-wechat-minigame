@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
+import { getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -39,6 +39,44 @@ test('tower health status uses stable warning critical and destroyed thresholds'
   assert.equal(getTowerHealthStatus(Number.NaN, 1000, true), 'destroyed');
 });
 
+
+test('lane threat readout uses proximity and swarm pressure thresholds', () => {
+  const enemy = (lane: 'left' | 'right', progress: number, isDead = false) => ({
+    lane, progress, isDead,
+  });
+
+  assert.equal(getLaneThreatSummary([], 'left').status, 'safe');
+  assert.deepEqual(getLaneThreatSummary([enemy('left', 0.54)], 'left'), {
+    status: 'safe', enemyCount: 1, furthestProgress: 0.54,
+  });
+  assert.equal(getLaneThreatSummary([enemy('left', 0.55)], 'left').status, 'warning');
+  assert.equal(getLaneThreatSummary([enemy('left', 0.81)], 'left').status, 'warning');
+  assert.equal(getLaneThreatSummary([enemy('left', 0.82)], 'left').status, 'critical');
+  assert.equal(getLaneThreatSummary([
+    enemy('left', 0.45), enemy('left', 0.46),
+  ], 'left').status, 'warning');
+  assert.equal(getLaneThreatSummary([
+    enemy('left', 0.45), enemy('left', 0.46),
+    enemy('left', 0.47), enemy('left', 0.48),
+  ], 'left').status, 'critical');
+});
+
+test('lane threat readout ignores defeated, invalid and opposing-lane enemies', () => {
+  const summary = getLaneThreatSummary([
+    { lane: 'left' as const, progress: 0.99, isDead: true },
+    { lane: 'right' as const, progress: 0.97, isDead: false },
+    { lane: 'left' as const, progress: 0.2, isDead: false },
+    { lane: 'left' as const, progress: Number.NaN, isDead: false },
+  ], 'left');
+
+  assert.deepEqual(summary, {
+    status: 'safe', enemyCount: 1, furthestProgress: 0.2,
+  });
+  assert.equal(getLaneThreatSummary([
+    { lane: 'left' as const, progress: 1.4, isDead: false },
+    { lane: 'left' as const, progress: -0.5, isDead: false },
+  ], 'left').status, 'critical');
+});
 
 test('tutorial completes at 45 seconds and grants the starter chest only once', () => {
   const storage = createMemoryStorage();

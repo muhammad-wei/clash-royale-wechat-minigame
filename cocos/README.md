@@ -246,3 +246,8 @@ The repository's `cc-shim.d.ts` exists only so the engine-independent repository
 ### Replay state safety
 
 `startDefenseRun()` rejects calls while the battle is active, in tutorial, or paused. This prevents duplicate taps or scene callbacks from wiping a live match. A new run remains available from the result flow and resets towers, units, energy, hand/deck cursor, tactical slot, pending projectiles and one-per-run reward flags.
+
+
+### Live lane-pressure HUD
+
+The top HUD compares both routes in real time. Each route displays its living enemy count and a safe, warning or critical label based on normalized enemy progress: warning at 55% progress (or a two-enemy group at 45%), critical at 82% (or a four-enemy group at 45%). The readout ignores defeated/invalid units and evaluates lanes independently. It is a presentation-only summary and does not change combat decisions.
