@@ -82,6 +82,8 @@ Reach the first 1,000 genuine users, validate repeat play and organic distributi
 - A played card spends its cost once and draws one replacement.
 - Energy starts at 4, caps at 10, and regenerates at the configured baseline rate.
 - Card data defines cost, kind, rarity, prefab key, stats and/or spell effect.
+- **Field Medic:** a starter support card. It searches injured allies in the same lane and within its support range, heals the ally with the lowest health percentage first, and never restores more than the target's missing HP. If no ally needs healing, it fires a light ranged bolt at an enemy. Healing actions share the support unit's attack cadence.
+- The eight-card starter deck includes Field Medic so the healing system is available in the playable core. Bridge Runner moves to progression content.
 - Defensive structures are stationary. Spell cards resolve their lane effect once.
 - Mythic options are high-cost emergency cards and are not part of the normal starter deck.
 - The bonus tactical reserve slot beyond the normal four-card hand unlocks after surviving 90 seconds of Stage 2. It draws one extra card from the deck and refills when played. It is not gated by a forced or unverifiable group-share check.
