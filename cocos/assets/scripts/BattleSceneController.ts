@@ -46,6 +46,7 @@ interface CombatVisualEffect {
 
 interface DamageNumberVisualEffect {
   id: number;
+  kind: 'damage' | 'heal';
   lane: LaneId;
   attackerSide: 'player' | 'enemy';
   targetUnitId?: number;
@@ -115,6 +116,7 @@ export class BattleSceneController extends Component {
       if (event.type === 'last-stand-offer') this.lastStandPrompt = true;
       if (event.type === 'projectile-launched') this.addProjectileEffect(event);
       if (event.type === 'combat-hit') this.addCombatEffect(event);
+      if (event.type === 'unit-healed') this.addHealingEffect(event);
       if (event.type === 'unit-died') this.addDeathEffect(event);
       if (event.type === 'wave-spawned') {
         this.waveAlertText = event.elite ? '精英敌军来袭！' : '第 ' + event.wave + ' 波敌军来袭';
@@ -215,6 +217,7 @@ export class BattleSceneController extends Component {
     if (this.visualEffects.length > 48) this.visualEffects.splice(0, this.visualEffects.length - 48);
     this.damageNumbers.push({
       id: this.nextDamageNumberId++,
+      kind: 'damage',
       lane: event.lane,
       attackerSide: event.attackerSide,
       targetUnitId: event.targetUnitId,
@@ -225,6 +228,23 @@ export class BattleSceneController extends Component {
       duration: 0.68,
     });
     if (this.damageNumbers.length > 24) this.damageNumbers.splice(0, this.damageNumbers.length - 24);
+  }
+
+  private addHealingEffect(event: Extract<BattleEvent, { type: 'unit-healed' }>): void {
+    this.damageNumbers.push({
+      id: this.nextDamageNumberId++,
+      kind: 'heal',
+      lane: event.lane,
+      attackerSide: 'player',
+      targetUnitId: event.targetUnitId,
+      progress: event.progress,
+      damage: event.amount,
+      elapsed: 0,
+      duration: 0.82,
+    });
+    if (this.damageNumbers.length > 24) {
+      this.damageNumbers.splice(0, this.damageNumbers.length - 24);
+    }
   }
 
   private progressPoint(lane: LaneId, progress: number): { x: number; y: number } {
@@ -296,10 +316,11 @@ export class BattleSceneController extends Component {
 
   private drawDamageNumbers(used: Set<string>): void {
     const snapshot = this.battle.getSnapshot();
-    const poolSize = 16;
+    const poolSize = 24;
     for (const effect of this.damageNumbers) {
-      const targetUnits = effect.attackerSide === 'player'
-        ? snapshot.enemyUnits : snapshot.playerUnits;
+      const targetUnits = effect.kind === 'heal'
+        ? snapshot.playerUnits
+        : effect.attackerSide === 'player' ? snapshot.enemyUnits : snapshot.playerUnits;
       const target = effect.targetUnitId === undefined
         ? undefined : targetUnits.find((unit) => unit.id === effect.targetUnitId);
       const point = effect.targetTowerId
@@ -310,11 +331,14 @@ export class BattleSceneController extends Component {
       const progress = Math.max(0, Math.min(1, effect.elapsed / effect.duration));
       const rise = progress * 28;
       const sideOffset = ((effect.id % 3) - 1) * 13;
-      const color = effect.attackerSide === 'player'
-        ? (progress > 0.72 ? new Color(167, 217, 235) : new Color(236, 249, 255))
-        : (progress > 0.72 ? new Color(235, 167, 141) : new Color(255, 231, 216));
+      const color = effect.kind === 'heal'
+        ? (progress > 0.72 ? new Color(141, 202, 142) : new Color(195, 255, 185))
+        : effect.attackerSide === 'player'
+          ? (progress > 0.72 ? new Color(167, 217, 235) : new Color(236, 249, 255))
+          : (progress > 0.72 ? new Color(235, 167, 141) : new Color(255, 231, 216));
       const key = 'damage-pop-' + (effect.id % poolSize);
-      this.label(key, '-' + Math.round(effect.damage),
+      const numberText = (effect.kind === 'heal' ? '+' : '-') + Math.round(effect.damage);
+      this.label(key, numberText,
         point.x + sideOffset + 18, point.y + 24 + rise,
         18, color, 74, 32);
       used.add(key);
