@@ -184,12 +184,13 @@ export class BattleSceneController extends Component {
   }
 
   private drawProjectileEffects(): void {
+    const snapshot = this.battle.getSnapshot();
     for (const projectile of this.projectileEffects) {
       const start = projectile.attackerTowerId
         ? this.towerPoint(projectile.attackerTowerId)
         : this.progressPoint(projectile.lane, projectile.fromProgress);
       const targetUnits = projectile.attackerSide === 'player'
-        ? this.battle.getSnapshot().enemyUnits : this.battle.getSnapshot().playerUnits;
+        ? snapshot.enemyUnits : snapshot.playerUnits;
       const movingTarget = projectile.targetUnitId === undefined
         ? undefined : targetUnits.find((unit) => unit.id === projectile.targetUnitId);
       const end = projectile.targetTowerId
