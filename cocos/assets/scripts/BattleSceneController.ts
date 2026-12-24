@@ -174,6 +174,17 @@ export class BattleSceneController extends Component {
         const headY = start.y + (end.y - start.y) * progress;
         this.line(tailX, tailY, headX, headY, color, 4);
         this.circle(headX, headY, 4, impactColor);
+        const angle = Math.atan2(end.y - start.y, end.x - start.x);
+        const arrowLength = 7;
+        const arrowWidth = 4;
+        const backX = headX - Math.cos(angle) * arrowLength;
+        const backY = headY - Math.sin(angle) * arrowLength;
+        this.polygon([
+          [headX + Math.cos(angle) * 2, headY + Math.sin(angle) * 2],
+          [backX + Math.cos(angle + Math.PI / 2) * arrowWidth, backY + Math.sin(angle + Math.PI / 2) * arrowWidth],
+          [backX + Math.cos(angle - Math.PI / 2) * arrowWidth, backY + Math.sin(angle - Math.PI / 2) * arrowWidth],
+        ], impactColor);
+        if (progress < 0.12) this.ring(start.x, start.y, 5 + progress * 52, color, 2);
         if (progress > 0.78) this.ring(end.x, end.y, 6 + (progress - 0.78) * 28, impactColor, 2);
       } else if (effect.attackStyle === 'spell') {
         const radius = 10 + progress * 42;
@@ -383,7 +394,13 @@ export class BattleSceneController extends Component {
   }
 
   private drawUnit(unit: CombatUnit, used: Set<string>): void {
-    const { x, y } = this.unitPosition(unit);
+    const basePosition = this.unitPosition(unit);
+    const walking = unit.moveSpeed > 0.001 && !unit.isBuilding && unit.attackCooldown <= 0.05;
+    const gait = this.visualClock * 11 + unit.id * 1.73;
+    const step = walking ? Math.sin(gait) * 2.2 : 0;
+    const bob = walking ? Math.abs(Math.sin(gait)) * 2.2 : Math.sin(gait * 0.45) * 0.6;
+    const x = basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0);
+    const y = basePosition.y + bob;
     const friendly = unit.side === 'player';
     const armor = friendly ? new Color(57, 137, 183) : new Color(181, 75, 65);
     const trim = friendly ? new Color(163, 216, 224) : new Color(244, 171, 125);
@@ -408,8 +425,8 @@ export class BattleSceneController extends Component {
     } else {
       // Silhouette scale is tied to role/card identity, not text labels.
       const bodyHalfWidth = isTitan ? 16 : isShield ? 14 : 11;
-      this.box(x - 9, y - 16, 7, 9, dark, 3);
-      this.box(x + 2, y - 16, 7, 9, dark, 3);
+      this.box(x - 9 + step, y - 16, 7, 9, dark, 3);
+      this.box(x + 2 - step, y - 16, 7, 9, dark, 3);
       this.box(x - bodyHalfWidth, y - 8, bodyHalfWidth * 2, isTitan ? 27 : 22, armor, 7);
       this.box(x - bodyHalfWidth + 3, y - 3, bodyHalfWidth * 2 - 6, 5, trim, 2);
       this.circle(x, y + (isTitan ? 19 : 16), isTitan ? 12 : 9, new Color(224, 184, 137));
