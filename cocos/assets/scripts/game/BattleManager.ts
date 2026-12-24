@@ -405,7 +405,7 @@ export class BattleManager {
       for (const enemy of laneTargets) {
         if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
         enemy.hp -= card.effect.damage;
-        if (enemy.hp <= 0) enemy.isDead = true;
+        if (enemy.hp <= 0) this.markUnitDead(enemy);
       }
     } else if (card.stats) {
       const unit: CombatUnit = {
@@ -496,7 +496,7 @@ export class BattleManager {
             damage: enemy.damage,
           });
           defender.hp -= enemy.damage;
-          if (defender.hp <= 0) defender.isDead = true;
+          if (defender.hp <= 0) this.markUnitDead(defender);
         }
         continue;
       }
@@ -505,7 +505,7 @@ export class BattleManager {
       if (enemy.progress >= 0.97) {
         if (tutorial) {
           // Tutorial skirmish is scripted as a guaranteed clear.
-          enemy.isDead = true;
+          this.markUnitDead(enemy);
           continue;
         }
         const targetTower = this.getLaneTargetTower(enemy.lane);
@@ -578,11 +578,11 @@ export class BattleManager {
         if (nearby === target || nearby.isDead || nearby.lane !== target.lane) continue;
         if (Math.abs(nearby.progress - target.progress) <= splashRadius) {
           nearby.hp -= damage * 0.45;
-          if (nearby.hp <= 0) nearby.isDead = true;
+          if (nearby.hp <= 0) this.markUnitDead(nearby);
         }
       }
     }
-    if (target.hp <= 0) target.isDead = true;
+    if (target.hp <= 0) this.markUnitDead(target);
   }
 
   private getLaneTargetTower(lane: LaneId): BattleTower {
@@ -615,6 +615,19 @@ export class BattleManager {
       this.pause();
       this.emit({ type: 'last-stand-offer', kingHpRatio: tower.hp / tower.maxHp });
     }
+  }
+
+  private markUnitDead(unit: CombatUnit): void {
+    if (unit.isDead) return;
+    unit.isDead = true;
+    this.emit({
+      type: 'unit-died',
+      unitId: unit.id,
+      side: unit.side,
+      lane: unit.lane,
+      progress: unit.progress,
+      cardId: unit.cardId,
+    });
   }
 
   private removeDeadUnits(): void {
