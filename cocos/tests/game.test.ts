@@ -1807,17 +1807,45 @@ test('rewarded ad errors quarantine late callbacks from future reward requests',
     },
   };
   const ads = AdManager.instance;
-  ads.configure({ wxApi: { createRewardedVideoAd: () => fakeAd }, storage, adUnitId: 'test-ad-late-callback' });
+  const wxApi = { createRewardedVideoAd: () => { createCalls++; return fakeAd; } };
+  ads.configure({ wxApi, storage, adUnitId: 'test-ad-late-callback' });
 
   const firstRequest = ads.showRewarded('overdrive-elixir');
   errorHandler?.(new Error('video overlay failed'));
   assert.deepEqual(await firstRequest, { status: 'completed', source: 'daily-free-pass' });
 
-  // A delayed close event from the failed instance must not complete this new request.
+  // Same configuration must preserve quarantine; a delayed close event must not complete a new request.
+  ads.configure({ wxApi, storage, adUnitId: 'test-ad-late-callback' });
   const secondRequest = ads.showRewarded('post-match-chest');
   closeHandler?.({ isEnded: true });
   assert.deepEqual(await secondRequest, { status: 'unavailable', offerShareFallback: true });
   assert.equal(showCalls, 1, 'a quarantined ad object must never be shown again this session');
+  assert.equal(createCalls, 1, 'same-configuration setup must not recreate the native singleton');
+});
+
+test('resetting an in-flight rewarded request releases it and quarantines the ad', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  let showCalls = 0;
+  const fakeAd = {
+    async load() {},
+    async show() { showCalls++; },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  const wxApi = { createRewardedVideoAd: () => fakeAd };
+  const ads = AdManager.instance;
+  ads.configure({ wxApi, storage, adUnitId: 'test-ad-reset' });
+  const request = ads.showRewarded('overdrive-elixir');
+  await Promise.resolve();
+  ads.resetInFlightRequest();
+  assert.deepEqual(await request, { status: 'completed', source: 'daily-free-pass' });
+  const next = ads.showRewarded('post-match-chest');
+  closeHandler?.({ isEnded: true });
+  assert.deepEqual(await next, { status: 'unavailable', offerShareFallback: true });
+  assert.equal(showCalls, 1);
 });
 
 test('rewarded-video load failure falls back without blocking the run', async () => {

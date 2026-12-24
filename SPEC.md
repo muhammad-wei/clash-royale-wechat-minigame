@@ -310,3 +310,5 @@ A stage is complete only when its acceptance criteria pass, documentation is upd
 
 
 WeChat rewarded-video setup is idempotent for the same API object and Ad Unit ID. The manager keeps its one ad instance and its single pair of event subscriptions across repeated scene initialization; a quarantined instance is not silently re-created during the same configuration.
+
+- Explicit in-flight ad resets settle the waiting placement immediately through the technical-failure path instead of leaving it waiting for the 60-second timeout.

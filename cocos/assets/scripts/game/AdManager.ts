@@ -249,6 +249,9 @@ export class AdManager {
 
   /** Useful when the app returns from a backgrounded ad or page transition. */
   resetInFlightRequest(): void {
+    // Resolve the caller before invalidating its request token so it can leave
+    // the ad overlay flow immediately instead of waiting for the 60s timeout.
+    this.pendingClose?.({ status: 'error' });
     if (this.busy && this.ad) this.quarantineAd(this.ad, this.adGeneration);
     this.activeRequestId = ++this.requestSequence;
     this.pendingClose = null;
