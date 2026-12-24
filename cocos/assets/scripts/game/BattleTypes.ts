@@ -35,6 +35,7 @@ export interface CombatUnit {
   side: 'player' | 'enemy';
   lane: LaneId;
   role: 'melee' | 'ranged' | 'building' | 'support';
+  enemyKind?: EnemyKind;
   hp: number;
   maxHp: number;
   damage: number;
