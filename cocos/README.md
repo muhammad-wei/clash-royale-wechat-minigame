@@ -54,7 +54,7 @@ Confirmed `combat-hit` events now also produce short floating damage numbers usi
 
 ## Cocos scene and prefab wiring
 
-Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The immutable grass/river/bridge arena is cached in its own Graphics node at scene load; only the foreground battle/UI layer is cleared and redrawn each frame. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations:
+Create a portrait scene with a 2-lane board. The normalized battlefield model places one bridge at progress 0.5 in each lane. The current runtime controller draws a first-pass vector representation directly through Cocos Graphics. The immutable grass/river/bridge arena is cached in its own Graphics node at scene load; only the foreground battle/UI layer is cleared and redrawn each frame. The prefab keys below are the planned upgrade path for replacing selected vector silhouettes with production sprites and animations. Follow the staged art pipeline in SDD.md: approve a small style proof before bulk-producing assets, then bind final SpriteFrames/animations through these stable keys. Gameplay stats, collision and targeting stay in the simulation rather than in the art assets:
 
 - bridge-left, bridge-right
 - tower-princess-left, tower-princess-right, tower-king

@@ -189,6 +189,15 @@ The repository contains the TypeScript domain modules, not a finished Cocos scen
 
 Prefab art and animation are intentionally separate from the simulation. Placeholder art can use original simple shapes while balancing is underway.
 
+### 5.1 Clash Kingdom art pipeline
+
+1. **Playable blockout:** use vector silhouettes and temporary UI while combat rules and pacing are still changing.
+2. **Style proof:** before producing a full asset set, create a small original sample pack (one friendly unit, one enemy, one tower, one card face and one terrain slice) to lock the kingdom palette, perspective, silhouette language, export scale and visual-effects style.
+3. **Production asset pass:** after the sample is approved, create the remaining unit/building sprites, card illustrations, battlefield tiles, HUD elements and animation frames. Map them through Cocos Prefabs/SpriteFrames using stable prefab keys; do not place gameplay rules inside artwork or animation clips.
+4. **Integration and polish:** replace vector placeholders incrementally, keep collision/attack ranges and stats in the simulation, then tune animation timing, hit effects, audio, UI hierarchy and low-end-device performance.
+
+Changing the product brand must not rename the existing lane-strategy local-storage keys: they contain player tutorial, wallet, province and reward-fallback state from earlier builds. A storage-key migration needs an explicit copy-and-retire path, not a silent prefix change.
+
 ## 6. Balancing and analytics
 
 The first tuning values are hypotheses, not balanced production numbers. Track:

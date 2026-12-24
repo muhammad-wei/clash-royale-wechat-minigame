@@ -1,7 +1,7 @@
 {
-  "name": "lane-strategy-wechat-minigame",
+  "name": "clash-kingdom-wechat-minigame",
   "version": "0.2.0",
-  "description": "Offline-first two-lane tower defense card battler for WeChat Mini Game.",
+  "description": "Clash Kingdom — original offline-first two-lane kingdom defense card battler for WeChat Mini Game.",
   "private": true,
   "type": "module",
   "scripts": {
