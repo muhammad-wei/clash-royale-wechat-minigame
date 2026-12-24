@@ -1823,12 +1823,15 @@ test('rewarded ad errors quarantine late callbacks from future reward requests',
   assert.equal(createCalls, 1, 'same-configuration setup must not recreate the native singleton');
 });
 
-test('resetting an in-flight rewarded request releases it and quarantines the ad', async () => {
+test('resetting during rewarded load releases the request and prevents a late show', async () => {
   const storage = createMemoryStorage();
   let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  let completeLoad: (() => void) | null = null;
   let showCalls = 0;
   const fakeAd = {
-    async load() {},
+    load() {
+      return new Promise<void>((resolve) => { completeLoad = resolve; });
+    },
     async show() { showCalls++; },
     onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
       closeHandler = callback;
@@ -1839,13 +1842,15 @@ test('resetting an in-flight rewarded request releases it and quarantines the ad
   const ads = AdManager.instance;
   ads.configure({ wxApi, storage, adUnitId: 'test-ad-reset' });
   const request = ads.showRewarded('overdrive-elixir');
-  await Promise.resolve();
+  assert.ok(completeLoad, 'load must have started');
   ads.resetInFlightRequest();
   assert.deepEqual(await request, { status: 'completed', source: 'daily-free-pass' });
+  completeLoad?.();
+  await Promise.resolve();
+  assert.equal(showCalls, 0, 'a reset during load must prevent the later show() call');
   const next = ads.showRewarded('post-match-chest');
   closeHandler?.({ isEnded: true });
   assert.deepEqual(await next, { status: 'unavailable', offerShareFallback: true });
-  assert.equal(showCalls, 1);
 });
 
 test('rewarded-video load failure falls back without blocking the run', async () => {

@@ -265,3 +265,5 @@ WeChat `RewardedVideoAd` close/error callbacks do not carry a request identifier
 `AdManager.configure()` is idempotent when called again with the same WeChat API object and Ad Unit ID. It preserves the existing rewarded-video instance, its one-time `onClose` / `onError` subscriptions, and a quarantined state after native failure. Only a genuinely different API object or placement invalidates that configuration generation.
 
 A manual in-flight reset resolves the active close promise as an error before invalidating the request token, allowing its caller to leave the ad overlay path immediately. The active native ad object is quarantined so its later close event cannot affect a subsequent placement.
+
+The async reward flow revalidates its request ID, ad object and ad generation after `load()` resolves and before calling `show()`. If the app reset the request during loading, the stale continuation returns without displaying native UI.

@@ -303,3 +303,5 @@ AdManager binds native callbacks to a specific ad-object generation. Timeout/err
 `AdManager.configure()` is idempotent when called again with the same WeChat API object and Ad Unit ID. It preserves the existing rewarded-video instance, its one-time `onClose` / `onError` subscriptions, and a quarantined state after native failure. Only a genuinely different API object or placement invalidates that configuration generation.
 
 `resetInFlightRequest()` settles the current placement immediately via the non-ad fallback path, quarantines the active ad instance, and ignores any late native close callback. It does not leave the awaiting UI blocked until the hard timeout.
+
+The reward request is checked again after `load()` and before `show()`. A reset during loading cannot leave a late async continuation that opens the ad after the reward modal has been dismissed.

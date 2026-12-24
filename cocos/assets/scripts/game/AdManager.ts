@@ -136,6 +136,12 @@ export class AdManager {
       });
       const adFlow = (async () => {
         await currentAd.load();
+        // A reset/reconfiguration during load must not display an ad after the
+        // caller has already left the reward flow.
+        if (this.activeRequestId !== requestId || this.ad !== currentAd
+          || this.adGeneration !== adGeneration || this.adQuarantined) {
+          return { status: 'error' as const };
+        }
         await currentAd.show();
         return closeResult;
       })();
