@@ -312,6 +312,7 @@ export class BattleManager {
 
   private completeTutorial(): void {
     if (this.phase !== 'tutorial') return;
+    this.pendingProjectiles.length = 0;
     this.phase = 'intermission';
     this.tutorialCompleted = true;
     this.safeWrite('lane-strategy:tutorial-completed', '1');
@@ -643,7 +644,12 @@ export class BattleManager {
     if (this.pendingProjectiles.length === 0) return;
     const pending = this.pendingProjectiles;
     this.pendingProjectiles = [];
-    for (const projectile of pending) {
+    for (let index = 0; index < pending.length; index++) {
+      const projectile = pending[index];
+      if (this.phase === 'paused') {
+        this.pendingProjectiles.push(...pending.slice(index));
+        break;
+      }
       if (this.phase !== 'battle' && this.phase !== 'tutorial') break;
       projectile.remainingSeconds -= dt;
       if (projectile.remainingSeconds > 0) {
