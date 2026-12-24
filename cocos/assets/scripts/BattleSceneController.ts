@@ -5,6 +5,21 @@ import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/Battle
 
 const { ccclass } = _decorator;
 
+interface CombatVisualEffect {
+  id: number;
+  lane: LaneId;
+  attackerSide: 'player' | 'enemy';
+  attackStyle: 'melee' | 'projectile' | 'spell';
+  fromProgress: number;
+  toProgress: number;
+  targetKind: 'unit' | 'tower';
+  targetTowerId?: BattleTower['id'];
+  attackerTowerId?: BattleTower['id'];
+  elapsed: number;
+  duration: number;
+  damage: number;
+}
+
 /**
  * Runtime-generated playable battlefield. Attach to the scene Canvas node.
  * The scene is deliberately asset-free: all shapes are original vector primitives,
@@ -19,6 +34,9 @@ export class BattleSceneController extends Component {
   private provincePicker = false;
   private lastStandPrompt = false;
   private resultChestText = '';
+  private visualEffects: CombatVisualEffect[] = [];
+  private nextVisualEffectId = 1;
+  private visualClock = 0;
   private touchHandler = (event: any) => this.handleTouch(event);
 
   onLoad(): void {
@@ -38,6 +56,7 @@ export class BattleSceneController extends Component {
     this.battle.onEvent((event: BattleEvent) => {
       if (event.type === 'province-selection-required') this.provincePicker = true;
       if (event.type === 'last-stand-offer') this.lastStandPrompt = true;
+      if (event.type === 'combat-hit') this.addCombatEffect(event);
       if (event.type === 'match-ended') {
         this.lastStandPrompt = false;
         this.selectedCard = null;
@@ -58,7 +77,100 @@ export class BattleSceneController extends Component {
 
   update(dt: number): void {
     this.battle.update(dt);
+    const visualDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0;
+    this.visualClock += visualDt;
+    for (const effect of this.visualEffects) effect.elapsed += visualDt;
+    this.visualEffects = this.visualEffects.filter((effect) => effect.elapsed < effect.duration);
     this.render();
+  }
+
+  private addCombatEffect(event: Extract<BattleEvent, { type: 'combat-hit' }>): void {
+    const duration = event.attackStyle === 'projectile' ? 0.24
+      : event.attackStyle === 'spell' ? 0.42 : 0.2;
+    this.visualEffects.push({
+      id: this.nextVisualEffectId++,
+      lane: event.lane,
+      attackerSide: event.attackerSide,
+      attackStyle: event.attackStyle,
+      fromProgress: event.fromProgress,
+      toProgress: event.toProgress,
+      targetKind: event.targetKind,
+      targetTowerId: event.targetTowerId,
+      attackerTowerId: event.attackerTowerId,
+      elapsed: 0,
+      duration,
+      damage: event.damage,
+    });
+    if (this.visualEffects.length > 48) this.visualEffects.splice(0, this.visualEffects.length - 48);
+  }
+
+  private progressPoint(lane: LaneId, progress: number): { x: number; y: number } {
+    return {
+      x: lane === 'left' ? -158 : 158,
+      y: 410 - Math.max(0, Math.min(1, progress)) * 570,
+    };
+  }
+
+  private towerPoint(id: BattleTower['id']): { x: number; y: number } {
+    if (id === 'king') return { x: 0, y: -187 };
+    return { x: id === 'princess-left' ? -158 : 158, y: -113 };
+  }
+
+  private ring(x: number, y: number, radius: number, color: any, width = 2): void {
+    const g = this.graphics;
+    g.lineWidth = width;
+    g.strokeColor = color;
+    g.circle(x, y, radius);
+    g.stroke();
+  }
+
+  private drawCombatEffects(): void {
+    for (const effect of this.visualEffects) {
+      const start = effect.attackerTowerId
+        ? this.towerPoint(effect.attackerTowerId)
+        : this.progressPoint(effect.lane, effect.fromProgress);
+      const end = effect.targetTowerId
+        ? this.towerPoint(effect.targetTowerId)
+        : this.progressPoint(effect.lane, effect.toProgress);
+      const progress = Math.max(0, Math.min(1, effect.elapsed / effect.duration));
+      const color = effect.attackerSide === 'player'
+        ? new Color(140, 221, 255)
+        : new Color(255, 153, 121);
+      const impactColor = effect.attackerSide === 'player'
+        ? new Color(203, 241, 255)
+        : new Color(255, 203, 149);
+
+      if (effect.attackStyle === 'projectile') {
+        const trailProgress = Math.max(0, progress - 0.2);
+        const tailX = start.x + (end.x - start.x) * trailProgress;
+        const tailY = start.y + (end.y - start.y) * trailProgress;
+        const headX = start.x + (end.x - start.x) * progress;
+        const headY = start.y + (end.y - start.y) * progress;
+        this.line(tailX, tailY, headX, headY, color, 4);
+        this.circle(headX, headY, 4, impactColor);
+        if (progress > 0.78) this.ring(end.x, end.y, 6 + (progress - 0.78) * 28, impactColor, 2);
+      } else if (effect.attackStyle === 'spell') {
+        const radius = 10 + progress * 42;
+        this.ring(end.x, end.y, radius, color, 4);
+        this.ring(end.x, end.y, radius * 0.55, impactColor, 2);
+        for (let ray = 0; ray < 8; ray++) {
+          const angle = (Math.PI * 2 * ray) / 8;
+          const inner = radius * 0.65;
+          const outer = radius + 8;
+          this.line(end.x + Math.cos(angle) * inner, end.y + Math.sin(angle) * inner,
+            end.x + Math.cos(angle) * outer, end.y + Math.sin(angle) * outer, impactColor, 2);
+        }
+      } else {
+        const extent = 7 + progress * 10;
+        this.line(end.x - extent, end.y - extent, end.x + extent, end.y + extent, impactColor, 4);
+        this.line(end.x - extent, end.y + extent, end.x + extent, end.y - extent, color, 3);
+        this.circle(end.x, end.y, 4 + progress * 8, impactColor);
+      }
+
+      if (effect.targetKind === 'tower' && progress > 0.5) {
+        this.ring(end.x, end.y, 22 + (progress - 0.5) * 22, impactColor, 3);
+      }
+    }
   }
 
   private label(key: string, value: string, x: number, y: number, size = 24, color: any = new Color(245, 245, 238), width = 420, height = 54): void {
@@ -427,6 +539,7 @@ export class BattleSceneController extends Component {
     for (const tower of snapshot.towers) this.drawTower(tower, used);
     for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
     for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
+    this.drawCombatEffects();
 
     // Hand cards are live hit targets in the bottom tray.
     this.box(-340, -575, 680, 170, new Color(17, 31, 39), 20);
