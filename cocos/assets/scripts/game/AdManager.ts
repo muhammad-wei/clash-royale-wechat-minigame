@@ -109,11 +109,14 @@ export class AdManager {
     this.activeRequestId = requestId;
     this.busy = true;
     let ad: RewardedVideoAd | null = null;
+    let adGeneration = 0;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     try {
       ad = this.getAd();
       if (!ad) return this.resolveUnavailable();
+      adGeneration = this.adGeneration;
+      const currentAd = ad;
 
       const closeResult = new Promise<{ status: 'completed' | 'skipped' | 'error' }>((resolve) => {
         this.pendingClose = (result) => {
@@ -124,8 +127,8 @@ export class AdManager {
         timeoutId = setTimeout(() => resolve({ status: 'error' }), AD_CLOSE_TIMEOUT_MS);
       });
       const adFlow = (async () => {
-        await ad!.load();
-        await ad!.show();
+        await currentAd.load();
+        await currentAd.show();
         return closeResult;
       })();
 
@@ -134,13 +137,13 @@ export class AdManager {
       if (result.status === 'error') {
         // RewardedVideoAd close/error events contain no request ID. Quarantine
         // this instance so a late callback cannot complete a subsequent reward.
-        this.quarantineAd(ad);
+        this.quarantineAd(ad, adGeneration);
         return this.resolveUnavailable();
       }
       if (result.status === 'completed') return { status: 'completed', source: 'ad' };
       return { status: 'skipped' };
     } catch {
-      if (ad) this.quarantineAd(ad);
+      if (ad) this.quarantineAd(ad, adGeneration);
       return this.resolveUnavailable();
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
@@ -163,9 +166,10 @@ export class AdManager {
     }
 
     let ad: RewardedVideoAd | null = null;
+    let generation = 0;
     try {
       ad = api.createRewardedVideoAd({ adUnitId: this.adUnitId });
-      const generation = ++this.adGeneration;
+      generation = ++this.adGeneration;
       this.ad = ad;
       ad.onClose((result) => {
         if (this.ad !== ad || this.adGeneration !== generation || this.adQuarantined) return;
@@ -174,18 +178,18 @@ export class AdManager {
       });
       ad.onError(() => {
         if (this.ad !== ad || this.adGeneration !== generation) return;
-        this.quarantineAd(ad!);
+        this.quarantineAd(ad!, generation);
         this.pendingClose?.({ status: 'error' });
       });
       return ad;
     } catch {
-      if (ad) this.quarantineAd(ad);
+      if (ad) this.quarantineAd(ad, generation);
       return null;
     }
   }
 
-  private quarantineAd(ad: RewardedVideoAd): void {
-    if (this.ad !== ad) return;
+  private quarantineAd(ad: RewardedVideoAd, generation: number): void {
+    if (this.ad !== ad || this.adGeneration !== generation) return;
     this.adQuarantined = true;
     this.ad = null;
     this.adGeneration++;
@@ -237,7 +241,7 @@ export class AdManager {
 
   /** Useful when the app returns from a backgrounded ad or page transition. */
   resetInFlightRequest(): void {
-    if (this.busy && this.ad) this.quarantineAd(this.ad);
+    if (this.busy && this.ad) this.quarantineAd(this.ad, this.adGeneration);
     this.activeRequestId = ++this.requestSequence;
     this.pendingClose = null;
     this.busy = false;
