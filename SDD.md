@@ -53,7 +53,7 @@ Pure deterministic scheduling:
 - Standard warm-up waves before 60 seconds.
 - The first choke-point wave at exactly 60 seconds.
 - Increasing enemy count, cadence and composition after the choke point, bounded by the run end.
-- A daily seed and selected province/city ID select a deterministic fictional ghost faction roster.
+- A daily seed and selected province/city ID select a deterministic fictional ghost faction roster. Choke-point waves deploy as deterministic two-unit packets: vanguard and support share a lane, and a second packet alternates to the other lane when the group contains four units. Vanguards spawn slightly ahead of odd-indexed support escorts.
 
 Ghost factions are local simulation templates. They do not represent actual players, recorded decks, or live provinces.
 
