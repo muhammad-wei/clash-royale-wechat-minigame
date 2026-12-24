@@ -107,6 +107,29 @@ test('lane spell preflight identifies an empty lane and accepts a lane with a li
 });
 
 
+test('spell deployment guidance ignores defeated enemies and evaluates each lane independently', () => {
+  const battle = new BattleManager();
+  battle.startTutorial();
+  battle.energy = 10;
+  battle.hand[0] = 'meteor-fall';
+  battle.enemyUnits.push({
+    id: 9902, side: 'enemy', lane: 'left', role: 'melee', enemyKind: 'scout',
+    hp: 0, maxHp: 1000, damage: 20, attackInterval: 1, attackCooldown: 0,
+    attackRange: 0.05, moveSpeed: 0.1, progress: 0.72, isBuilding: false, isDead: true,
+  });
+  assert.equal(battle.getCardDeploymentFailure('meteor-fall', 'left'), 'no-spell-target');
+
+  battle.enemyUnits.push({
+    id: 9903, side: 'enemy', lane: 'right', role: 'melee', enemyKind: 'raider',
+    hp: 500, maxHp: 500, damage: 20, attackInterval: 1, attackCooldown: 0,
+    attackRange: 0.05, moveSpeed: 0.1, progress: 0.68, isBuilding: false, isDead: false,
+  });
+  assert.equal(battle.getCardDeploymentFailure('meteor-fall', 'left'), 'no-spell-target');
+  assert.equal(battle.getCardDeploymentFailure('meteor-fall', 'right'), null);
+  assert.equal(battle.deployCard('meteor-fall', 'right'), true);
+});
+
+
 test('combat emits visual hit events for unit, tower and enemy attacks', () => {
   const battle = new BattleManager();
   completeTutorial(battle);

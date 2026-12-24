@@ -973,6 +973,63 @@ export class BattleSceneController extends Component {
     return '部署失败，请重新选择卡牌';
   }
 
+  private drawDeploymentTargets(used: Set<string>): void {
+    if (!this.selectedCard || (this.battle.phase !== 'tutorial' && this.battle.phase !== 'battle')) return;
+    const card = CARD_BY_ID.get(this.selectedCard);
+    if (!card) return;
+
+    for (const lane of ['left', 'right'] as const) {
+      const x = lane === 'left' ? -158 : 158;
+      const failure = this.battle.getCardDeploymentFailure(
+        this.selectedCard, lane, this.selectedCardSource,
+      );
+      const available = failure === null;
+      const accent = available
+        ? new Color(105, 218, 237, 205)
+        : new Color(142, 154, 142, 105);
+
+      // A low-opacity lane wash and bright rails make the tap target legible
+      // without obscuring units, bridges, health bars or combat effects.
+      this.box(x - 43, -258, 86, 552,
+        available ? new Color(70, 175, 206, 34) : new Color(88, 101, 92, 18), 18);
+      this.line(x - 44, -244, x - 44, 275, accent, available ? 3 : 1);
+      this.line(x + 44, -244, x + 44, 275, accent, available ? 3 : 1);
+      this.line(x - 44, -244, x - 24, -244, accent, 3);
+      this.line(x + 24, -244, x + 44, -244, accent, 3);
+
+      const laneName = lane === 'left' ? '左路' : '右路';
+      const laneStatus = available ? laneName + ' · 点击部署'
+        : failure === 'no-spell-target' ? laneName + ' · 暂无敌军'
+        : failure === 'insufficient-energy' ? laneName + ' · 能量不足'
+        : laneName + ' · 不可部署';
+      this.box(x - 66, 100, 132, 38,
+        available ? new Color(21, 65, 73, 232) : new Color(45, 54, 50, 222), 10);
+      const labelKey = 'deployment-lane-' + lane;
+      this.label(labelKey, laneStatus, x, 119, 13,
+        available ? new Color(220, 250, 255) : new Color(188, 194, 181), 144, 30);
+      used.add(labelKey);
+
+      if (!available) continue;
+      if (card.kind === 'spell') {
+        const target = this.battle.enemyUnits
+          .filter((enemy) => !enemy.isDead && enemy.lane === lane)
+          .sort((a, b) => b.progress - a.progress)[0];
+        if (target) {
+          const point = this.progressPoint(lane, target.progress);
+          const pulse = 2 + Math.sin(this.visualClock * 8) * 2;
+          this.ring(point.x, point.y, 21 + pulse, accent, 3);
+          this.circle(point.x, point.y, 4, new Color(225, 251, 255));
+        }
+      } else {
+        const spawnY = card.kind === 'building' ? 410 - 0.83 * 570 : 410 - 0.88 * 570;
+        const pulse = 2 + Math.sin(this.visualClock * 8) * 2;
+        this.ring(x, spawnY, 18 + pulse, accent, 3);
+        this.line(x - 28, spawnY, x - 18, spawnY, accent, 3);
+        this.line(x + 18, spawnY, x + 28, spawnY, accent, 3);
+      }
+    }
+  }
+
   private render(): void {
     if (!this.graphics || !this.battle) return;
     const g = this.graphics;
@@ -1003,6 +1060,7 @@ export class BattleSceneController extends Component {
     this.box(-330, -398, 660, 10, new Color(31, 49, 54), 5);
     this.box(-330, -398, 660 * snapshot.energy / snapshot.energyCap, 10, new Color(85, 184, 225), 5);
 
+    this.drawDeploymentTargets(used);
     for (const tower of snapshot.towers) this.drawTower(tower, used);
     for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
     for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
