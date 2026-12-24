@@ -460,14 +460,28 @@ export class BattleSceneController extends Component {
     const x = basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0);
     const y = basePosition.y + bob;
     const friendly = unit.side === 'player';
-    const armor = friendly ? new Color(57, 137, 183) : new Color(181, 75, 65);
-    const trim = friendly ? new Color(163, 216, 224) : new Color(244, 171, 125);
-    const dark = friendly ? new Color(36, 76, 99) : new Color(92, 48, 48);
     const isTitan = unit.cardId === 'tempest-titan';
     const isShield = unit.cardId === 'shieldbearer';
     const isSpear = unit.cardId === 'spear-trio';
     const isRunner = unit.cardId === 'bridge-runner';
     const isBombardier = unit.cardId === 'bombardier';
+    const isScout = unit.enemyKind === 'scout';
+    const isBrute = unit.enemyKind === 'brute';
+    const isElite = unit.enemyKind === 'elite';
+    const isSiege = unit.enemyKind === 'siege';
+    let armor = friendly ? new Color(57, 137, 183) : new Color(181, 75, 65);
+    let trim = friendly ? new Color(163, 216, 224) : new Color(244, 171, 125);
+    const dark = friendly ? new Color(36, 76, 99) : new Color(92, 48, 48);
+    if (isBrute) {
+      armor = new Color(137, 66, 57);
+      trim = new Color(201, 133, 92);
+    } else if (isElite) {
+      armor = new Color(156, 73, 57);
+      trim = new Color(225, 190, 112);
+    } else if (isScout) {
+      armor = new Color(195, 94, 78);
+      trim = new Color(247, 178, 137);
+    }
 
     // Small flattened shadow and compact team ring keep the battlefield readable.
     this.ellipse(x, y - 10, unit.isBuilding ? 22 : 17, 6, new Color(43, 65, 52));
@@ -482,7 +496,8 @@ export class BattleSceneController extends Component {
       this.line(x - 14, y + 4, x + 14, y + 4, new Color(225, 211, 177), 2);
     } else {
       // Silhouette scale is tied to role/card identity, not text labels.
-      const bodyHalfWidth = isTitan ? 16 : isShield ? 14 : 11;
+      const bodyHalfWidth = isTitan || isBrute ? 16
+        : isShield || isElite ? 14 : isScout ? 9 : 11;
       this.box(x - 9 + step, y - 16, 7, 9, dark, 3);
       this.box(x + 2 - step, y - 16, 7, 9, dark, 3);
       this.box(x - bodyHalfWidth, y - 8, bodyHalfWidth * 2, isTitan ? 27 : 22, armor, 7);
@@ -492,7 +507,14 @@ export class BattleSceneController extends Component {
       this.box(x - 7, y + 19, 14, 4, trim, 2);
       this.box(x - 10, y + 25, 20, 4, dark, 2);
 
-      if (unit.role === 'ranged') {
+      if (unit.role === 'ranged' && isSiege) {
+        // Enemy siege crews carry a crossbow frame rather than a hand bow.
+        this.box(x - 18, y - 4, 36, 11, new Color(91, 67, 51), 4);
+        this.box(x - 13, y - 1, 26, 5, new Color(186, 145, 91), 2);
+        this.line(x - 18, y - 14, x + 18, y - 14, new Color(221, 193, 151), 3);
+        this.line(x, y - 14, x, y + 8, new Color(219, 211, 184), 2);
+        this.line(x - 14, y + 10, x + 14, y + 10, new Color(91, 67, 51), 3);
+      } else if (unit.role === 'ranged') {
         // A longbow gets a visibly taller arc than the compact ranger bow.
         const bowX = isRunner ? 19 : 13;
         const bowY = isRunner ? 25 : 20;
@@ -532,6 +554,19 @@ export class BattleSceneController extends Component {
       if (isTitan) {
         this.box(x - 18, y + 8, 36, 8, new Color(185, 151, 100), 3);
         this.circle(x, y + 30, 5, new Color(221, 204, 150));
+      }
+      if (isBrute) {
+        this.polygon([[x - 14, y + 19], [x - 22, y + 32], [x - 7, y + 27]], new Color(93, 61, 51));
+        this.polygon([[x + 14, y + 19], [x + 22, y + 32], [x + 7, y + 27]], new Color(93, 61, 51));
+        this.box(x - 15, y - 13, 30, 6, new Color(91, 54, 50), 3);
+      }
+      if (isElite) {
+        this.polygon([[x - 8, y + 25], [x, y + 39], [x + 8, y + 25]], new Color(225, 190, 112));
+        this.circle(x, y + 16, 3, new Color(255, 224, 150));
+      }
+      if (isScout) {
+        this.line(x + 9, y - 2, x + 24, y + 10, new Color(224, 208, 175), 3);
+        this.line(x - 10, y + 4, x - 18, y + 13, new Color(111, 76, 48), 2);
       }
     }
 
