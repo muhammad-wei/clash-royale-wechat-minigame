@@ -61,11 +61,11 @@ export class BattleSceneController extends Component {
     this.render();
   }
 
-  private label(key: string, value: string, x: number, y: number, size = 24, color: any = new Color(245, 245, 238)): void {
+  private label(key: string, value: string, x: number, y: number, size = 24, color: any = new Color(245, 245, 238), width = 420, height = 54): void {
     let label = this.labels.get(key);
     if (!label) {
       const node = new Node('Text_' + key);
-      node.addComponent(UITransform).setContentSize(420, 54);
+      node.addComponent(UITransform).setContentSize(width, height);
       label = node.addComponent(Label);
       label.fontSize = size;
       label.lineHeight = size + 8;
@@ -102,7 +102,7 @@ export class BattleSceneController extends Component {
   }
 
   private unitPosition(unit: CombatUnit): { x: number; y: number } {
-    return { x: unit.lane === 'left' ? -158 : 158, y: 410 - unit.progress * 650 };
+    return { x: unit.lane === 'left' ? -158 : 158, y: 410 - unit.progress * 570 };
   }
 
   private drawUnit(unit: CombatUnit, used: Set<string>): void {
@@ -118,7 +118,7 @@ export class BattleSceneController extends Component {
 
   private drawTower(tower: BattleTower, used: Set<string>): void {
     const x = tower.id === 'king' ? 0 : tower.id === 'princess-left' ? -158 : 158;
-    const y = tower.id === 'king' ? -315 : -245;
+    const y = tower.id === 'king' ? -225 : -145;
     const w = tower.id === 'king' ? 112 : 88;
     const h = tower.id === 'king' ? 72 : 62;
     this.box(x - w / 2, y, w, h, tower.alive ? new Color(180, 145, 93) : new Color(68, 65, 61), 12);
@@ -138,16 +138,16 @@ export class BattleSceneController extends Component {
 
     // Original clean tactical board palette.
     this.box(-375, -667, 750, 1334, new Color(22, 43, 48), 0);
-    this.box(-345, -385, 690, 850, new Color(42, 88, 72), 24);
-    this.box(-325, -365, 650, 810, new Color(58, 112, 87), 20);
-    this.box(-8, -360, 16, 800, new Color(46, 91, 72), 0);
+    this.box(-345, -300, 690, 750, new Color(42, 88, 72), 24);
+    this.box(-325, -280, 650, 710, new Color(58, 112, 87), 20);
+    this.box(-8, -275, 16, 690, new Color(46, 91, 72), 0);
     this.box(-325, 28, 650, 8, new Color(75, 133, 99), 0);
 
     // Two bridges and lane markings.
     for (const x of [-158, 158]) {
       this.box(x - 58, 4, 116, 42, new Color(156, 121, 78), 8);
       for (let i = 0; i < 5; i++) this.box(x - 48 + i * 24, 8, 12, 34, new Color(190, 155, 105), 2);
-      this.box(x - 3, -350, 6, 760, new Color(90, 146, 105), 2);
+      this.box(x - 3, -265, 6, 675, new Color(90, 146, 105), 2);
     }
 
     const snapshot = this.battle.getSnapshot();
@@ -165,28 +165,28 @@ export class BattleSceneController extends Component {
       : Math.max(0, Math.ceil(snapshot.durationSeconds - snapshot.elapsedSeconds)) + 's',
       270, 465, 26, new Color(255, 224, 158)); used.add('timer');
     this.label('energy', '能量 ' + Math.floor(snapshot.energy) + ' / ' + snapshot.energyCap,
-      -250, -445, 21, new Color(157, 220, 255)); used.add('energy');
-    this.box(-330, -475, 660, 10, new Color(31, 49, 54), 5);
-    this.box(-330, -475, 660 * snapshot.energy / snapshot.energyCap, 10, new Color(85, 184, 225), 5);
+      -245, -390, 20, new Color(157, 220, 255)); used.add('energy');
+    this.box(-330, -418, 660, 10, new Color(31, 49, 54), 5);
+    this.box(-330, -418, 660 * snapshot.energy / snapshot.energyCap, 10, new Color(85, 184, 225), 5);
 
     for (const tower of snapshot.towers) this.drawTower(tower, used);
     for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
     for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
 
     // Hand cards are live hit targets in the bottom tray.
-    this.box(-340, -645, 680, 138, new Color(17, 31, 39), 20);
+    this.box(-340, -575, 680, 170, new Color(17, 31, 39), 20);
     snapshot.hand.forEach((cardId, index) => {
       const card = CARD_BY_ID.get(cardId);
       const x = -255 + index * 170;
       const selected = this.selectedCard === cardId;
-      this.box(x - 75, -625, 150, 100,
+      this.box(x - 75, -565, 150, 112,
         selected ? new Color(84, 128, 154) : new Color(54, 72, 78), 14);
       this.label('card-' + index, (card?.name ?? cardId) + '\n' + (card?.cost ?? '?') + ' 能量',
-        x, -585, 18, new Color(248, 239, 215)); used.add('card-' + index);
+        x, -520, 17, new Color(248, 239, 215), 146, 78); used.add('card-' + index);
     });
     if (snapshot.tacticalSlotCardId) {
       this.label('reserve', '战术槽：' + (CARD_BY_ID.get(snapshot.tacticalSlotCardId)?.name ?? '待命'),
-        0, -505, 16, new Color(255, 214, 131)); used.add('reserve');
+        0, -445, 16, new Color(255, 214, 131)); used.add('reserve');
     }
 
     if (snapshot.phase === 'tutorial') {
@@ -244,7 +244,7 @@ export class BattleSceneController extends Component {
     }
 
     this.label('wallet', '金币 ' + this.battle.walletGold + '   碎片 ' + this.battle.walletCardShards,
-      0, -690, 16, new Color(224, 208, 171)); used.add('wallet');
+      0, -650, 15, new Color(224, 208, 171)); used.add('wallet');
     this.hideUnusedLabels(used);
   }
 
@@ -300,7 +300,7 @@ export class BattleSceneController extends Component {
       return;
     }
 
-    if ((phase === 'battle' || phase === 'tutorial') && y < -520 && y > -650) {
+    if ((phase === 'battle' || phase === 'tutorial') && y < -450 && y > -590) {
       const index = Math.floor((x + 340) / 170);
       const cardId = this.battle.hand[index];
       if (cardId) this.selectedCard = cardId;
@@ -312,7 +312,7 @@ export class BattleSceneController extends Component {
       return;
     }
 
-    if (this.selectedCard && (phase === 'battle' || phase === 'tutorial') && y > -360 && y < 430) {
+    if (this.selectedCard && (phase === 'battle' || phase === 'tutorial') && y > -300 && y < 430) {
       const lane: LaneId = x < 0 ? 'left' : 'right';
       if (this.battle.deployCard(this.selectedCard, lane, 'hand')) this.selectedCard = null;
     }
