@@ -37,6 +37,8 @@ export interface CardDefinition {
   rarity: CardRarity;
   description: string;
   prefabKey: string;
+  /** Number of independently targetable bodies created by this card. */
+  unitCount?: number;
   stats?: UnitCardStats;
   effect?: SpellEffect;
   unlockAt: 'starter' | 'progression' | 'mythic-event';
@@ -57,6 +59,7 @@ export const CARD_DATA_JSON_SCHEMA = {
     rarity: { enum: ['common', 'rare', 'epic', 'mythic'] },
     description: { type: 'string' },
     prefabKey: { type: 'string' },
+    unitCount: { type: 'integer', minimum: 1, maximum: 5 },
     unlockAt: { enum: ['starter', 'progression', 'mythic-event'] },
     stats: {
       type: 'object',
@@ -153,7 +156,9 @@ export const CARD_DATA: readonly CardDefinition[] = [
     rarity: 'common',
     description: 'Three light fighters represented by one squad token.',
     prefabKey: 'unit-spear-trio',
+    unitCount: 3,
     unlockAt: 'starter',
+    // Aggregate squad stats are split evenly across three independently targetable fighters.
     stats: { hp: 660, damage: 88, attackInterval: 1.2, attackRange: 0.07, moveSpeed: 0.24, role: 'melee' },
   },
   {
