@@ -280,6 +280,19 @@ test('pause freezes time, wave spawning, and energy regeneration', () => {
   assert.equal(battle.enemyUnits.length, enemies);
 });
 
+test('Spear Trio deploys three independent bodies with preserved aggregate stats', () => {
+  const battle = new BattleManager();
+  battle.startTutorial();
+  battle.hand[0] = 'spear-trio';
+
+  assert.equal(battle.deployCard('spear-trio', 'right'), true);
+  assert.equal(battle.playerUnits.length, 3);
+  assert.equal(battle.playerUnits.every((unit) => unit.cardId === 'spear-trio'), true);
+  assert.equal(battle.playerUnits.reduce((sum, unit) => sum + unit.hp, 0), 660);
+  assert.equal(battle.playerUnits.reduce((sum, unit) => sum + unit.damage, 0), 88);
+  assert.equal(new Set(battle.playerUnits.map((unit) => unit.id)).size, 3);
+});
+
 test('only a card currently in hand can be deployed', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
