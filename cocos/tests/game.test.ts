@@ -100,6 +100,39 @@ test('combat emits visual hit events for unit, tower and enemy attacks', () => {
       && hit.attackerTowerId === 'princess-left'));
 });
 
+test('unit death emits one final visual event before the unit is removed', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('squire', 'left'), true);
+
+  battle.enemyUnits.push({
+    id: 9002,
+    side: 'enemy',
+    lane: 'left',
+    role: 'melee',
+    hp: 10,
+    maxHp: 10,
+    damage: 50,
+    attackInterval: 1,
+    attackCooldown: 0,
+    attackRange: 0.075,
+    moveSpeed: 0.12,
+    progress: 0.88,
+    isBuilding: false,
+    isDead: false,
+  });
+
+  const deaths: number[] = [];
+  battle.onEvent((event) => {
+    if (event.type === 'unit-died') deaths.push(event.unitId);
+  });
+  battle.update(1 / 60);
+
+  assert.deepEqual(deaths, [9002]);
+  assert.equal(battle.enemyUnits.some((unit) => unit.id === 9002), false);
+});
+
 test('tutorial progression and wallet survive a manager restart', () => {
   const storage = createMemoryStorage();
   const first = new BattleManager({ storage });
