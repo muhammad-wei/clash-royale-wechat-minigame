@@ -53,6 +53,7 @@ export class BattleSceneController extends Component {
   private graphics: any;
   private labels = new Map<string, any>();
   private selectedCard: string | null = null;
+  private selectedCardSource: 'hand' | 'reserve' = 'hand';
   private provincePicker = false;
   private lastStandPrompt = false;
   private resultChestText = '';
@@ -87,6 +88,7 @@ export class BattleSceneController extends Component {
       if (event.type === 'match-ended') {
         this.lastStandPrompt = false;
         this.selectedCard = null;
+        this.selectedCardSource = 'hand';
         this.projectileEffects.length = 0;
       }
     });
@@ -623,17 +625,19 @@ export class BattleSceneController extends Component {
     used.add(key);
   }
 
-  private drawCardPanel(cardId: string, index: number): void {
+  private drawCardPanel(cardId: string, index: number, energy: number): void {
     const card = CARD_BY_ID.get(cardId);
     const x = -255 + index * 170;
-    const selected = this.selectedCard === cardId;
+    const selected = this.selectedCard === cardId && this.selectedCardSource === 'hand';
+    const affordable = card !== undefined && energy + 1e-9 >= card.cost;
     const rarityColor = card?.rarity === 'mythic' ? new Color(201, 134, 75)
       : card?.rarity === 'epic' ? new Color(149, 116, 194)
       : card?.rarity === 'rare' ? new Color(91, 159, 204)
       : new Color(150, 174, 151);
 
     this.box(x - 78, -568, 156, 120, selected ? new Color(242, 207, 117) : new Color(18, 30, 34), 15);
-    this.box(x - 73, -563, 146, 110, selected ? new Color(83, 111, 111) : new Color(52, 76, 73), 12);
+    this.box(x - 73, -563, 146, 110, selected ? new Color(83, 111, 111)
+      : affordable ? new Color(52, 76, 73) : new Color(36, 48, 49), 12);
     this.box(x - 69, -559, 138, 5, rarityColor, 2);
     this.circle(x + 1, -496, 25, new Color(28, 45, 46));
     this.circle(x + 1, -496, 20, card?.kind === 'spell' ? new Color(151, 101, 157)
@@ -652,12 +656,12 @@ export class BattleSceneController extends Component {
       this.line(x + 11, -500, x + 19, -486, new Color(227, 218, 196), 3);
     }
 
-    this.circle(x - 51, -535, 15, new Color(49, 112, 160));
-    this.circle(x - 51, -535, 11, new Color(99, 179, 217));
+    this.circle(x - 51, -535, 15, affordable ? new Color(49, 112, 160) : new Color(65, 75, 77));
+    this.circle(x - 51, -535, 11, affordable ? new Color(99, 179, 217) : new Color(94, 102, 101));
     this.label('card-cost-' + index, String(card?.cost ?? '?'), x - 51, -535, 16,
       new Color(255, 255, 246), 34, 30);
     this.label('card-' + index, this.cardName(cardId), x + 12, -535, 14,
-      new Color(250, 244, 221), 108, 32);
+      affordable ? new Color(250, 244, 221) : new Color(164, 171, 163), 108, 32);
     if (selected) {
       this.polygon([[x - 10, -455], [x + 10, -455], [x, -443]], new Color(242, 207, 117));
     }
@@ -700,13 +704,17 @@ export class BattleSceneController extends Component {
     this.box(-340, -575, 680, 170, new Color(17, 31, 39), 20);
     this.box(-330, -571, 660, 4, new Color(100, 132, 116), 2);
     snapshot.hand.forEach((cardId, index) => {
-      this.drawCardPanel(cardId, index);
+      this.drawCardPanel(cardId, index, snapshot.energy);
       used.add('card-' + index);
       used.add('card-cost-' + index);
     });
     if (snapshot.tacticalSlotCardId) {
-      this.label('reserve', '战术槽：' + this.cardName(snapshot.tacticalSlotCardId),
-        0, -445, 16, new Color(255, 214, 131)); used.add('reserve');
+      const reserveSelected = this.selectedCardSource === 'reserve'
+        && this.selectedCard === snapshot.tacticalSlotCardId;
+      this.box(84, -450, 246, 38,
+        reserveSelected ? new Color(164, 126, 70) : new Color(39, 65, 69), 11);
+      this.label('reserve', '备用卡 · ' + this.cardName(snapshot.tacticalSlotCardId),
+        207, -430, 15, new Color(255, 226, 164), 220, 30); used.add('reserve');
     }
 
     if (snapshot.phase === 'tutorial') {
@@ -820,10 +828,20 @@ export class BattleSceneController extends Component {
       return;
     }
 
+    if (phase === 'battle' && this.battle.tacticalSlotCardId
+      && x >= 84 && y >= -450 && y <= -410) {
+      this.selectedCard = this.battle.tacticalSlotCardId;
+      this.selectedCardSource = 'reserve';
+      return;
+    }
+
     if ((phase === 'battle' || phase === 'tutorial') && y < -450 && y > -590) {
       const index = Math.floor((x + 340) / 170);
       const cardId = this.battle.hand[index];
-      if (cardId) this.selectedCard = cardId;
+      if (cardId) {
+        this.selectedCard = cardId;
+        this.selectedCardSource = 'hand';
+      }
       return;
     }
 
@@ -834,7 +852,10 @@ export class BattleSceneController extends Component {
 
     if (this.selectedCard && (phase === 'battle' || phase === 'tutorial') && y > -300 && y < 430) {
       const lane: LaneId = x < 0 ? 'left' : 'right';
-      if (this.battle.deployCard(this.selectedCard, lane, 'hand')) this.selectedCard = null;
+      if (this.battle.deployCard(this.selectedCard, lane, this.selectedCardSource)) {
+        this.selectedCard = null;
+        this.selectedCardSource = 'hand';
+      }
     }
   }
 }
