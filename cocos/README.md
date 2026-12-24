@@ -172,6 +172,10 @@ The repository now includes `assets/scripts/BattleSceneController.ts`. It create
 5. Preview in Creator. Complete the tutorial, choose one of the local simulation factions, start a defense run, select a card in the bottom tray, then tap the left or right lane to deploy it.
 6. Pause/resume, allow the match to finish, and claim the base result chest. Rewarded ads remain optional and are not required for this playable checkpoint.
 
+### Visual readability follow-up
+
+The first editor screenshot exposed overlapping per-unit name labels and oversized round tower shadows. The controller now removes per-unit text labels, uses deterministic lane formation offsets, adds smaller role/card-specific equipment cues, renders tower shadows as flattened ellipses, and localizes the battlefield title and card names for Chinese-language playtesting. The ellipsis drawing uses the Cocos Creator 3.8 `Graphics.ellipse(cx, cy, rx, ry)` API.
+
 The repository's `cc-shim.d.ts` exists only so the engine-independent repository typecheck can resolve the Cocos module in a plain Node environment. The Cocos Creator editor supplies the real `cc` module declarations during an editor build. Do not copy the shim into a Cocos project if the editor reports duplicate declarations; the actual editor project should use its bundled Cocos typings.
 
 **Not yet verified:** Creator editor compilation, generated WeChat package, device touch scaling, rendering performance or physical-device behavior. Those require opening the project in the installed Cocos Creator version and testing through WeChat DevTools.
