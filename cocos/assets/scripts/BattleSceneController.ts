@@ -63,6 +63,8 @@ export class BattleSceneController extends Component {
   private visualClock = 0;
   private deathEffects: UnitDeathVisualEffect[] = [];
   private nextDeathEffectId = 1;
+  private waveAlertText = '';
+  private waveAlertRemaining = 0;
   private touchHandler = (event: any) => this.handleTouch(event);
 
   onLoad(): void {
@@ -85,6 +87,14 @@ export class BattleSceneController extends Component {
       if (event.type === 'projectile-launched') this.addProjectileEffect(event);
       if (event.type === 'combat-hit') this.addCombatEffect(event);
       if (event.type === 'unit-died') this.addDeathEffect(event);
+      if (event.type === 'wave-spawned') {
+        this.waveAlertText = event.elite ? '精英敌军来袭！' : '第 ' + event.wave + ' 波敌军来袭';
+        this.waveAlertRemaining = event.elite ? 2.4 : 1.8;
+      }
+      if (event.type === 'stage-changed' && event.stage === 'choke-point') {
+        this.waveAlertText = '隘口攻势开始！';
+        this.waveAlertRemaining = 2.6;
+      }
       if (event.type === 'match-ended') {
         this.lastStandPrompt = false;
         this.selectedCard = null;
@@ -110,6 +120,8 @@ export class BattleSceneController extends Component {
     const visualDt = this.battle.phase === 'paused' || !Number.isFinite(dt)
       ? 0 : Math.max(0, Math.min(dt, 0.1));
     this.visualClock += visualDt;
+    this.waveAlertRemaining = Math.max(0, this.waveAlertRemaining - visualDt);
+    if (this.waveAlertRemaining === 0) this.waveAlertText = '';
     for (const effect of this.projectileEffects) effect.elapsed += visualDt;
     this.projectileEffects = this.projectileEffects.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.visualEffects) effect.elapsed += visualDt;
@@ -677,6 +689,11 @@ export class BattleSceneController extends Component {
 
     const snapshot = this.battle.getSnapshot();
     this.box(-340, 520, 680, 112, new Color(16, 30, 37), 20);
+    if (this.waveAlertRemaining > 0 && this.waveAlertText) {
+      this.box(-205, 420, 410, 42, new Color(106, 58, 48), 13);
+      this.label('wave-alert', this.waveAlertText, 0, 441, 19, new Color(255, 224, 191), 380, 32);
+      used.add('wave-alert');
+    }
     this.label('title', '王国守卫', 0, 574, 30, new Color(245, 215, 153)); used.add('title');
     const phaseText = snapshot.phase === 'tutorial' ? '训练战 · 学习部署卡牌'
       : snapshot.phase === 'battle' ? (snapshot.stage === 'warmup' ? '防守战 · 预热阶段' : '防守战 · 隘口攻势')
