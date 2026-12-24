@@ -906,6 +906,7 @@ test('Field Medic healing follows its attack cadence instead of healing every fr
 
   const squire = battle.playerUnits.find((unit) => unit.cardId === 'squire')!;
   squire.hp = 500;
+  squire.moveSpeed = 0; // Isolate the healer cadence from the ally's movement.
   let healCount = 0;
   battle.onEvent((event) => {
     if (event.type === 'unit-healed' && event.targetUnitId === squire.id) healCount++;
