@@ -21,6 +21,7 @@ interface ProjectileVisualEffect {
   fromProgress: number;
   toProgress: number;
   targetKind: 'unit' | 'tower';
+  targetUnitId?: number;
   targetTowerId?: BattleTower['id'];
   attackerTowerId?: BattleTower['id'];
   elapsed: number;
@@ -36,7 +37,6 @@ interface CombatVisualEffect {
   toProgress: number;
   targetKind: 'unit' | 'tower';
   targetTowerId?: BattleTower['id'];
-  attackerTowerId?: BattleTower['id'];
   elapsed: number;
   duration: number;
   damage: number;
@@ -135,6 +135,7 @@ export class BattleSceneController extends Component {
       fromProgress: event.fromProgress,
       toProgress: event.toProgress,
       targetKind: event.targetKind,
+      targetUnitId: event.targetUnitId,
       targetTowerId: event.targetTowerId,
       attackerTowerId: event.attackerTowerId,
       elapsed: 0,
@@ -144,8 +145,8 @@ export class BattleSceneController extends Component {
   }
 
   private addCombatEffect(event: Extract<BattleEvent, { type: 'combat-hit' }>): void {
-    const duration = event.attackStyle === 'projectile' ? 0.24
-      : event.attackStyle === 'spell' ? 0.42 : 0.2;
+    const duration = event.attackStyle === 'spell' ? 0.42
+      : event.attackStyle === 'impact' ? 0.18 : 0.2;
     this.visualEffects.push({
       id: this.nextVisualEffectId++,
       lane: event.lane,
@@ -155,7 +156,6 @@ export class BattleSceneController extends Component {
       toProgress: event.toProgress,
       targetKind: event.targetKind,
       targetTowerId: event.targetTowerId,
-      attackerTowerId: event.attackerTowerId,
       elapsed: 0,
       duration,
       damage: event.damage,
@@ -188,9 +188,13 @@ export class BattleSceneController extends Component {
       const start = projectile.attackerTowerId
         ? this.towerPoint(projectile.attackerTowerId)
         : this.progressPoint(projectile.lane, projectile.fromProgress);
+      const targetUnits = projectile.attackerSide === 'player'
+        ? this.battle.getSnapshot().enemyUnits : this.battle.getSnapshot().playerUnits;
+      const movingTarget = projectile.targetUnitId === undefined
+        ? undefined : targetUnits.find((unit) => unit.id === projectile.targetUnitId);
       const end = projectile.targetTowerId
         ? this.towerPoint(projectile.targetTowerId)
-        : this.progressPoint(projectile.lane, projectile.toProgress);
+        : this.progressPoint(projectile.lane, movingTarget?.progress ?? projectile.toProgress);
       const progress = Math.max(0, Math.min(1, projectile.elapsed / projectile.duration));
       const color = projectile.attackerSide === 'player'
         ? new Color(140, 221, 255)
@@ -221,9 +225,7 @@ export class BattleSceneController extends Component {
 
   private drawCombatEffects(): void {
     for (const effect of this.visualEffects) {
-      const start = effect.attackerTowerId
-        ? this.towerPoint(effect.attackerTowerId)
-        : this.progressPoint(effect.lane, effect.fromProgress);
+      const start = this.progressPoint(effect.lane, effect.fromProgress);
       const end = effect.targetTowerId
         ? this.towerPoint(effect.targetTowerId)
         : this.progressPoint(effect.lane, effect.toProgress);
