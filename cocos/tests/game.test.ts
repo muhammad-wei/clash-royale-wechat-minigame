@@ -145,6 +145,52 @@ test('ranged attacks launch first and apply damage only when the projectile arri
   assert.ok(target.hp < 1200, 'ranged damage should apply after the remaining projectile travel time');
 });
 
+test('projectile fizzles without damage when its target dies before impact', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  assert.equal(battle.deployCard('ranger', 'left'), true);
+
+  const target = {
+    id: 9005,
+    side: 'enemy' as const,
+    lane: 'left' as const,
+    role: 'melee' as const,
+    hp: 1200,
+    maxHp: 1200,
+    damage: 50,
+    attackInterval: 1,
+    attackCooldown: 0,
+    attackRange: 0.075,
+    moveSpeed: 0.12,
+    progress: 0.7,
+    isBuilding: false,
+    isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  let launched = false;
+  let impacts = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'projectile-launched' && event.targetUnitId === target.id
+      && event.attackerSide === 'player') launched = true;
+    if (event.type === 'combat-hit' && event.attackStyle === 'impact'
+      && event.targetUnitId === target.id) impacts += 1;
+  });
+
+  battle.update(1 / 60);
+  assert.equal(launched, true);
+  assert.equal(target.hp, 1200);
+
+  target.isDead = true;
+  battle.update(1 / 60);
+  for (let frame = 0; frame < 20; frame++) battle.update(1 / 60);
+
+  assert.equal(impacts, 0);
+  assert.equal(target.hp, 1200);
+  assert.equal(battle.enemyUnits.some((unit) => unit.id === target.id), false);
+});
+
 test('unit death emits one final visual event before the unit is removed', () => {
   const battle = new BattleManager();
   completeTutorial(battle);
