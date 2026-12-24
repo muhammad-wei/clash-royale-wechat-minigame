@@ -81,6 +81,16 @@ The normalized progress axis begins at the enemy spawn edge (0) and ends at play
 
 These are initial AI heuristics. They do not use hidden randomness, so identical battle state produces identical target selection. The priority list must be rebalanced from playtest data rather than treated as final competitive tuning.
 
+#### Role-based damage matchups
+
+- Melee attacks deal 1.15× damage to scout and raider enemies.
+- Ranged and support attacks deal 1.20× damage to brute and elite enemies.
+- Defensive building attacks deal 1.25× damage to siege enemies.
+- Meteor Fall remains at its authored spell damage and does not inherit unit-role bonuses.
+- Splash secondary damage uses 45% of the adjusted primary damage. Damage is rounded to the nearest integer before application, and combat-hit events report the adjusted primary damage.
+
+The attacking role is stored on a launched projectile so the matchup remains correct even if the attacker is removed before impact.
+
 The tutorial is 45 seconds and guaranteed to clear: enemy waves cannot destroy tutorial towers. It grants its starter chest once and transitions to province selection. The regular defensive run begins after selection and lasts 150 seconds by default. Stage 2 begins at 60 seconds into that run.
 
 ### 2.5 AdManager.ts
