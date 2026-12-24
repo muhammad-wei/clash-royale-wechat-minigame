@@ -25,6 +25,22 @@ import type {
   LaneId,
 } from './BattleTypes';
 
+interface PendingProjectile {
+  id: number;
+  lane: LaneId;
+  attackerSide: 'player' | 'enemy';
+  fromProgress: number;
+  toProgress: number;
+  targetKind: 'unit' | 'tower';
+  targetUnitId?: number;
+  targetTowerId?: BattleTower['id'];
+  attackerTowerId?: BattleTower['id'];
+  damage: number;
+  splashRadius: number;
+  remainingSeconds: number;
+  travelSeconds: number;
+}
+
 export interface BattleManagerOptions {
   /** Standard defense runs are 150 seconds; accepted range is 90–180 seconds. */
   runDurationSeconds?: number;
@@ -88,6 +104,8 @@ export class BattleManager {
 
   private pausedFrom: 'tutorial' | 'battle' | null = null;
   private nextEntityId = 1;
+  private nextProjectileId = 1;
+  private pendingProjectiles: PendingProjectile[] = [];
   private accumulator = 0;
   private simulationTick = 0;
   private deckCursor = 4;
@@ -196,6 +214,8 @@ export class BattleManager {
     this.tacticalSlotUnlocked = false;
     this.tacticalSlotCardId = null;
     this.nextEntityId = 1;
+    this.nextProjectileId = 1;
+    this.pendingProjectiles.length = 0;
   }
 
   private makeTower(
@@ -258,6 +278,8 @@ export class BattleManager {
       this.tickFriendlyUnits(dt, true);
       this.tickEnemyUnits(dt, true);
       this.tickTowerAttacks(dt, true);
+      this.tickProjectiles(dt);
+      this.removeDeadUnits();
 
       if (this.elapsedSeconds >= TUTORIAL_SECONDS) {
         this.completeTutorial();
@@ -279,6 +301,7 @@ export class BattleManager {
     this.tickEnemyUnits(dt, false);
     if (this.phase !== 'battle') return;
     this.tickTowerAttacks(dt, false);
+    this.tickProjectiles(dt);
     this.removeDeadUnits();
 
     if (this.phase !== 'battle') return;
@@ -392,16 +415,8 @@ export class BattleManager {
         .sort((a, b) => b.progress - a.progress);
       const impactCenter = laneTargets[0]?.progress;
       if (impactCenter === undefined) return false;
-      this.emit({
-        type: 'combat-hit',
-        lane,
-        attackerSide: 'player',
-        attackStyle: 'spell',
-        fromProgress: impactCenter,
-        toProgress: impactCenter,
-        targetKind: 'unit',
-        damage: card.effect.damage,
-      });
+      this.emitCombatHit(lane, 'player', 'spell', impactCenter, impactCenter,
+        'unit', card.effect.damage);
       for (const enemy of laneTargets) {
         if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
         enemy.hp -= card.effect.damage;
@@ -457,17 +472,23 @@ export class BattleManager {
       if (target) {
         if (unit.attackCooldown <= 0) {
           unit.attackCooldown = unit.attackInterval;
-          this.emit({
-            type: 'combat-hit',
-            lane: unit.lane,
-            attackerSide: 'player',
-            attackStyle: unit.role === 'ranged' || unit.role === 'support' || unit.isBuilding ? 'projectile' : 'melee',
-            fromProgress: unit.progress,
-            toProgress: target.progress,
-            targetKind: 'unit',
-            damage: unit.damage,
-          });
-          this.damageEnemy(target, unit.damage, unit.splashRadius);
+          const isRanged = unit.role === 'ranged' || unit.role === 'support' || unit.isBuilding;
+          if (isRanged) {
+            this.launchProjectile({
+              lane: unit.lane,
+              attackerSide: 'player',
+              fromProgress: unit.progress,
+              targetKind: 'unit',
+              targetUnitId: target.id,
+              toProgress: target.progress,
+              damage: unit.damage,
+              splashRadius: unit.splashRadius ?? 0,
+            });
+          } else {
+            this.emitCombatHit(unit.lane, 'player', 'melee', unit.progress, target.progress,
+              'unit', unit.damage, undefined, target.id);
+            this.damageEnemy(target, unit.damage, unit.splashRadius);
+          }
         }
       } else if (!unit.isBuilding) {
         unit.progress = Math.max(0.02, unit.progress - unit.moveSpeed * dt);
@@ -485,18 +506,24 @@ export class BattleManager {
       if (defender) {
         if (enemy.attackCooldown <= 0) {
           enemy.attackCooldown = enemy.attackInterval;
-          this.emit({
-            type: 'combat-hit',
-            lane: enemy.lane,
-            attackerSide: 'enemy',
-            attackStyle: enemy.role === 'ranged' || enemy.role === 'support' || enemy.isBuilding ? 'projectile' : 'melee',
-            fromProgress: enemy.progress,
-            toProgress: defender.progress,
-            targetKind: 'unit',
-            damage: enemy.damage,
-          });
-          defender.hp -= enemy.damage;
-          if (defender.hp <= 0) this.markUnitDead(defender);
+          const isRanged = enemy.role === 'ranged' || enemy.role === 'support' || enemy.isBuilding;
+          if (isRanged) {
+            this.launchProjectile({
+              lane: enemy.lane,
+              attackerSide: 'enemy',
+              fromProgress: enemy.progress,
+              targetKind: 'unit',
+              targetUnitId: defender.id,
+              toProgress: defender.progress,
+              damage: enemy.damage,
+              splashRadius: 0,
+            });
+          } else {
+            this.emitCombatHit(enemy.lane, 'enemy', 'melee', enemy.progress, defender.progress,
+              'unit', enemy.damage, undefined, defender.id);
+            defender.hp -= enemy.damage;
+            if (defender.hp <= 0) this.markUnitDead(defender);
+          }
         }
         continue;
       }
@@ -511,18 +538,22 @@ export class BattleManager {
         const targetTower = this.getLaneTargetTower(enemy.lane);
         if (targetTower && enemy.attackCooldown <= 0) {
           enemy.attackCooldown = enemy.attackInterval;
-          this.emit({
-            type: 'combat-hit',
-            lane: enemy.lane,
-            attackerSide: 'enemy',
-            attackStyle: enemy.role === 'ranged' ? 'projectile' : 'melee',
-            fromProgress: enemy.progress,
-            toProgress: 1,
-            targetKind: 'tower',
-            targetTowerId: targetTower.id,
-            damage: enemy.damage,
-          });
-          this.damageTower(targetTower, enemy.damage);
+          if (enemy.role === 'ranged') {
+            this.launchProjectile({
+              lane: enemy.lane,
+              attackerSide: 'enemy',
+              fromProgress: enemy.progress,
+              toProgress: 1,
+              targetKind: 'tower',
+              targetTowerId: targetTower.id,
+              damage: enemy.damage,
+              splashRadius: 0,
+            });
+          } else {
+            this.emitCombatHit(enemy.lane, 'enemy', 'melee', enemy.progress, 1,
+              'tower', enemy.damage, targetTower.id);
+            this.damageTower(targetTower, enemy.damage);
+          }
         }
       }
     }
@@ -543,20 +574,105 @@ export class BattleManager {
       candidates.sort((a, b) => b.progress - a.progress);
       const target = candidates[0];
       tower.attackCooldown = tower.attackInterval;
-      this.emit({
-        type: 'combat-hit',
+      this.launchProjectile({
         lane: target.lane,
         attackerSide: 'player',
-        attackStyle: 'projectile',
         fromProgress: 1,
         toProgress: target.progress,
         targetKind: 'unit',
+        targetUnitId: target.id,
         attackerTowerId: tower.id,
         damage: tower.attackDamage,
+        splashRadius: 0,
       });
-      this.damageEnemy(target, tower.attackDamage);
     }
     if (tutorial) this.removeDeadUnits();
+  }
+
+  private emitCombatHit(
+    lane: LaneId,
+    attackerSide: 'player' | 'enemy',
+    attackStyle: 'melee' | 'spell' | 'impact',
+    fromProgress: number,
+    toProgress: number,
+    targetKind: 'unit' | 'tower',
+    damage: number,
+    targetTowerId?: BattleTower['id'],
+    targetUnitId?: number,
+  ): void {
+    this.emit({
+      type: 'combat-hit',
+      lane,
+      attackerSide,
+      attackStyle,
+      fromProgress,
+      toProgress,
+      targetKind,
+      targetTowerId,
+      targetUnitId,
+      damage,
+    });
+  }
+
+  private launchProjectile(projectile: Omit<PendingProjectile, 'id' | 'remainingSeconds' | 'travelSeconds'>): void {
+    const distance = Math.abs(projectile.toProgress - projectile.fromProgress);
+    const travelSeconds = clamp(0.12 + distance * 0.18, 0.12, 0.32);
+    const pending: PendingProjectile = {
+      ...projectile,
+      id: this.nextProjectileId++,
+      remainingSeconds: travelSeconds,
+      travelSeconds,
+    };
+    this.pendingProjectiles.push(pending);
+    this.emit({
+      type: 'projectile-launched',
+      projectileId: pending.id,
+      lane: pending.lane,
+      attackerSide: pending.attackerSide,
+      fromProgress: pending.fromProgress,
+      toProgress: pending.toProgress,
+      targetKind: pending.targetKind,
+      targetUnitId: pending.targetUnitId,
+      targetTowerId: pending.targetTowerId,
+      attackerTowerId: pending.attackerTowerId,
+      travelSeconds: pending.travelSeconds,
+    });
+  }
+
+  private tickProjectiles(dt: number): void {
+    if (this.pendingProjectiles.length === 0) return;
+    const pending = this.pendingProjectiles;
+    this.pendingProjectiles = [];
+    for (const projectile of pending) {
+      projectile.remainingSeconds -= dt;
+      if (projectile.remainingSeconds > 0) {
+        this.pendingProjectiles.push(projectile);
+        continue;
+      }
+
+      if (projectile.targetKind === 'tower' && projectile.targetTowerId) {
+        const tower = this.towers.find((item) => item.id === projectile.targetTowerId);
+        if (!tower?.alive) continue;
+        this.emitCombatHit(projectile.lane, projectile.attackerSide, 'impact',
+          projectile.fromProgress, projectile.toProgress, 'tower', projectile.damage, tower.id);
+        this.damageTower(tower, projectile.damage);
+        continue;
+      }
+
+      if (projectile.targetUnitId === undefined) continue;
+      const targetUnits = projectile.attackerSide === 'player' ? this.enemyUnits : this.playerUnits;
+      const target = targetUnits.find((unit) => unit.id === projectile.targetUnitId && !unit.isDead);
+      if (!target) continue;
+
+      this.emitCombatHit(projectile.lane, projectile.attackerSide, 'impact',
+        projectile.fromProgress, target.progress, 'unit', projectile.damage, undefined, target.id);
+      if (projectile.attackerSide === 'player') {
+        this.damageEnemy(target, projectile.damage, projectile.splashRadius);
+      } else {
+        target.hp -= projectile.damage;
+        if (target.hp <= 0) this.markUnitDead(target);
+      }
+    }
   }
 
   private findNearestEnemy(lane: LaneId, progress: number, range: number): CombatUnit | undefined {
@@ -700,6 +816,7 @@ export class BattleManager {
   private finishRun(kind: 'victory' | 'defeat' | 'draw'): void {
     if (this.phase === 'result') return;
     this.accumulator = 0;
+    this.pendingProjectiles.length = 0;
     this.phase = 'result';
     const remainingTowers = this.towers.filter((tower) => tower.alive).length;
     const baseChest = kind === 'victory'
