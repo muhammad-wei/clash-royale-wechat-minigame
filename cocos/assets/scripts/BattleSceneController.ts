@@ -14,11 +14,24 @@ interface UnitDeathVisualEffect {
   duration: number;
 }
 
+interface ProjectileVisualEffect {
+  id: number;
+  lane: LaneId;
+  attackerSide: 'player' | 'enemy';
+  fromProgress: number;
+  toProgress: number;
+  targetKind: 'unit' | 'tower';
+  targetTowerId?: BattleTower['id'];
+  attackerTowerId?: BattleTower['id'];
+  elapsed: number;
+  duration: number;
+}
+
 interface CombatVisualEffect {
   id: number;
   lane: LaneId;
   attackerSide: 'player' | 'enemy';
-  attackStyle: 'melee' | 'projectile' | 'spell';
+  attackStyle: 'melee' | 'spell' | 'impact';
   fromProgress: number;
   toProgress: number;
   targetKind: 'unit' | 'tower';
@@ -43,6 +56,7 @@ export class BattleSceneController extends Component {
   private provincePicker = false;
   private lastStandPrompt = false;
   private resultChestText = '';
+  private projectileEffects: ProjectileVisualEffect[] = [];
   private visualEffects: CombatVisualEffect[] = [];
   private nextVisualEffectId = 1;
   private visualClock = 0;
@@ -67,6 +81,7 @@ export class BattleSceneController extends Component {
     this.battle.onEvent((event: BattleEvent) => {
       if (event.type === 'province-selection-required') this.provincePicker = true;
       if (event.type === 'last-stand-offer') this.lastStandPrompt = true;
+      if (event.type === 'projectile-launched') this.addProjectileEffect(event);
       if (event.type === 'combat-hit') this.addCombatEffect(event);
       if (event.type === 'unit-died') this.addDeathEffect(event);
       if (event.type === 'match-ended') {
@@ -91,6 +106,8 @@ export class BattleSceneController extends Component {
     this.battle.update(dt);
     const visualDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0;
     this.visualClock += visualDt;
+    for (const effect of this.projectileEffects) effect.elapsed += visualDt;
+    this.projectileEffects = this.projectileEffects.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.visualEffects) effect.elapsed += visualDt;
     this.visualEffects = this.visualEffects.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.deathEffects) effect.elapsed += visualDt;
@@ -108,6 +125,22 @@ export class BattleSceneController extends Component {
       duration: 0.36,
     });
     if (this.deathEffects.length > 24) this.deathEffects.splice(0, this.deathEffects.length - 24);
+  }
+
+  private addProjectileEffect(event: Extract<BattleEvent, { type: 'projectile-launched' }>): void {
+    this.projectileEffects.push({
+      id: event.projectileId,
+      lane: event.lane,
+      attackerSide: event.attackerSide,
+      fromProgress: event.fromProgress,
+      toProgress: event.toProgress,
+      targetKind: event.targetKind,
+      targetTowerId: event.targetTowerId,
+      attackerTowerId: event.attackerTowerId,
+      elapsed: 0,
+      duration: event.travelSeconds,
+    });
+    if (this.projectileEffects.length > 48) this.projectileEffects.splice(0, this.projectileEffects.length - 48);
   }
 
   private addCombatEffect(event: Extract<BattleEvent, { type: 'combat-hit' }>): void {
@@ -150,6 +183,42 @@ export class BattleSceneController extends Component {
     g.stroke();
   }
 
+  private drawProjectileEffects(): void {
+    for (const projectile of this.projectileEffects) {
+      const start = projectile.attackerTowerId
+        ? this.towerPoint(projectile.attackerTowerId)
+        : this.progressPoint(projectile.lane, projectile.fromProgress);
+      const end = projectile.targetTowerId
+        ? this.towerPoint(projectile.targetTowerId)
+        : this.progressPoint(projectile.lane, projectile.toProgress);
+      const progress = Math.max(0, Math.min(1, projectile.elapsed / projectile.duration));
+      const color = projectile.attackerSide === 'player'
+        ? new Color(140, 221, 255)
+        : new Color(255, 153, 121);
+      const impactColor = projectile.attackerSide === 'player'
+        ? new Color(203, 241, 255)
+        : new Color(255, 203, 149);
+      const trailProgress = Math.max(0, progress - 0.2);
+      const tailX = start.x + (end.x - start.x) * trailProgress;
+      const tailY = start.y + (end.y - start.y) * trailProgress;
+      const headX = start.x + (end.x - start.x) * progress;
+      const headY = start.y + (end.y - start.y) * progress;
+      this.line(tailX, tailY, headX, headY, color, 4);
+      this.circle(headX, headY, 4, impactColor);
+      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+      const arrowLength = 7;
+      const arrowWidth = 4;
+      const backX = headX - Math.cos(angle) * arrowLength;
+      const backY = headY - Math.sin(angle) * arrowLength;
+      this.polygon([
+        [headX + Math.cos(angle) * 2, headY + Math.sin(angle) * 2],
+        [backX + Math.cos(angle + Math.PI / 2) * arrowWidth, backY + Math.sin(angle + Math.PI / 2) * arrowWidth],
+        [backX + Math.cos(angle - Math.PI / 2) * arrowWidth, backY + Math.sin(angle - Math.PI / 2) * arrowWidth],
+      ], impactColor);
+      if (progress < 0.12) this.ring(start.x, start.y, 5 + progress * 52, color, 2);
+    }
+  }
+
   private drawCombatEffects(): void {
     for (const effect of this.visualEffects) {
       const start = effect.attackerTowerId
@@ -166,27 +235,7 @@ export class BattleSceneController extends Component {
         ? new Color(203, 241, 255)
         : new Color(255, 203, 149);
 
-      if (effect.attackStyle === 'projectile') {
-        const trailProgress = Math.max(0, progress - 0.2);
-        const tailX = start.x + (end.x - start.x) * trailProgress;
-        const tailY = start.y + (end.y - start.y) * trailProgress;
-        const headX = start.x + (end.x - start.x) * progress;
-        const headY = start.y + (end.y - start.y) * progress;
-        this.line(tailX, tailY, headX, headY, color, 4);
-        this.circle(headX, headY, 4, impactColor);
-        const angle = Math.atan2(end.y - start.y, end.x - start.x);
-        const arrowLength = 7;
-        const arrowWidth = 4;
-        const backX = headX - Math.cos(angle) * arrowLength;
-        const backY = headY - Math.sin(angle) * arrowLength;
-        this.polygon([
-          [headX + Math.cos(angle) * 2, headY + Math.sin(angle) * 2],
-          [backX + Math.cos(angle + Math.PI / 2) * arrowWidth, backY + Math.sin(angle + Math.PI / 2) * arrowWidth],
-          [backX + Math.cos(angle - Math.PI / 2) * arrowWidth, backY + Math.sin(angle - Math.PI / 2) * arrowWidth],
-        ], impactColor);
-        if (progress < 0.12) this.ring(start.x, start.y, 5 + progress * 52, color, 2);
-        if (progress > 0.78) this.ring(end.x, end.y, 6 + (progress - 0.78) * 28, impactColor, 2);
-      } else if (effect.attackStyle === 'spell') {
+      if (effect.attackStyle === 'spell') {
         const radius = 10 + progress * 42;
         this.ring(end.x, end.y, radius, color, 4);
         this.ring(end.x, end.y, radius * 0.55, impactColor, 2);
@@ -197,6 +246,10 @@ export class BattleSceneController extends Component {
           this.line(end.x + Math.cos(angle) * inner, end.y + Math.sin(angle) * inner,
             end.x + Math.cos(angle) * outer, end.y + Math.sin(angle) * outer, impactColor, 2);
         }
+      } else if (effect.attackStyle === 'impact') {
+        const radius = 8 + progress * 18;
+        this.ring(end.x, end.y, radius, impactColor, 3);
+        this.circle(end.x, end.y, Math.max(2, 7 - progress * 5), color);
       } else {
         const extent = 7 + progress * 10;
         this.line(end.x - extent, end.y - extent, end.x + extent, end.y + extent, impactColor, 4);
@@ -600,6 +653,7 @@ export class BattleSceneController extends Component {
     for (const tower of snapshot.towers) this.drawTower(tower, used);
     for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
     for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
+    this.drawProjectileEffects();
     this.drawCombatEffects();
 
     // Hand cards are live hit targets in the bottom tray.
