@@ -22,6 +22,16 @@ export function getAttackWindupProgress(attackCooldown: number, attackInterval: 
   return Math.max(0, Math.min(1, 1 - attackCooldown / windupWindow));
 }
 
+/** Remaining intensity (1..0) of the visual follow-through immediately after a strike. */
+export function getAttackRecoveryProgress(attackCooldown: number, attackInterval: number): number {
+  if (!Number.isFinite(attackCooldown) || !Number.isFinite(attackInterval)
+    || attackCooldown <= 0 || attackInterval <= 0) return 0;
+  const recoveryWindow = attackInterval * 0.18;
+  const recoveryStart = attackInterval - recoveryWindow;
+  if (attackCooldown < recoveryStart) return 0;
+  return Math.max(0, Math.min(1, (attackCooldown - recoveryStart) / recoveryWindow));
+}
+
 
 /** Shared tower HUD thresholds. HP values are clamped; invalid or zero HP is destroyed. */
 export function getTowerHealthStatus(hp: number, maxHp: number, alive: boolean): TowerHealthStatus {

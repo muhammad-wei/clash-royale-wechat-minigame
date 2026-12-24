@@ -237,3 +237,8 @@ Then open the Cocos Creator project and build the WeChat Mini Game package throu
 ### Combat anticipation layer
 
 The Cocos renderer derives a short windup cue from each combat unit's remaining attack cooldown. It appears only in the final 22% of the interval, uses team colors, and intensifies near the strike. The pure helper is unit-tested for boundaries and invalid values. This is strictly visual; attack timing and damage resolution remain in BattleManager.
+
+
+### Movement and attack animation state
+
+The renderer infers locomotion from consecutive simulation progress snapshots rather than cooldown heuristics. This keeps gait synchronized with actual movement and avoids walking-in-place while a unit is attacking. Attack follow-through uses a pure cooldown-window helper and vector weapon cues; the visual state is non-authoritative and cannot affect deterministic combat.

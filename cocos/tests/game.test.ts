@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from '../assets/scripts/game/BattleTypes';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
@@ -39,6 +39,18 @@ test('tower health status uses stable warning critical and destroyed thresholds'
   assert.equal(getTowerHealthStatus(Number.NaN, 1000, true), 'destroyed');
 });
 
+
+test('attack follow-through is limited to the first 18% after a strike', () => {
+  assert.equal(getAttackRecoveryProgress(1, 1), 1);
+  assert.ok(Math.abs(getAttackRecoveryProgress(0.91, 1) - 0.5) < 1e-9);
+  assert.equal(getAttackRecoveryProgress(0.82, 1), 0);
+  assert.equal(getAttackRecoveryProgress(0.5, 1), 0);
+  assert.equal(getAttackRecoveryProgress(0, 1), 0);
+  assert.equal(getAttackRecoveryProgress(-0.1, 1), 0);
+  assert.equal(getAttackRecoveryProgress(0.1, 0), 0);
+  assert.equal(getAttackRecoveryProgress(Number.NaN, 1), 0);
+  assert.equal(getAttackRecoveryProgress(0.1, Number.POSITIVE_INFINITY), 0);
+});
 
 test('attack anticipation only activates during the final valid cooldown window', () => {
   assert.equal(getAttackWindupProgress(1, 1), 0);

@@ -5,7 +5,7 @@ import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
-import { getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
+import { getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLaneThreatSummary, getTowerHealthStatus } from './game/BattleTypes';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
 const { ccclass } = _decorator;
@@ -88,6 +88,8 @@ export class BattleSceneController extends Component {
   private graphics: any;
   private backgroundGraphics: any;
   private labels = new Map<string, any>();
+  private readonly previousUnitProgress = new Map<number, number>();
+  private readonly movingUnitIds = new Set<number>();
   private selectedCard: string | null = null;
   private selectedCardSource: 'hand' | 'reserve' = 'hand';
   private provincePicker = false;
@@ -640,16 +642,17 @@ export class BattleSceneController extends Component {
     }
   }
 
-  private drawUnit(unit: CombatUnit, used: Set<string>): void {
+  private drawUnit(unit: CombatUnit, used: Set<string>, walking: boolean): void {
     const basePosition = this.unitPosition(unit);
-    const walking = unit.moveSpeed > 0.001 && !unit.isBuilding && unit.attackCooldown <= 0.05;
+    const friendly = unit.side === 'player';
+    const facing = friendly ? 1 : -1;
+    const attackRecovery = getAttackRecoveryProgress(unit.attackCooldown, unit.attackInterval);
+    const lunge = !unit.isBuilding && unit.role !== 'support' ? attackRecovery * 3.5 : 0;
     const gait = this.visualClock * 11 + unit.id * 1.73;
     const step = walking ? Math.sin(gait) * 2.2 : 0;
     const bob = walking ? Math.abs(Math.sin(gait)) * 2.2 : Math.sin(gait * 0.45) * 0.6;
-    const x = basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0);
+    const x = basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0) + facing * lunge;
     const y = basePosition.y + bob;
-    const friendly = unit.side === 'player';
-    const facing = friendly ? 1 : -1;
     const isTitan = unit.cardId === 'tempest-titan';
     const isShield = unit.cardId === 'shieldbearer';
     const isSpear = unit.cardId === 'spear-trio';
@@ -784,6 +787,21 @@ export class BattleSceneController extends Component {
     }
 
     // Team-facing health bars sit just ahead of each unit's head.
+    if (attackRecovery > 0 && unit.role !== 'support') {
+      const weaponX = x + facing * (unit.isBuilding ? 23 : 21);
+      const weaponY = y + facing * 8;
+      const flash = unit.side === 'player'
+        ? new Color(190, 239, 255, Math.round(80 + attackRecovery * 170))
+        : new Color(255, 190, 151, Math.round(80 + attackRecovery * 170));
+      if (unit.role === 'ranged' || unit.isBuilding) {
+        this.circle(weaponX, weaponY, 2 + attackRecovery * 5, flash);
+        this.ring(weaponX, weaponY, 4 + attackRecovery * 5, flash, 1.5);
+      } else {
+        const reach = 7 + attackRecovery * 11;
+        this.line(weaponX - facing * 4, weaponY - 7, weaponX + facing * reach, weaponY + 7, flash, 2 + attackRecovery * 2);
+        this.line(weaponX - facing * 2, weaponY + 7, weaponX + facing * (reach - 2), weaponY - 5, flash, 1.5);
+      }
+    }
     this.drawHealthBar(x, y + facing * 32, isTitan ? 58 : 42, unit.hp / unit.maxHp);
     this.drawEnemyClassEmblem(unit, x, y);
     this.drawAttackAnticipation(unit, x, y, facing);
@@ -1203,6 +1221,19 @@ export class BattleSceneController extends Component {
     g.clear();
 
     const snapshot = this.battle.getSnapshot();
+    this.movingUnitIds.clear();
+    const activeUnitIds = new Set<number>();
+    for (const unit of [...snapshot.enemyUnits, ...snapshot.playerUnits]) {
+      activeUnitIds.add(unit.id);
+      const previousProgress = this.previousUnitProgress.get(unit.id);
+      if (previousProgress !== undefined && Math.abs(unit.progress - previousProgress) > 0.000001) {
+        this.movingUnitIds.add(unit.id);
+      }
+      this.previousUnitProgress.set(unit.id, unit.progress);
+    }
+    for (const unitId of this.previousUnitProgress.keys()) {
+      if (!activeUnitIds.has(unitId)) this.previousUnitProgress.delete(unitId);
+    }
     this.box(-340, 520, 680, 112, new Color(16, 30, 37), 20);
     if (this.waveAlertRemaining > 0 && this.waveAlertText) {
       this.box(-205, 420, 410, 42, new Color(106, 58, 48), 13);
@@ -1232,8 +1263,8 @@ export class BattleSceneController extends Component {
     this.drawDeploymentTargets(used);
     for (const tower of snapshot.towers) this.drawTower(tower, used);
     this.drawTowerDamageEffects();
-    for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used);
-    for (const unit of snapshot.playerUnits) this.drawUnit(unit, used);
+    for (const unit of snapshot.enemyUnits) this.drawUnit(unit, used, this.movingUnitIds.has(unit.id));
+    for (const unit of snapshot.playerUnits) this.drawUnit(unit, used, this.movingUnitIds.has(unit.id));
     this.drawProjectileEffects();
     this.drawCombatEffects();
     this.drawDamageNumbers(used);

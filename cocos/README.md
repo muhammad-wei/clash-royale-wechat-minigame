@@ -261,3 +261,8 @@ Each enemy displays a small emblem above its health bar. Scout, Raider, Brute, E
 ### Attack anticipation cues
 
 Combat units briefly show a small team-colored weapon-side tell during the final 22% of a valid attack cooldown. The cue is derived from simulation cooldown state and never changes damage timing. Support units are excluded because their cooldown may represent healing rather than an attack. First attacks do not flash prematurely.
+
+
+### Locomotion and attack follow-through
+
+Unit gait now follows actual normalized-position changes between render frames. The renderer maintains a per-active-unit progress cache and removes entries for departed units. A brief ranged muzzle flash or melee swing/follow-through is shown immediately after a strike, separate from the existing pre-strike anticipation cue. Support healing cooldowns are excluded from weapon effects. All animation is visual-only.
