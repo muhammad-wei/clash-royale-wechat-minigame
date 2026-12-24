@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
+import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
 import { BattleManager } from '../assets/scripts/game/BattleManager';
 import { WaveSpawner } from '../assets/scripts/game/WaveSpawner';
 import { AdManager } from '../assets/scripts/game/AdManager';
@@ -498,7 +499,7 @@ test('confirmed Emergency Mythic reward replaces the hand and consumes the boost
   assert.ok(battle.hand.includes('tempest-titan'));
   assert.ok(battle.hand.includes('meteor-fall'));
   assert.equal(battle.canRequestEmergencyMythicDrop, false);
-  assert.equal(await hooks.offerEmergencyMythic(battle), { status: 'unavailable', offerShareFallback: true });
+  assert.deepEqual(await hooks.offerEmergencyMythic(battle), { status: 'unavailable', offerShareFallback: true });
 });
 
 test('skipping the post-match video still claims only the base chest', async () => {
@@ -525,6 +526,87 @@ test('skipping the post-match video still claims only the base chest', async () 
   assert.deepEqual(result.chest, { gold: 60, cardShards: 6, multiplier: 1 });
   assert.equal(battle.canClaimResultChest, false);
   assert.equal(battle.walletGold, 160);
+});
+
+
+test('rewarded last stand keeps its no-ad path and revives only after confirmed completion', async () => {
+  const storage = createMemoryStorage();
+  const ads = AdManager.instance;
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  const skippedAd = {
+    async load() {},
+    async show() { closeHandler?.({ isEnded: false }); },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  ads.configure({ wxApi: { createRewardedVideoAd: () => skippedAd }, storage, adUnitId: 'test-last-stand-skip' });
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  const king = battle.towers.find((tower) => tower.id === 'king')!;
+  const damageTower = (battle as unknown as { damageTower(tower: typeof king, damage: number): void })
+    .damageTower.bind(battle);
+  damageTower(king, king.maxHp * 0.9);
+  assert.equal(battle.phase, 'paused');
+
+  const skipped = await new RewardedBattleHooks(ads).offerLastStand(battle);
+  assert.deepEqual(skipped, { status: 'skipped' });
+  assert.equal(battle.phase, 'battle');
+  assert.equal(king.hp, 300, 'skipping must not restore King HP');
+
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  const nextKing = battle.towers.find((tower) => tower.id === 'king')!;
+  closeHandler = null;
+  const completedAd = {
+    async load() {},
+    async show() { closeHandler?.({ isEnded: true }); },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  ads.configure({ wxApi: { createRewardedVideoAd: () => completedAd }, storage, adUnitId: 'test-last-stand-complete' });
+  const damageNextTower = (battle as unknown as { damageTower(tower: typeof nextKing, damage: number): void })
+    .damageTower.bind(battle);
+  damageNextTower(nextKing, nextKing.maxHp * 0.9);
+  const completed = await new RewardedBattleHooks(ads).offerLastStand(battle);
+  assert.deepEqual(completed, { status: 'completed', source: 'ad' });
+  assert.equal(battle.phase, 'battle');
+  assert.ok(nextKing.hp >= nextKing.maxHp * 0.5);
+});
+
+test('rewarded overdrive and mythic hooks resume safely when a video is skipped', async () => {
+  const storage = createMemoryStorage();
+  let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
+  const fakeAd = {
+    async load() {},
+    async show() { closeHandler?.({ isEnded: false }); },
+    onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
+      closeHandler = callback;
+    },
+    onError() {},
+  };
+  const ads = AdManager.instance;
+  ads.configure({ wxApi: { createRewardedVideoAd: () => fakeAd }, storage, adUnitId: 'test-boosts-skip' });
+  const hooks = new RewardedBattleHooks(ads);
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+
+  assert.equal(battle.canRequestOverdrive, true);
+  assert.deepEqual(await hooks.offerOverdrive(battle), { status: 'skipped' });
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.canRequestOverdrive, true, 'a skipped offer must not consume the boost');
+  assert.equal(battle.activateOverdrive(), true);
+  assert.equal(battle.canRequestOverdrive, false);
+
+  assert.equal(battle.canRequestEmergencyMythicDrop, true);
+  assert.deepEqual(await hooks.offerEmergencyMythic(battle), { status: 'skipped' });
+  assert.equal(battle.phase, 'battle');
+  assert.equal(battle.hand.includes('tempest-titan'), false,
+    'skipping Mythic Drop must not replace the hand');
 });
 
 test('Frost Turret applies its slow only after the projectile reaches the enemy', () => {

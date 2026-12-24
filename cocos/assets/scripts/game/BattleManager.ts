@@ -958,6 +958,14 @@ export class BattleManager {
     return true;
   }
 
+  get canRequestOverdrive(): boolean {
+    return this.phase === 'battle' && !this.overdriveUsed;
+  }
+
+  get canRequestEmergencyMythicDrop(): boolean {
+    return this.phase === 'battle' && !this.mythicDropUsed;
+  }
+
   applyLastStandRevive(): boolean {
     if (this.phase !== 'paused' || this.pausedFrom !== 'battle'
       || !this.lastStandOffered || this.lastStandUsed) return false;

@@ -157,6 +157,8 @@ The snippet is a scene-integration template, not a complete scene. Add Node/pref
 
 In AdManager.ts, replace YOUR_REWARDED_VIDEO_AD_UNIT_ID with the rewarded-video Ad Unit ID configured in the WeChat Mini Game console. Or pass it to AdManager.instance.configure() as shown above.
 
+Reward controls are wired into `BattleSceneController`: the battle HUD exposes Overdrive and Emergency Mythic once per run, Last Stand presents video revive and no-video continuation, and the result screen provides separate base and optional triple chest actions. A single in-flight guard prevents overlapping taps. Replace the placeholder rewarded-video Ad Unit ID in `AdManager.ts` with the value from the WeChat console before expecting real video playback; without it, the documented daily fallback path is used.
+
 Reward rules:
 - Only an onClose event with isEnded === true counts as a completed rewarded view.
 - Closing/skipping early gives no ad reward.

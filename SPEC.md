@@ -100,6 +100,7 @@ All placements are optional, user-initiated, frequency-capped per run, and appli
 ### 5.1 Last Stand Revive
 
 - Trigger one offer when the King Tower first drops below 15% HP and remains alive.
+- Show both a video revive action and a clearly visible continue-without-video action.
 - Pause all simulation clocks and combat while the modal is open.
 - On successful ad completion: remove all current enemies and restore King Tower HP to at least 50% of max.
 - On skip, failure, or user dismissal: resume the run without granting the revive.
@@ -107,20 +108,23 @@ All placements are optional, user-initiated, frequency-capped per run, and appli
 
 ### 5.2 Overdrive Elixir
 
-- Player may request once per run.
+- Player may request once per run through a visible in-battle optional reward control.
 - On successful ad completion: double energy regeneration for the next 45 simulation seconds.
+- If the user skips or the reward is unavailable, the run resumes without the bonus.
 - The timer pauses while ads/modals are open and resumes with the battle.
 
 ### 5.3 Emergency Mythic Drop
 
-- Player may request once per run.
+- Player may request once per run through a visible in-battle optional reward control.
 - On successful ad completion: replace the current hand with high-cost Tempest Titan / Meteor Fall options.
+- If the user skips or the reward is unavailable, the run resumes with the original hand.
 - This is a hand replacement, not a guaranteed free deployment; the player still manages energy.
 
 ### 5.4 Post-match chest multiplier
 
 - Victory and defeat both provide a base consolation/reward chest.
 - One completed rewarded video may multiply gold and card shards by 3.
+- Present base claim and optional triple-reward actions separately.
 - Base chest remains claimable if the user skips, no ad is available, or the daily free pass has already been used.
 - The result chest is idempotent; duplicate callbacks or repeated taps must not grant multiple chests.
 

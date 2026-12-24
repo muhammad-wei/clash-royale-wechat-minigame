@@ -1,6 +1,9 @@
 import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, sys, Game, game } from 'cc';
 import { AppLifecyclePause } from './game/AppLifecyclePause';
+import { AdManager } from './game/AdManager';
 import { BattleManager } from './game/BattleManager';
+import { RewardedBattleHooks } from './game/RewardedBattleHooks';
+import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
 import type { LaneId, BattleEvent, CombatUnit, BattleTower } from './game/BattleTypes';
 
@@ -67,7 +70,11 @@ interface DamageNumberVisualEffect {
 export class BattleSceneController extends Component {
   private battle!: BattleManager;
   private readonly lifecyclePause = new AppLifecyclePause();
+  private readonly rewardedHooks = new RewardedBattleHooks(AdManager.instance);
   private unsubscribeBattleEvents: (() => void) | null = null;
+  private rewardRequestBusy = false;
+  private rewardFeedbackText = '';
+  private rewardFeedbackRemaining = 0;
   private graphics: any;
   private backgroundGraphics: any;
   private labels = new Map<string, any>();
@@ -94,6 +101,8 @@ export class BattleSceneController extends Component {
       setItem: (key: string, value: string) => sys.localStorage.setItem(key, value),
     };
     this.battle = new BattleManager({ storage });
+    const wxApi = (globalThis as unknown as { wx?: unknown }).wx;
+    AdManager.instance.configure({ wxApi: wxApi as never, storage });
     this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
     this.node.getComponent(UITransform)!.setContentSize(750, 1334);
     const background = new Node('BattlefieldBackgroundLayer');
@@ -180,6 +189,8 @@ export class BattleSceneController extends Component {
     this.visualClock += visualDt;
     this.waveAlertRemaining = Math.max(0, this.waveAlertRemaining - visualDt);
     if (this.waveAlertRemaining === 0) this.waveAlertText = '';
+    this.rewardFeedbackRemaining = Math.max(0, this.rewardFeedbackRemaining - visualDt);
+    if (this.rewardFeedbackRemaining === 0) this.rewardFeedbackText = '';
     for (const effect of this.projectileEffects) effect.elapsed += visualDt;
     this.projectileEffects = this.projectileEffects.filter((effect) => effect.elapsed < effect.duration);
     for (const effect of this.visualEffects) effect.elapsed += visualDt;
@@ -831,6 +842,101 @@ export class BattleSceneController extends Component {
     }
   }
 
+
+  private showRewardFeedback(outcome: RewardedResult, rewardName: string): void {
+    if (outcome.status === 'completed') {
+      this.rewardFeedbackText = outcome.source === 'ad'
+        ? rewardName + '已生效'
+        : '今日免费补偿已生效：' + rewardName;
+    } else if (outcome.status === 'skipped') {
+      this.rewardFeedbackText = '已跳过视频，仍可继续游玩';
+    } else if (outcome.status === 'busy') {
+      this.rewardFeedbackText = '奖励请求正在处理中';
+    } else {
+      this.rewardFeedbackText = '视频暂不可用，不影响正常游玩';
+    }
+    this.rewardFeedbackRemaining = 3.2;
+  }
+
+  private async requestOverdrive(): Promise<void> {
+    if (this.rewardRequestBusy || !this.battle.canRequestOverdrive) return;
+    this.rewardRequestBusy = true;
+    try {
+      this.showRewardFeedback(await this.rewardedHooks.offerOverdrive(this.battle), '双倍能量');
+    } catch {
+      this.rewardFeedbackText = '奖励加载失败，战斗已恢复';
+      this.rewardFeedbackRemaining = 3.2;
+    } finally {
+      this.rewardRequestBusy = false;
+      this.render();
+    }
+  }
+
+  private async requestEmergencyMythic(): Promise<void> {
+    if (this.rewardRequestBusy || !this.battle.canRequestEmergencyMythicDrop) return;
+    this.rewardRequestBusy = true;
+    try {
+      this.showRewardFeedback(await this.rewardedHooks.offerEmergencyMythic(this.battle), '紧急神话卡');
+    } catch {
+      this.rewardFeedbackText = '奖励加载失败，战斗已恢复';
+      this.rewardFeedbackRemaining = 3.2;
+    } finally {
+      this.rewardRequestBusy = false;
+      this.render();
+    }
+  }
+
+  private async requestLastStandRevive(): Promise<void> {
+    if (this.rewardRequestBusy || !this.lastStandPrompt) return;
+    this.rewardRequestBusy = true;
+    try {
+      const outcome = await this.rewardedHooks.offerLastStand(this.battle);
+      if (outcome.status !== 'busy') this.lastStandPrompt = false;
+      this.showRewardFeedback(outcome, '主城复活');
+    } catch {
+      this.battle.resume();
+      this.lastStandPrompt = false;
+      this.rewardFeedbackText = '奖励加载失败，战斗已恢复';
+      this.rewardFeedbackRemaining = 3.2;
+    } finally {
+      this.rewardRequestBusy = false;
+      this.render();
+    }
+  }
+
+  private claimBaseChest(): void {
+    const chest = this.battle.claimResultChest();
+    if (!chest) return;
+    this.resultChestText = '已领取基础奖励：+' + chest.gold + ' 金币';
+    this.rewardFeedbackText = this.resultChestText;
+    this.rewardFeedbackRemaining = 4;
+    this.render();
+  }
+
+  private async requestTripledChest(): Promise<void> {
+    if (this.rewardRequestBusy || !this.battle.canClaimResultChest) return;
+    this.rewardRequestBusy = true;
+    try {
+      const result = await this.rewardedHooks.claimPostMatchChest(this.battle);
+      if (result.outcome.status === 'busy') {
+        this.rewardFeedbackText = '奖励请求正在处理中';
+        this.rewardFeedbackRemaining = 3.2;
+      } else if (result.chest) {
+        this.resultChestText = result.chest.multiplier === 3
+          ? '已领取三倍奖励：+' + result.chest.gold + ' 金币'
+          : '已领取基础奖励：+' + result.chest.gold + ' 金币';
+        this.rewardFeedbackText = this.resultChestText;
+        this.rewardFeedbackRemaining = 4;
+      }
+    } catch {
+      this.rewardFeedbackText = '奖励加载失败，可领取基础奖励';
+      this.rewardFeedbackRemaining = 3.2;
+    } finally {
+      this.rewardRequestBusy = false;
+      this.render();
+    }
+  }
+
   private render(): void {
     if (!this.graphics || !this.battle) return;
     const g = this.graphics;
@@ -891,8 +997,23 @@ export class BattleSceneController extends Component {
     } else if (snapshot.phase === 'battle') {
       this.label('hint', this.selectedCard ? '选择部署路线：左路 / 右路' : '选择卡牌部署，守住两条战线',
         0, 475, 18, new Color(255, 242, 196)); used.add('hint');
+      const overdriveReady = this.battle.canRequestOverdrive;
+      const mythicReady = this.battle.canRequestEmergencyMythicDrop;
+      this.box(-322, 322, 194, 48, overdriveReady ? new Color(44, 102, 126) : new Color(50, 59, 59), 11);
+      this.label('reward-overdrive', overdriveReady ? '视频 · 双倍能量' : '双倍能量 · 已用',
+        -225, 346, 15, overdriveReady ? new Color(230, 248, 255) : new Color(155, 165, 160), 180, 28);
+      used.add('reward-overdrive');
+      this.box(-112, 322, 194, 48, mythicReady ? new Color(105, 74, 126) : new Color(50, 59, 59), 11);
+      this.label('reward-mythic', mythicReady ? '视频 · 紧急神话卡' : '神话卡 · 已用',
+        -15, 346, 15, mythicReady ? new Color(248, 231, 255) : new Color(155, 165, 160), 180, 28);
+      used.add('reward-mythic');
       this.box(250, 395, 90, 52, new Color(72, 85, 91), 12);
       this.label('pause', '暂停', 295, 420, 18); used.add('pause');
+    }
+    if (this.rewardFeedbackRemaining > 0 && this.rewardFeedbackText) {
+      this.box(-235, 275, 470, 38, new Color(23, 42, 47), 10);
+      this.label('reward-feedback', this.rewardFeedbackText, 0, 294, 16, new Color(224, 237, 212), 440, 26);
+      used.add('reward-feedback');
     }
 
     if ((snapshot.phase === 'intermission' || snapshot.phase === 'idle') && !this.provincePicker
@@ -905,8 +1026,12 @@ export class BattleSceneController extends Component {
       this.box(-250, -65, 500, 150, new Color(18, 31, 39), 22);
       this.label('pause-title', this.lifecyclePause.awaitingUserResume ? '后台暂停 · 点击继续' : '战斗已暂停',
         0, 45, 26, new Color(255, 220, 159)); used.add('pause-title');
-      this.box(-120, -45, 240, 58, new Color(73, 125, 102), 12);
-      this.label('pause-resume', '继续', 0, -16, 20); used.add('pause-resume');
+      if (this.rewardRequestBusy) {
+        this.label('pause-title', '正在处理视频奖励…', 0, 45, 24, new Color(255, 220, 159));
+      } else {
+        this.box(-120, -45, 240, 58, new Color(73, 125, 102), 12);
+        this.label('pause-resume', '继续', 0, -16, 20); used.add('pause-resume');
+      }
     }
 
     if (this.provincePicker) {
@@ -924,8 +1049,11 @@ export class BattleSceneController extends Component {
       this.box(-285, -80, 570, 210, new Color(32, 42, 46), 22);
       this.label('last-stand-title', '主城危急！', 0, 80, 28, new Color(255, 178, 140)); used.add('last-stand-title');
       this.label('last-stand-copy', '可继续战斗，或选择不复活', 0, 30, 19); used.add('last-stand-copy');
-      this.box(-120, -45, 240, 62, new Color(74, 125, 104), 12);
-      this.label('last-stand-button', '不复活，继续', 0, -14, 20); used.add('last-stand-button');
+      this.box(-270, -45, 255, 62, this.rewardRequestBusy ? new Color(52, 60, 60) : new Color(65, 109, 139), 12);
+      this.label('last-stand-ad', this.rewardRequestBusy ? '正在处理…' : '视频复活 · 恢复主城',
+        -142, -14, 17, new Color(237, 246, 255), 238, 32); used.add('last-stand-ad');
+      this.box(15, -45, 255, 62, new Color(74, 125, 104), 12);
+      this.label('last-stand-button', '不看视频，继续', 142, -14, 18); used.add('last-stand-button');
     }
 
     if (snapshot.phase === 'result') {
@@ -934,8 +1062,15 @@ export class BattleSceneController extends Component {
         0, 105, 32, new Color(255, 218, 153)); used.add('result-title');
       this.label('result-detail', '存活防御塔：' + snapshot.towers.filter(t => t.alive).length + ' / 3',
         0, 55, 20); used.add('result-detail');
-      this.box(-145, -65, 290, 58, new Color(73, 125, 102), 12);
-      this.label('result-claim', this.resultChestText || '领取结算奖励', 0, -34, 20); used.add('result-claim');
+      if (this.battle.canClaimResultChest) {
+        this.box(-275, -65, 260, 58, new Color(73, 125, 102), 12);
+        this.label('result-claim-base', '领取基础奖励', -145, -34, 18); used.add('result-claim-base');
+        this.box(15, -65, 260, 58, this.rewardRequestBusy ? new Color(54, 62, 62) : new Color(87, 111, 143), 12);
+        this.label('result-claim-triple', this.rewardRequestBusy ? '处理中…' : '视频 · 三倍奖励',
+          145, -34, 18); used.add('result-claim-triple');
+      } else {
+        this.label('result-claim', this.resultChestText || '奖励已领取', 0, -34, 19); used.add('result-claim');
+      }
       this.box(-145, -155, 290, 54, new Color(62, 88, 101), 12);
       this.label('result-restart', '再来一局', 0, -128, 19); used.add('result-restart');
     }
@@ -953,7 +1088,7 @@ export class BattleSceneController extends Component {
     const phase = this.battle.phase;
 
     if (phase === 'paused' && !this.lastStandPrompt) {
-      if (y >= -85 && y <= 25) {
+      if (!this.rewardRequestBusy && y >= -85 && y <= 25) {
         if (this.lifecyclePause.awaitingUserResume) this.lifecyclePause.resume(this.battle);
         else this.battle.resume();
       }
@@ -972,20 +1107,26 @@ export class BattleSceneController extends Component {
     }
 
     if (this.lastStandPrompt) {
+      if (this.rewardRequestBusy) return;
       if (y >= -80 && y <= 45) {
-        // The ad is optional; this button is the honest no-ad continuation path.
-        this.lastStandPrompt = false;
-        this.battle.resume();
+        if (x < 0) {
+          void this.requestLastStandRevive();
+        } else {
+          // The ad is optional; this button is the honest no-ad continuation path.
+          this.lastStandPrompt = false;
+          this.battle.resume();
+        }
       }
       return;
     }
 
     if (phase === 'result') {
+      if (this.rewardRequestBusy) return;
       if (y >= -100 && y <= -5) {
-        const chest = this.battle.claimResultChest();
-        if (chest) this.resultChestText = '已领取 +' + chest.gold + ' 金币';
-        this.selectedCard = null;
-        this.render();
+        if (this.battle.canClaimResultChest) {
+          if (x < 0) this.claimBaseChest();
+          else void this.requestTripledChest();
+        }
       } else if (y >= -190 && y < -105) {
         if (this.battle.canClaimResultChest) this.battle.claimResultChest();
         this.resultChestText = '';
@@ -997,6 +1138,15 @@ export class BattleSceneController extends Component {
     if (phase === 'idle' || phase === 'intermission') {
       if (y >= -105 && y <= -15 && this.battle.tutorialCompleted
         && this.battle.provinceId !== 'unassigned') this.battle.startDefenseRun();
+      return;
+    }
+
+    if (phase === 'battle' && y >= 310 && y <= 375) {
+      if (x >= -322 && x <= -128) {
+        if (this.battle.canRequestOverdrive) void this.requestOverdrive();
+      } else if (x >= -112 && x <= 82) {
+        if (this.battle.canRequestEmergencyMythicDrop) void this.requestEmergencyMythic();
+      }
       return;
     }
 
