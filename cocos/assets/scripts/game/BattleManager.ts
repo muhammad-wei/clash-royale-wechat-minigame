@@ -392,6 +392,16 @@ export class BattleManager {
         .sort((a, b) => b.progress - a.progress);
       const impactCenter = laneTargets[0]?.progress;
       if (impactCenter === undefined) return false;
+      this.emit({
+        type: 'combat-hit',
+        lane,
+        attackerSide: 'player',
+        attackStyle: 'spell',
+        fromProgress: impactCenter,
+        toProgress: impactCenter,
+        targetKind: 'unit',
+        damage: card.effect.damage,
+      });
       for (const enemy of laneTargets) {
         if (Math.abs(enemy.progress - impactCenter) > card.effect.splashRadius) continue;
         enemy.hp -= card.effect.damage;
@@ -447,6 +457,16 @@ export class BattleManager {
       if (target) {
         if (unit.attackCooldown <= 0) {
           unit.attackCooldown = unit.attackInterval;
+          this.emit({
+            type: 'combat-hit',
+            lane: unit.lane,
+            attackerSide: 'player',
+            attackStyle: unit.role === 'ranged' || unit.role === 'support' || unit.isBuilding ? 'projectile' : 'melee',
+            fromProgress: unit.progress,
+            toProgress: target.progress,
+            targetKind: 'unit',
+            damage: unit.damage,
+          });
           this.damageEnemy(target, unit.damage, unit.splashRadius);
         }
       } else if (!unit.isBuilding) {
@@ -465,6 +485,16 @@ export class BattleManager {
       if (defender) {
         if (enemy.attackCooldown <= 0) {
           enemy.attackCooldown = enemy.attackInterval;
+          this.emit({
+            type: 'combat-hit',
+            lane: enemy.lane,
+            attackerSide: 'enemy',
+            attackStyle: enemy.role === 'ranged' || enemy.role === 'support' || enemy.isBuilding ? 'projectile' : 'melee',
+            fromProgress: enemy.progress,
+            toProgress: defender.progress,
+            targetKind: 'unit',
+            damage: enemy.damage,
+          });
           defender.hp -= enemy.damage;
           if (defender.hp <= 0) defender.isDead = true;
         }
@@ -481,6 +511,17 @@ export class BattleManager {
         const targetTower = this.getLaneTargetTower(enemy.lane);
         if (targetTower && enemy.attackCooldown <= 0) {
           enemy.attackCooldown = enemy.attackInterval;
+          this.emit({
+            type: 'combat-hit',
+            lane: enemy.lane,
+            attackerSide: 'enemy',
+            attackStyle: enemy.role === 'ranged' ? 'projectile' : 'melee',
+            fromProgress: enemy.progress,
+            toProgress: 1,
+            targetKind: 'tower',
+            targetTowerId: targetTower.id,
+            damage: enemy.damage,
+          });
           this.damageTower(targetTower, enemy.damage);
         }
       }
@@ -502,6 +543,17 @@ export class BattleManager {
       candidates.sort((a, b) => b.progress - a.progress);
       const target = candidates[0];
       tower.attackCooldown = tower.attackInterval;
+      this.emit({
+        type: 'combat-hit',
+        lane: target.lane,
+        attackerSide: 'player',
+        attackStyle: 'projectile',
+        fromProgress: 1,
+        toProgress: target.progress,
+        targetKind: 'unit',
+        attackerTowerId: tower.id,
+        damage: tower.attackDamage,
+      });
       this.damageEnemy(target, tower.attackDamage);
     }
     if (tutorial) this.removeDeadUnits();
