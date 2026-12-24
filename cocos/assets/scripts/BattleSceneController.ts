@@ -129,6 +129,9 @@ export class BattleSceneController extends Component {
         this.selectedCard = null;
         this.selectedCardSource = 'hand';
         this.projectileEffects.length = 0;
+        this.visualEffects.length = 0;
+        this.damageNumbers.length = 0;
+        this.deathEffects.length = 0;
       }
     });
 
