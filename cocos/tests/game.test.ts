@@ -280,6 +280,47 @@ test('pause freezes time, wave spawning, and energy regeneration', () => {
   assert.equal(battle.enemyUnits.length, enemies);
 });
 
+test('Frost Turret applies its slow only after the projectile reaches the enemy', () => {
+  const battle = new BattleManager();
+  completeTutorial(battle);
+  battle.startDefenseRun('zhejiang', '2026-12-24');
+  battle.energy = 10;
+  battle.hand[0] = 'frost-turret';
+
+  const target = {
+    id: 9004,
+    side: 'enemy' as const,
+    lane: 'left' as const,
+    role: 'melee' as const,
+    hp: 2000,
+    maxHp: 2000,
+    damage: 50,
+    attackInterval: 1,
+    attackCooldown: 0,
+    attackRange: 0.075,
+    moveSpeed: 0.12,
+    progress: 0.68,
+    isBuilding: false,
+    isDead: false,
+  };
+  battle.enemyUnits.push(target);
+
+  let slowed = 0;
+  battle.onEvent((event) => {
+    if (event.type === 'unit-slowed' && event.unitId === target.id) slowed += 1;
+  });
+
+  assert.equal(battle.deployCard('frost-turret', 'left'), true);
+  battle.update(1 / 60);
+  assert.equal(slowed, 0);
+  assert.equal(target.slowRemainingSeconds ?? 0, 0);
+
+  for (let frame = 0; frame < 12; frame++) battle.update(1 / 60);
+  assert.equal(slowed, 1);
+  assert.equal(target.slowFactor, 0.55);
+  assert.ok((target.slowRemainingSeconds ?? 0) > 0);
+});
+
 test('Spear Trio deploys three independent bodies with preserved aggregate stats', () => {
   const battle = new BattleManager();
   battle.startTutorial();
