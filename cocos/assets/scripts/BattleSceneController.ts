@@ -87,6 +87,7 @@ export class BattleSceneController extends Component {
       if (event.type === 'match-ended') {
         this.lastStandPrompt = false;
         this.selectedCard = null;
+        this.projectileEffects.length = 0;
       }
     });
 
@@ -104,7 +105,8 @@ export class BattleSceneController extends Component {
 
   update(dt: number): void {
     this.battle.update(dt);
-    const visualDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0;
+    const visualDt = this.battle.phase === 'paused' || !Number.isFinite(dt)
+      ? 0 : Math.max(0, Math.min(dt, 0.1));
     this.visualClock += visualDt;
     for (const effect of this.projectileEffects) effect.elapsed += visualDt;
     this.projectileEffects = this.projectileEffects.filter((effect) => effect.elapsed < effect.duration);
