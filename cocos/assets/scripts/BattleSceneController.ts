@@ -18,6 +18,7 @@ interface ProjectileVisualEffect {
   id: number;
   lane: LaneId;
   attackerSide: 'player' | 'enemy';
+  attackerUnitId?: number;
   fromProgress: number;
   toProgress: number;
   targetKind: 'unit' | 'tower';
@@ -161,6 +162,7 @@ export class BattleSceneController extends Component {
       id: event.projectileId,
       lane: event.lane,
       attackerSide: event.attackerSide,
+      attackerUnitId: event.attackerUnitId,
       fromProgress: event.fromProgress,
       toProgress: event.toProgress,
       targetKind: event.targetKind,
@@ -215,9 +217,15 @@ export class BattleSceneController extends Component {
   private drawProjectileEffects(): void {
     const snapshot = this.battle.getSnapshot();
     for (const projectile of this.projectileEffects) {
+      const attackingUnits = projectile.attackerSide === 'player'
+        ? snapshot.playerUnits : snapshot.enemyUnits;
+      const attacker = projectile.attackerUnitId === undefined
+        ? undefined : attackingUnits.find((unit) => unit.id === projectile.attackerUnitId);
       const start = projectile.attackerTowerId
         ? this.towerPoint(projectile.attackerTowerId)
-        : this.progressPoint(projectile.lane, projectile.fromProgress);
+        : attacker
+          ? this.unitPosition(attacker)
+          : this.progressPoint(projectile.lane, projectile.fromProgress);
       const targetUnits = projectile.attackerSide === 'player'
         ? snapshot.enemyUnits : snapshot.playerUnits;
       const movingTarget = projectile.targetUnitId === undefined
