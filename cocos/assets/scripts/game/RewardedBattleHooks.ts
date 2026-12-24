@@ -26,7 +26,7 @@ export class RewardedBattleHooks {
   }
 
   async offerOverdrive(battle: BattleManager): Promise<RewardedResult> {
-    if (battle.phase !== 'battle' || !battle.pause()) {
+    if (!battle.canRequestOverdrive || battle.phase !== 'battle' || !battle.pause()) {
       return { status: 'unavailable', offerShareFallback: true };
     }
     const outcome = await this.ads.showRewarded('overdrive-elixir');
@@ -39,7 +39,7 @@ export class RewardedBattleHooks {
   }
 
   async offerEmergencyMythic(battle: BattleManager): Promise<RewardedResult> {
-    if (battle.phase !== 'battle' || !battle.pause()) {
+    if (!battle.canRequestEmergencyMythicDrop || battle.phase !== 'battle' || !battle.pause()) {
       return { status: 'unavailable', offerShareFallback: true };
     }
     const outcome = await this.ads.showRewarded('emergency-mythic-drop');

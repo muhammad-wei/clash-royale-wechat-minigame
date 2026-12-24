@@ -118,7 +118,7 @@ Orchestrates four placements:
 - Emergency Mythic Drop: replaces the hand with Tempest Titan / Meteor Fall options.
 - Post-match chest: multiplies the base chest by three once.
 
-The Cocos scene exposes both battle boosts as visible optional controls, offers revive-or-continue choices at Last Stand, and separates base chest claim from the video multiplier. Skipped or unavailable boosts resume without granting the effect; a skipped/unavailable chest video still claims only the base chest. Reward requests are guarded against duplicate taps.
+The Cocos scene exposes both battle boosts as visible optional controls, offers revive-or-continue choices at Last Stand, and separates base chest claim from the video multiplier. The reward adapter and scene both guard duplicate requests; one-per-run boost availability is checked before an ad is started. Skipped or unavailable boosts resume without granting the effect; a skipped/unavailable chest video still claims only the base chest.
 
 No reward may be granted on a skipped view. Base chest remains available without an ad.
 
