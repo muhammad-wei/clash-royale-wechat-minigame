@@ -10,7 +10,7 @@ import {
   Vec3,
   game,
 } from 'cc';
-import { CARD_BY_ID, STARTER_DECK_IDS } from './game/DeckAndCardData';
+import { STARTER_DECK_IDS } from './game/DeckAndCardData';
 import { createDuelBattle } from './duel/DuelBattle';
 import { DuelMatchRuntime } from './duel/DuelMatchRuntime';
 import {
@@ -106,6 +106,7 @@ export class DuelBattleSceneController extends Component {
   private worldGraphics!: Graphics;
   private uiGraphics!: Graphics;
   private readonly labels = new Map<string, Label>();
+  private readonly usedLabelKeys = new Set<string>();
   private selectedCardId: string | null = null;
   private feedbackText = '';
   private feedbackRemaining = 0;
@@ -154,11 +155,8 @@ export class DuelBattleSceneController extends Component {
     this.node.off(Node.EventType.TOUCH_END, this.touchHandler, this);
     game.off(Game.EVENT_HIDE, this.appHideHandler, this);
     game.off(Game.EVENT_SHOW, this.appShowHandler, this);
-    for (const label of this.labels.values()) {
-      if (label && label.node && !label.node.isValid) continue;
-      label.node.destroy();
-    }
     this.labels.clear();
+    this.usedLabelKeys.clear();
   }
 
   update(deltaSeconds: number): void {
@@ -264,6 +262,7 @@ export class DuelBattleSceneController extends Component {
     );
     this.worldGraphics.clear();
     this.uiGraphics.clear();
+    this.usedLabelKeys.clear();
     this.drawDeploymentZones(snapshot);
     for (const structure of snapshot.structures) this.drawStructure(structure);
     for (const unit of snapshot.units) this.drawUnit(unit);
@@ -277,6 +276,9 @@ export class DuelBattleSceneController extends Component {
     this.drawHud(snapshot);
     if (snapshot.phase === 'ended') this.drawResultOverlay(snapshot);
     else if (this.runtime.isPaused) this.drawPauseOverlay();
+    for (const [key, label] of this.labels) {
+      label.node.active = this.usedLabelKeys.has(key);
+    }
   }
 
   private drawDeploymentZones(snapshot: DuelSceneSnapshot): void {
@@ -457,6 +459,7 @@ export class DuelBattleSceneController extends Component {
     width: number,
     height: number,
   ): void {
+    this.usedLabelKeys.add(key);
     let label = this.labels.get(key);
     if (!label) {
       const node = new Node('DuelText_' + key);
