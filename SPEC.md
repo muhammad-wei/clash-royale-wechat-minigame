@@ -78,7 +78,7 @@ The current simulation is an early rules foundation. Ranged and tower projectile
 - Difficulty should come from decision quality and reaction policy, not hidden resource advantages.
 - AI must never access information the player cannot see unless a future difficulty setting explicitly discloses an intentional handicap.
 
-The current AI module is a baseline heuristic, not release-quality opponent behavior. It is not yet scheduled or integrated into a running scene.
+The current AI module is a baseline heuristic, not release-quality opponent behavior. A deterministic fixed-tick scheduler now controls its decision cadence and applies commands through the shared deployment validator; Cocos scene integration and full-match playtesting remain outstanding.
 
 ## 6. Visual direction and asset rules
 
@@ -123,6 +123,7 @@ The current AI module is a baseline heuristic, not release-quality opponent beha
 - Ranged units and towers launch deterministic projectiles; damage applies on impact, and projectiles aimed at destroyed targets do not apply damage.
 - Towers, unit combat, keep destruction and time-limit result are covered by tests.
 - AI emits legal commands and never receives extra resources.
+- AI decision cadence is deterministic in simulation ticks and stops after match end.
 
 ### Gate B — playable Cocos vertical slice
 

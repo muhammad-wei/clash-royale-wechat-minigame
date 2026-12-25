@@ -25,6 +25,7 @@ cocos/assets/scripts/
     DuelTypes.ts       # match, participant, unit, tower and command contracts
     DuelBattle.ts      # match creation, deployment, fixed-step simulation and projectiles
     DuelAI.ts          # deterministic baseline tactical decision
+  duel/DuelAIScheduler.ts # fixed-tick AI cadence and validated command application
   game/
     BattleTypes.ts     # shared lane identifiers and legacy battle contracts
     DeckAndCardData.ts # shared card catalogue and starter deck
@@ -34,7 +35,7 @@ cocos/tests/
   game.test.ts         # historical battle-system tests
 ```
 
-The TapTap scene adapter has not yet been implemented. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
+The engine-independent AI scheduler is now implemented and tested. It invokes the baseline decision function on configured fixed-tick intervals and applies accepted commands through tryDeployCard. The TapTap scene adapter has not yet been implemented. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
 
 ## 3. Domain contracts
 
@@ -110,7 +111,7 @@ Not yet implemented:
 - bridge crossing constraints and lane-switch behavior;
 - building lifetime/decay and placement collision;
 - richer targeting priorities, retarget cooldowns and attack telegraphs;
-- full AI scheduling, reaction delays, difficulty profiles and match-level policy.
+- scene-level AI integration, configurable difficulty profiles and match-level policy.
 
 These are explicit follow-up engineering tasks. Do not represent the current prototype as a complete Clash Royale-like combat system.
 
@@ -125,7 +126,7 @@ chooseDuelAICommand(state, side, options) reads only the supplied public state a
 - applies an energy reserve preference;
 - resolves ties by stable card ID and lane ordering.
 
-It does not mutate the battle. The caller is responsible for scheduling decisions and applying the returned command through tryDeployCard. This separation allows the AI to be tested independently and prevents AI-only combat rules.
+It does not mutate the battle. DuelAIScheduler.ts owns deterministic decision timing and applies returned commands through tryDeployCard. It is called once immediately before each simulation tick; it does not depend on render-frame timing. This separation allows the AI to be tested independently and prevents AI-only combat rules.
 
 Future AI work should add explicit tactical roles (defend, counter-push, pressure, spell value, cycle), action cadence, threat horizons, resource planning and difficulty profiles. Difficulty may adjust reaction interval and decision quality, but not hidden energy or card stats.
 
@@ -180,7 +181,7 @@ Required validation sequence:
 
 1. Fix and expand the simulation tests based on actual local execution.
 2. Correct combat details before scene integration: deterministic simultaneous damage, healing, status effects, squad spacing and buildings.
-3. Add an AI scheduler and test complete AI-vs-static-command matches.
+3. Integrate the fixed-tick AI scheduler into the Cocos match controller and test complete AI-vs-player-command matches.
 4. Add replayable command logs for deterministic debugging.
 5. Create the new TapTap Cocos scene adapter and battle HUD.
 6. Replace prototype vector units with rigged, shared-base faction assets.

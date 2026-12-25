@@ -9,6 +9,7 @@ import {
   tryDeployCard,
 } from '../assets/scripts/duel/DuelBattle';
 import { chooseDuelAICommand } from '../assets/scripts/duel/DuelAI';
+import { createDuelAIScheduler, stepDuelBattleWithAI, updateDuelAIScheduler } from '../assets/scripts/duel/DuelAIScheduler';
 
 function cardForCost(hand: readonly string[], minimumCost: number, energy: number): string {
   const id = hand.find((cardId) => {
@@ -420,4 +421,80 @@ test('AI evaluates spell value by the number of enemies inside the authored radi
   assert.equal(decision.command?.lane, 'right');
   assert.equal(decision.reason, 'defend');
   assert.equal(tryDeployCard(state, decision.command!).ok, true);
+});
+
+
+test('AI scheduler follows deterministic fixed-tick delay and decision cadence', () => {
+  const state = createDuelBattle({
+    seed: 'ai-scheduler-cadence',
+    southDeck: Array(8).fill('squire'),
+    startingEnergy: 5,
+  });
+  const scheduler = createDuelAIScheduler('south', {
+    initialDelaySeconds: 0.1,
+    decisionIntervalSeconds: 0.25,
+    reserveEnergy: 0,
+  });
+
+  for (let index = 0; index < 5; index++) {
+    assert.deepEqual(updateDuelAIScheduler(state, scheduler), {
+      due: false,
+      decision: null,
+      deployment: null,
+    });
+    stepDuelBattle(state);
+  }
+
+  const first = updateDuelAIScheduler(state, scheduler);
+  assert.equal(first.due, true);
+  assert.equal(first.decision?.command?.side, 'south');
+  assert.deepEqual(first.deployment, {
+    ok: true,
+    cardId: 'squire',
+    unitsCreated: 1,
+  });
+  assert.equal(state.tick, 5, 'the scheduler applies a command before the scheduled fixed tick');
+  assert.equal(scheduler.nextDecisionTick, 21);
+
+  stepDuelBattle(state);
+  for (let index = 0; index < 14; index++) stepDuelBattle(state);
+  const second = updateDuelAIScheduler(state, scheduler);
+  assert.equal(state.tick, 20);
+  assert.equal(second.due, true, 'the next decision becomes due on tick 21');
+  assert.equal(second.decision?.reason, 'wait', 'the AI may choose to wait when it cannot afford a card');
+  assert.equal(scheduler.nextDecisionTick, 36);
+});
+
+test('scheduled AI and fixed-step battle replay identically from the same seed', () => {
+  const run = () => {
+    const state = createDuelBattle({
+      seed: 'ai-scheduler-replay',
+      northDeck: Array(8).fill('squire'),
+      startingEnergy: 5,
+    });
+    const scheduler = createDuelAIScheduler('north', {
+      initialDelaySeconds: 0,
+      decisionIntervalSeconds: 0.4,
+      reserveEnergy: 0,
+    });
+    for (let index = 0; index < 480 && state.phase === 'playing'; index++) {
+      stepDuelBattleWithAI(state, scheduler);
+    }
+    return state;
+  };
+
+  assert.deepEqual(run(), run());
+});
+
+test('AI scheduler does not decide or deploy after the match has ended', () => {
+  const state = createDuelBattle({ seed: 'ai-scheduler-ended' });
+  const scheduler = createDuelAIScheduler('south', {
+    initialDelaySeconds: 0,
+    decisionIntervalSeconds: 0.25,
+  });
+  state.phase = 'ended';
+  const before = JSON.stringify(state);
+  const update = updateDuelAIScheduler(state, scheduler);
+  assert.deepEqual(update, { due: false, decision: null, deployment: null });
+  assert.equal(JSON.stringify(state), before);
 });
