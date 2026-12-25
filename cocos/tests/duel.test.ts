@@ -361,3 +361,54 @@ test('a projectile is discarded if its target is destroyed before impact', () =>
   stepDuelBattleSeconds(state, 0.2);
   assert.equal(state.projectiles.length, 0);
 });
+
+test('mirrored units have mirrored movement and identical combat outcomes', () => {
+  const deck = Array(8).fill('squire');
+  const state = createDuelBattle({
+    seed: 'mirrored-runtime',
+    northDeck: deck,
+    southDeck: deck,
+    startingEnergy: 5,
+  });
+  tryDeployCard(state, {
+    type: 'deploy-card', side: 'north', cardId: 'squire', lane: 'left',
+  });
+  tryDeployCard(state, {
+    type: 'deploy-card', side: 'south', cardId: 'squire', lane: 'left',
+  });
+
+  stepDuelBattleSeconds(state, 1.4);
+  const northUnit = state.units.find((unit) => unit.side === 'north')!;
+  const southUnit = state.units.find((unit) => unit.side === 'south')!;
+  assert.ok(Math.abs(northUnit.position + southUnit.position - 1) < 1e-9);
+  assert.equal(northUnit.hp, southUnit.hp);
+  assert.equal(northUnit.attackCooldown, southUnit.attackCooldown);
+});
+
+test('AI evaluates spell value by the number of enemies inside the authored radius', () => {
+  const state = createDuelBattle({
+    seed: 'ai-spell-value',
+    northDeck: Array(8).fill('meteor-fall'),
+    startingEnergy: 10,
+  });
+  state.units.push(
+    {
+      id: 801, cardId: 'squire', side: 'south', lane: 'right', role: 'melee',
+      position: 0.62, hp: 1000, maxHp: 1000, damage: 10,
+      attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
+      moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
+    },
+    {
+      id: 802, cardId: 'squire', side: 'south', lane: 'right', role: 'melee',
+      position: 0.85, hp: 1000, maxHp: 1000, damage: 10,
+      attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
+      moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
+    },
+  );
+
+  const decision = chooseDuelAICommand(state, 'north');
+  assert.equal(decision.command?.cardId, 'meteor-fall');
+  assert.equal(decision.command?.lane, 'right');
+  assert.equal(decision.reason, 'defend');
+  assert.equal(tryDeployCard(state, decision.command!).ok, true);
+});
