@@ -480,15 +480,6 @@ export class DuelBattleSceneController extends Component {
     label.node.active = true;
   }
 
-  private hideStaleHandLabels(handLength: number): void {
-    for (let index = handLength; index < 4; index++) {
-      for (const suffix of ['cost', 'name', 'kind']) {
-        const label = this.labels.get('card-' + suffix + '-' + index);
-        if (label) label.node.active = false;
-      }
-    }
-  }
-
   private formatTime(seconds: number): string {
     const safe = Math.max(0, Math.floor(seconds));
     return Math.floor(safe / 60) + ':' + String(safe % 60).padStart(2, '0');
