@@ -321,7 +321,8 @@ export class DuelBattleSceneController extends Component {
       fillCircle(g, structure.x, structure.y + 8, 4,
         new Color(229, 207, 157));
     }
-    this.drawHealthBar(structure.x, structure.y + height * 0.58,
+    const facing = structure.side === this.runtime.playerSide ? 1 : -1;
+    this.drawHealthBar(structure.x, structure.y + facing * height * 0.58,
       isKeep ? 88 : 70, structure.hpRatio);
   }
 
@@ -332,6 +333,7 @@ export class DuelBattleSceneController extends Component {
     const trim = friendly ? new Color(165, 218, 219) : new Color(231, 163, 125);
     const shadow = new Color(39, 55, 47, 190);
     const radius = unit.isBuilding ? 18 : 15;
+    const facing = unit.side === this.runtime.playerSide ? 1 : -1;
 
     fillEllipse(g, unit.x, unit.y - 10, radius + 4, 6, shadow);
     if (unit.isBuilding) {
@@ -339,24 +341,26 @@ export class DuelBattleSceneController extends Component {
       fillBox(g, unit.x - 15, unit.y - 11, 30, 23, armor, 5);
       strokeLine(g, unit.x - 13, unit.y + 2, unit.x + 13, unit.y + 2, trim, 3);
     } else {
-      // A shared base silhouette is used by both teams; only palette values differ.
+      // Both seats use the same silhouette, mirrored toward the opposing keep.
       fillBox(g, unit.x - 10, unit.y - 12, 20, 24, armor, 7);
       fillBox(g, unit.x - 8, unit.y - 1, 16, 5, trim, 2);
-      fillCircle(g, unit.x, unit.y + 17, 8, new Color(221, 183, 145));
-      fillBox(g, unit.x - 12, unit.y + 20, 24, 6,
+      fillCircle(g, unit.x, unit.y + facing * 17, 8, new Color(221, 183, 145));
+      fillBox(g, unit.x - 12, unit.y + facing * 20, 24, 6,
         new Color(58, 60, 54), 3);
       if (unit.role === 'ranged' || unit.role === 'support') {
-        strokeLine(g, unit.x + 10, unit.y - 5, unit.x + 20, unit.y + 15,
-          new Color(108, 78, 53), 3);
-        strokeLine(g, unit.x + 20, unit.y + 15, unit.x + 10, unit.y - 5,
-          trim, 1.5);
+        strokeLine(g, unit.x + 10, unit.y - facing * 5,
+          unit.x + 20, unit.y + facing * 15, new Color(108, 78, 53), 3);
+        strokeLine(g, unit.x + 20, unit.y + facing * 15,
+          unit.x + 10, unit.y - facing * 5, trim, 1.5);
       } else {
-        strokeLine(g, unit.x + 9, unit.y - 6, unit.x + 19, unit.y + 12,
-          new Color(211, 214, 201), 3);
+        strokeLine(g, unit.x + 9, unit.y - facing * 6,
+          unit.x + 19, unit.y + facing * 12, new Color(211, 214, 201), 3);
       }
     }
-    fillCircle(g, unit.x - 13, unit.y - 1, 4, trim);
-    this.drawHealthBar(unit.x, unit.y + 34, unit.isBuilding ? 42 : 38, unit.hpRatio);
+    fillCircle(g, unit.x - 13, unit.y - facing, 4, trim);
+    this.drawHealthBar(
+      unit.x, unit.y + facing * 34, unit.isBuilding ? 42 : 38, unit.hpRatio,
+    );
   }
 
   private drawHealthBar(x: number, y: number, width: number, ratio: number): void {
