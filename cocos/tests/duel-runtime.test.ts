@@ -81,9 +81,8 @@ test('pause freezes both simulation and AI, and resume starts without paused-tim
   assert.equal(resumed.ticksAdvanced, 1);
   assert.equal(battle.tick, 1);
   assert.ok(
-    battle.units.some((unit) => unit.side === 'south')
-      || battle.participants.south.hand.length === 4,
-    'AI runs through the scheduler before the first resumed simulation tick',
+    battle.units.some((unit) => unit.side === 'south'),
+    'AI deploys through the scheduler before the first resumed simulation tick',
   );
 });
 
@@ -118,6 +117,29 @@ test('reset clears pause and accumulated frame time and reinitializes AI cadence
   const frame = runtime.advanceFrame(DUEL_FIXED_STEP_SECONDS);
   assert.equal(frame.ticksAdvanced, 1);
   assert.equal(battle.tick, 1);
+});
+
+test('reset replaces the previous battle with a fresh match and restarts AI timing', () => {
+  const first = createDuelBattle({ seed: 'runtime-first-match' });
+  const second = createDuelBattle({
+    seed: 'runtime-second-match',
+    southDeck: Array(8).fill('squire'),
+    startingEnergy: 10,
+  });
+  const runtime = new DuelMatchRuntime(first, {
+    aiSchedulerOptions: { initialDelaySeconds: 0, decisionIntervalSeconds: 0.2, reserveEnergy: 0 },
+  });
+
+  runtime.advanceFrame(DUEL_FIXED_STEP_SECONDS);
+  assert.equal(first.tick, 1);
+  runtime.reset(second);
+  assert.equal(runtime.battle, second);
+  assert.equal(runtime.pendingSimulationSeconds, 0);
+  const next = runtime.advanceFrame(DUEL_FIXED_STEP_SECONDS);
+  assert.equal(next.ticksAdvanced, 1);
+  assert.equal(second.tick, 1);
+  assert.ok(second.units.some((unit) => unit.side === 'south'));
+  assert.equal(first.tick, 1, 'the previous match is no longer advanced');
 });
 
 test('runtime rejects invalid frame deltas and invalid scheduling limits', () => {
