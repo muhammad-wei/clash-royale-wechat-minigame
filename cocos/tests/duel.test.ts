@@ -39,7 +39,7 @@ test('duel initialization gives both sides symmetric resources and tower structu
 });
 
 test('both sides deploy through the same command and receive equivalent units', () => {
-  const mirrorDeck = ['squire', 'squire', 'squire', 'squire'];
+  const mirrorDeck = Array(8).fill('squire');
   const state = createDuelBattle({ seed: 'mirror-deploy', northDeck: mirrorDeck, southDeck: mirrorDeck });
   const northCard = cardForCost(state.participants.north.hand, 1, state.participants.north.energy);
   const southCard = cardForCost(state.participants.south.hand, 1, state.participants.south.energy);
@@ -193,8 +193,8 @@ test('melee attacks resolve simultaneously regardless of unit ID order', () => {
 test('ranged attacks travel as projectiles before applying damage', () => {
   const state = createDuelBattle({
     seed: 'ranged-projectile',
-    northDeck: ['ranger', 'ranger', 'ranger', 'ranger'],
-    southDeck: ['squire', 'squire', 'squire', 'squire'],
+    northDeck: Array(8).fill('ranger'),
+    southDeck: Array(8).fill('squire'),
     startingEnergy: 5,
   });
   assert.equal(tryDeployCard(state, {
@@ -270,4 +270,87 @@ test('identical seed and command sequence produce identical battle states', () =
     stepDuelBattleSeconds(state, 12);
   }
   assert.deepEqual(first, second);
+});
+
+test('each participant keeps an eight-card deck cycle and four-card hand', () => {
+  const state = createDuelBattle({
+    seed: 'deck-cycle',
+    northDeck: Array(8).fill('squire'),
+    southDeck: Array(8).fill('squire'),
+    startingEnergy: 10,
+  });
+  const participant = state.participants.north;
+  for (let index = 0; index < 10; index++) {
+    participant.energy = 10;
+    const cardId = participant.hand[0];
+    assert.equal(tryDeployCard(state, {
+      type: 'deploy-card', side: 'north', cardId, lane: 'left',
+    }).ok, true);
+    assert.equal(participant.hand.length, 4);
+    assert.equal(
+      participant.hand.length + participant.drawPile.length + participant.discardPile.length,
+      8,
+    );
+  }
+});
+
+test('invalid deck sizes are rejected during match creation', () => {
+  assert.throws(
+    () => createDuelBattle({
+      seed: 'bad-deck',
+      northDeck: Array(4).fill('squire'),
+    }),
+    /exactly 8 cards/,
+  );
+});
+
+test('spell splash radius uses the authored card data', () => {
+  const state = createDuelBattle({
+    seed: 'spell-radius',
+    northDeck: Array(8).fill('meteor-fall'),
+    startingEnergy: 10,
+  });
+  state.units.push(
+    {
+      id: 701, cardId: 'squire', side: 'south', lane: 'left', role: 'melee',
+      position: 0.62, hp: 1000, maxHp: 1000, damage: 10,
+      attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
+      moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
+    },
+    {
+      id: 702, cardId: 'squire', side: 'south', lane: 'left', role: 'melee',
+      position: 0.9, hp: 1000, maxHp: 1000, damage: 10,
+      attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
+      moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
+    },
+  );
+  const result = tryDeployCard(state, {
+    type: 'deploy-card', side: 'north', cardId: 'meteor-fall', lane: 'left',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(state.units.find((unit) => unit.id === 701)?.hp, 460);
+  assert.equal(state.units.find((unit) => unit.id === 702)?.hp, 1000);
+});
+
+test('a projectile is discarded if its target is destroyed before impact', () => {
+  const state = createDuelBattle({
+    seed: 'projectile-target-destroyed',
+    northDeck: Array(8).fill('ranger'),
+    southDeck: Array(8).fill('squire'),
+    startingEnergy: 5,
+  });
+  tryDeployCard(state, { type: 'deploy-card', side: 'north', cardId: 'ranger', lane: 'left' });
+  tryDeployCard(state, { type: 'deploy-card', side: 'south', cardId: 'squire', lane: 'left' });
+  const ranger = state.units.find((unit) => unit.side === 'north')!;
+  const target = state.units.find((unit) => unit.side === 'south')!;
+  ranger.position = 0.35;
+  target.position = 0.47;
+  target.hp = 1000;
+  target.maxHp = 1000;
+
+  stepDuelBattle(state);
+  assert.equal(state.projectiles.length, 1);
+  target.hp = 0;
+  stepDuelBattleSeconds(state, 0.2);
+  assert.equal(state.projectiles.length, 0);
 });
