@@ -30,7 +30,7 @@ The Squire PNG demonstrates resource-backed static sprite loading only. The enem
 
 ## 2. Character and unit assets
 
-The Squire palette conversion utility lives at `tools/art/export_faction_skins.py`. It derives the enemy skin from the canonical source using a three-channel material mask; it does not generate a second character design. Mask authoring and export instructions are in `tools/art/README.md`. Until the mask and output PNG are committed/imported, the enemy-side catalog entry intentionally falls back to the existing vector renderer.
+The Squire palette conversion utility lives at `tools/art/export_faction_skins.py`. It derives the enemy skin from the canonical source using a three-channel material mask; it does not generate a second character design. Mask authoring and export instructions are in `tools/art/README.md`. Until the mask and output PNG are committed/imported, the enemy-side catalog entry intentionally falls back to the existing vector renderer. One integration limitation is explicit: current WaveSpawner enemies are created with `enemyKind` and no `cardId`, so the enemy Squire palette entry is a reusable catalog contract, not yet assigned to a live wave archetype. Do not assign Scout/Raider/Brute/Elite/Siege to a card model until the canonical counterpart mapping is approved.
 
 
 The twelve card definitions in DeckAndCardData.ts are the gameplay source for the current art roster. Each archetype must be visually consistent across factions: one canonical design, one shared rig/animation set where rigged, and palette-only faction variants.

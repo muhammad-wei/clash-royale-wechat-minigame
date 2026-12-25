@@ -146,6 +146,8 @@ For ranged archetypes, add a role-specific attack_ranged clip with a clear relea
 
 ### Stage 1 — Canonical Squire source and palette pair
 
+The current enemy wave contract stores `enemyKind` but not a card/archetype ID. The first enemy palette entry is therefore a catalog capability only; wave-to-art archetype mapping remains a separate explicit design task. Do not guess this mapping or use faction color as a substitute for gameplay-role readability.
+
 1. The current `squire.png` is the single canonical source image (278×320).
 2. Create one RGB material mask: red=cloth, green=painted armor, blue=faction trim. Keep all neutral materials unmasked.
 3. Run `tools/art/export_faction_skins.py` to derive the enemy palette from the source. It preserves dimensions, alpha and unmasked pixels.

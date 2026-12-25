@@ -294,6 +294,8 @@ export class BattleSceneController extends Component {
       entry.sprite.spriteFrame = spriteFrame;
       const pose = this.getUnitVisualPose(unit, this.movingUnitIds.has(unit.id));
       entry.node.setPosition(pose.x, pose.y, 0);
+      // Match the vector renderer's vertical facing convention: enemy art looks back toward the player.
+      entry.node.setScale(1, pose.facing, 1);
       entry.node.active = true;
     }
 
