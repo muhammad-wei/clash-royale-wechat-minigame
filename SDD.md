@@ -33,9 +33,10 @@ cocos/assets/scripts/
     BattleTypes.ts     # shared lane identifiers and legacy battle contracts
     DeckAndCardData.ts # shared card catalogue and starter deck
   BattleSceneController.ts # legacy WeChat scene controller; do not use for TapTap
-  DuelBattleSceneController.ts # new TapTap Cocos scene component
 cocos/tests/
   duel.test.ts         # duel domain tests
+  duel-runtime.test.ts # fixed-frame runtime, pause, catch-up and reset tests
+  duel-scene-presenter.test.ts # scene projection and touch mapping tests
   game.test.ts         # historical battle-system tests
 ```
 
