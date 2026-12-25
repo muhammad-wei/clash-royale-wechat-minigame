@@ -39,6 +39,17 @@ test('scene layout is portrait-first and keeps two distinct lane centres', () =>
   assert.equal(layout.laneHitSplitX, 0);
 });
 
+test('deployment zones meet at the centre line without overlapping', () => {
+  const layout = createDuelSceneLayout({ width: 750, height: 1334 });
+  const battle = createDuelBattle({ seed: 'scene-zones' });
+  const snapshot = createDuelSceneSnapshot(battle, layout, 'north');
+  const left = snapshot.deploymentZones.find((zone) => zone.lane === 'left')!;
+  const right = snapshot.deploymentZones.find((zone) => zone.lane === 'right')!;
+  assert.equal(left.right, layout.laneHitSplitX);
+  assert.equal(right.left, layout.laneHitSplitX);
+  assert.equal(left.right, right.left);
+});
+
 test('scene layout rejects invalid viewport dimensions', () => {
   assert.throws(() => createDuelSceneLayout({ width: 0, height: 1334 }), /positive number/);
   assert.throws(() => createDuelSceneLayout({ width: 750, height: Number.NaN }), /positive number/);
