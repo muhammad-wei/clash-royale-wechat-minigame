@@ -438,7 +438,9 @@ export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
   const livingUnitIdsAtStart = new Set(livingUnitsAtStart.map((unit) => unit.id));
   const livingTowersAtStart = state.towers.filter((tower) => tower.alive && tower.hp > 0);
   const livingTowerIdsAtStart = new Set(livingTowersAtStart.map((tower) => tower.id));
-  const unitPositions = new Map(livingUnitsAtStart.map((unit) => [unit.id, unit.position]));
+  const unitPositions = new Map<number, number>(
+    livingUnitsAtStart.map((unit): [number, number] => [unit.id, unit.position]),
+  );
   const unitDamage = new Map<number, number>();
   const towerDamage = new Map<string, number>();
   const launchedProjectiles: DuelProjectile[] = [];
