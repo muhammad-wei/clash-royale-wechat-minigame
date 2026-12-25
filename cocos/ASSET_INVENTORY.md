@@ -1,7 +1,7 @@
 # Clash Kingdom — Production Art Asset Inventory
 
 **Audit ref:** feat/stage-1-playable-mvp at 6695135c5899b33e9b3739da8f99d2a7daea0f6d  
-**Target:** Cocos Creator 3.8.8 / portrait 2.5D WeChat Mini Game  
+**Target:** Cocos Creator 3.8.8 / portrait 2.5D; TapTap Android first, legacy WeChat tracked separately  
 **Status:** Repository/source audit; no claim of Cocos editor or device verification
 
 This is the working source of truth for what exists, what is only a vector/runtime placeholder, and what still needs production art. Keep this file synchronized whenever an asset is created, approved, integrated or retired.
