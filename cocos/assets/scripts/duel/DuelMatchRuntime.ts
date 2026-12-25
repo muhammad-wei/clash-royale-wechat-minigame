@@ -65,6 +65,8 @@ export class DuelMatchRuntime {
   private accumulatorSeconds = 0;
   private paused = false;
   private aiScheduler: DuelAISchedulerState | null = null;
+  private totalPlayerDeployments = 0;
+  private totalAIDeployments = 0;
 
   constructor(battle: DuelBattleState, options: DuelMatchRuntimeOptions = {}) {
     this.currentBattle = battle;
@@ -109,6 +111,16 @@ export class DuelMatchRuntime {
     return this.paused;
   }
 
+  /** Successful local-player deployments in this match session. */
+  get playerDeploymentCount(): number {
+    return this.totalPlayerDeployments;
+  }
+
+  /** Successful AI deployments applied by this runtime in this match session. */
+  get aiDeploymentCount(): number {
+    return this.totalAIDeployments;
+  }
+
   get pendingSimulationSeconds(): number {
     return this.accumulatorSeconds;
   }
@@ -137,13 +149,15 @@ export class DuelMatchRuntime {
     deploymentDepth?: number,
   ): DuelRuntimeDeployResult {
     if (this.paused) return { ok: false, reason: 'runtime-paused' };
-    return tryDeployCard(this.battle, {
+    const result = tryDeployCard(this.battle, {
       type: 'deploy-card',
       side: this.playerSide,
       cardId,
       lane,
       deploymentDepth,
     });
+    if (result.ok) this.totalPlayerDeployments++;
+    return result;
   }
 
   /**
@@ -185,7 +199,8 @@ export class DuelMatchRuntime {
       && this.battle.phase === 'playing'
     ) {
       if (this.aiScheduler) {
-        updateDuelAIScheduler(this.battle, this.aiScheduler);
+        const aiUpdate = updateDuelAIScheduler(this.battle, this.aiScheduler);
+        if (aiUpdate.deployment?.ok) this.totalAIDeployments++;
       }
       stepDuelBattle(this.battle);
       this.accumulatorSeconds = Math.max(
@@ -217,6 +232,8 @@ export class DuelMatchRuntime {
     this.currentBattle = battle;
     this.accumulatorSeconds = 0;
     this.paused = false;
+    this.totalPlayerDeployments = 0;
+    this.totalAIDeployments = 0;
     this.aiScheduler = this.aiSide
       ? createDuelAIScheduler(this.aiSide, this.aiSchedulerOptions, battle.tick)
       : null;
