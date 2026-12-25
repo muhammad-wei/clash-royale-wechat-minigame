@@ -116,6 +116,7 @@ export type DeployCardResult =
 
 export const DUEL_FIXED_STEP_SECONDS = 1 / 60;
 export const DUEL_HAND_SIZE = 4;
+export const DUEL_DECK_SIZE = 8;
 export const DUEL_MAX_ENERGY = 10;
 export const DUEL_MAX_DURATION_SECONDS = 180;
 
