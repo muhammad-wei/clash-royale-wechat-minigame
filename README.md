@@ -19,8 +19,8 @@ The current development line is `feat/taptap-symmetric-battle-core`.
 |---|---|
 | Engine-independent deterministic duel state | Initial implementation |
 | Symmetric card deployment and energy | Initial implementation |
-| Fixed 60 Hz simulation | Initial implementation |
-| Baseline tactical AI decision module | Initial implementation |
+| Fixed 60 Hz simulation with batched simultaneous damage | Initial implementation |
+| Baseline tactical AI with lane-threat and spell-area evaluation | Initial implementation |
 | Automated duel tests | Added; local execution still required |
 | Cocos scene integration | Not started |
 | Rigged character production assets | Not started |
@@ -29,10 +29,10 @@ The current development line is `feat/taptap-symmetric-battle-core`.
 ## Architecture
 
 - `cocos/assets/scripts/duel/DuelTypes.ts` — symmetric match, participant, tower, unit and command contracts.
-- `cocos/assets/scripts/duel/DuelBattle.ts` — deterministic fixed-step battle simulation and the single shared card-deployment entry point.
+- `cocos/assets/scripts/duel/DuelBattle.ts` — deterministic fixed-step battle simulation, batched damage, projectile travel and the single shared card-deployment entry point.
 - `cocos/assets/scripts/duel/DuelAI.ts` — deterministic tactical baseline AI. It emits the same commands a human controller uses.
 - `cocos/assets/scripts/game/DeckAndCardData.ts` — shared card catalogue and starter deck.
-- `cocos/tests/duel.test.ts` — symmetry, deployment, energy, movement, match resolution and AI tests.
+- `cocos/tests/duel.test.ts` — 19 tests covering symmetry, deployment, deck cycling, energy, melee, projectile travel, match resolution and AI decisions.
 
 Legacy WeChat entry points, ad hooks, wave spawner, sharing and local province leaderboard are not part of the TapTap product direction. They remain in the historical source tree temporarily so this migration does not destroy prior work; new TapTap systems must not depend on them.
 
