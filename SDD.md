@@ -208,11 +208,22 @@ Prefab art and animation are intentionally separate from the simulation. Placeho
 
 ### 5.1 Clash Kingdom art pipeline
 
-1. **Playable blockout:** use vector silhouettes and temporary UI while combat rules and pacing are still changing.
-2. **Style proof:** before producing a full asset set, create a small original sample pack (one friendly unit, one enemy, one tower, one card face and one terrain slice) to lock the kingdom palette, perspective, silhouette language, export scale and visual-effects style.
-3. **Production asset pass:** after the sample is approved, create the remaining unit/building sprites, card illustrations, battlefield tiles, HUD elements and animation frames. Map them through Cocos Prefabs/SpriteFrames using stable prefab keys; do not place gameplay rules inside artwork or animation clips.
-4. **Integration and polish:** replace vector placeholders incrementally, keep collision/attack ranges and stats in the simulation, then tune animation timing, hit effects, audio, UI hierarchy and low-end-device performance.
+The art-production source of truth is:
+- [Visual direction and asset contract](cocos/ART_DIRECTION.md)
+- [Art Production Bible](cocos/ART_BIBLE.md)
+- [Production Art Asset Inventory](cocos/ASSET_INVENTORY.md)
 
+The project remains a **2D sprite / 2D skeletal presentation with a fixed 2.5D battlefield camera**. Do not pivot the current production pass to 3D models.
+
+1. **Playable blockout:** keep the current vector renderer while combat rules, card balance and pacing are still changing.
+2. **Canonical character rule:** create one base design per unit archetype. Friendly and enemy counterparts share the exact same proportions, silhouette, equipment, weapon, rig, attachments, pivot and animation clips. The faction change is a palette/skin swap only; never generate separate enemy geometry.
+3. **Squire proof:** upgrade the existing static Squire PNG prototype into one 2D rig with idle, move, attack, hit and death clips. Provide player and enemy palette skins on the same source rig and verify the two variants align exactly.
+4. **Cocos proof:** evaluate Spine 3.8-compatible exports through Cocos Creator 3.8.8's Spine Skeleton component. Verify editor import and WeChat Mini Game preview before committing to bulk production. The current SpriteFrame Squire remains a fallback until the rigged proof passes.
+5. **Style proof pack:** pair the Squire's two palette variants with one border-watch tower, one Squire card illustration and one terrain/bridge sample. Approve camera, material treatment, small-screen readability, pivots and alpha before producing the full art set.
+6. **Production asset pass:** produce the remaining units, structures, terrain, card illustrations, UI and event-driven effects according to ASSET_INVENTORY.md. Reuse rig families only where body proportions and motion requirements match. Spear Trio uses three instances of one character asset.
+7. **Integration and polish:** replace vector placeholders incrementally using stable logical keys. Keep collision, attack ranges, targeting, movement and damage in BattleManager; the renderer owns node placement, rig animation and visual effects. Animation callbacks never decide gameplay outcomes.
+
+Qwen image generation is a concept/reference tool, not a rigging or animation exporter. Preserve source layers and rig projects alongside Cocos runtime exports. A single generated image is not a production skeletal character.
 Changing the product brand must not rename the existing lane-strategy local-storage keys: they contain player tutorial, wallet, province and reward-fallback state from earlier builds. A storage-key migration needs an explicit copy-and-retire path, not a silent prefix change.
 
 ## 6. Balancing and analytics

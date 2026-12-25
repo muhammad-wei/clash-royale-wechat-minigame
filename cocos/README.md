@@ -1,6 +1,6 @@
 # Clash Kingdom — Cocos Creator / TypeScript implementation
 
-This folder is the new runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness until the Cocos port has passed device testing; it is not the production runtime for this architecture. The current Cocos scene controller renders an original, asset-free 2D vector battlefield (terrain, river, bridges, castle towers, unit silhouettes and card panels) so the playable scene does not depend on unfinished external art assets.
+This folder is the Cocos Creator runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness, not the production runtime. The current scene is vector-first and contains one static Squire sprite prototype; terrain, bridges, towers, most units, combat feedback and UI still use Cocos Graphics/Labels. The production art contract is documented in ART_DIRECTION.md, ART_BIBLE.md and ASSET_INVENTORY.md.
 
 ## Recommended project setup
 
@@ -51,6 +51,14 @@ Field Medic is part of the eight-card starter deck. Its support action selects t
 Stage 2 choke-point waves use deterministic paired packets: a vanguard and a support escort share one lane, and a second pair (when present) pressures the opposite lane. Vanguard members spawn slightly ahead of their paired support. The first packet cadence alternates elite/raider and brute/siege combinations; additional vanguards retain the selected ghost faction's roster flavor.
 
 Confirmed `combat-hit` events now also produce short floating damage numbers using the resolved post-counter damage. The controller keeps a bounded label pool and clears transient combat text/effects when the match ends; this avoids creating a new Cocos Label node for every hit.
+
+## Production art contract
+
+- The current art tree is still a prototype: only the static Squire PNG is integrated; the rest of the battlefield remains vector-first.
+- See ART_DIRECTION.md, ART_BIBLE.md and ASSET_INVENTORY.md before creating or importing new art.
+- A unit archetype has one canonical model/rig shared by both sides. Enemy/player variants use the same proportions, equipment, weapon and animation; only the faction palette/skin changes.
+- Do not create separate enemy and friendly Prefabs with different body geometry. Use one prefab/rig and choose the palette skin from the unit's side.
+- The static Squire PNG is not a rigged production character. The first production milestone is a shared Squire rig with two palette-only skins.
 
 ## Cocos scene and prefab wiring
 
