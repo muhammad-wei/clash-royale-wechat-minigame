@@ -32,7 +32,7 @@ export interface DuelRuntimeFrameResult {
   ticksAdvanced: number;
   /** Clamped to [0, 1]; it reaches 1 while fixed-step work remains behind. */
   interpolationAlpha: number;
-  /** Wall-clock time intentionally ignored due to pause/end/frame-delta cap. */
+  /** Wall-clock time intentionally ignored due to pause/end/frame/backlog cap. */
   droppedSeconds: number;
   paused: boolean;
   phase: DuelBattleState['phase'];
