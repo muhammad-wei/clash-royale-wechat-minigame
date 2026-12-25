@@ -106,6 +106,9 @@ test('deployed units advance toward the opposing lane tower', () => {
 test('destroying a keep ends the match and assigns the opposing winner', () => {
   const state = createDuelBattle({ seed: 'keep-destroyed' });
   const southKeep = getDuelTower(state, 'south', 'keep')!;
+  const southLaneTower = getDuelTower(state, 'south', 'lane', 'left')!;
+  southLaneTower.hp = 0;
+  southLaneTower.alive = false;
   southKeep.hp = 1;
   const cardId = cardForCost(state.participants.north.hand, 1, state.participants.north.energy);
   tryDeployCard(state, { type: 'deploy-card', side: 'north', cardId, lane: 'left' });
