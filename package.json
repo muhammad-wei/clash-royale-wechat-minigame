@@ -5,18 +5,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "echo 'Open index.html in a browser, or import the folder into WeChat DevTools'",
-    "test": "npm run test:legacy && npm run test:cocos",
-    "check:js": "node --check src/adapter.js && node --check src/ai.js && node --check src/cards.js && node --check src/engine.js && node --check src/ui.js && node --check src/world.js && node --check test_headless.mjs",
+    "dev": "echo 'Cocos Creator 3.8.8 is the editor runtime; open the project in Creator'",
+    "test": "npm run test:cocos",
     "typecheck:cocos": "tsc --noEmit -p cocos/tsconfig.json",
-    "check": "npm run check:js && npm run typecheck:cocos",
+    "check": "npm run typecheck:cocos",
     "lint": "npm run check",
     "test:legacy": "node test_headless.mjs",
     "test:cocos": "tsx --test cocos/tests/game.test.ts cocos/tests/duel.test.ts"
   },
   "keywords": [
     "tactical-card-battler",
-    "mini-game",
     "cocos-creator",
     "typescript",
     "real-time-strategy",
