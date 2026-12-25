@@ -84,8 +84,9 @@ export class DuelMatchRuntime {
 
     const maxFrameDeltaSeconds = options.maxFrameDeltaSeconds
       ?? DEFAULT_MAX_FRAME_DELTA_SECONDS;
-    if (!Number.isFinite(maxFrameDeltaSeconds) || maxFrameDeltaSeconds <= 0) {
-      throw new Error('maxFrameDeltaSeconds must be a finite positive number.');
+    if (!Number.isFinite(maxFrameDeltaSeconds)
+      || maxFrameDeltaSeconds < DUEL_FIXED_STEP_SECONDS) {
+      throw new Error('maxFrameDeltaSeconds must be finite and at least one fixed step.');
     }
     this.maxFrameDeltaSeconds = maxFrameDeltaSeconds;
 
