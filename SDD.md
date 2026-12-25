@@ -27,16 +27,19 @@ cocos/assets/scripts/
     DuelAI.ts          # deterministic baseline tactical decision
     DuelAIScheduler.ts # fixed-tick AI cadence and validated command application
     DuelMatchRuntime.ts # render-frame accumulator, pause and player command boundary
+    DuelScenePresenter.ts # pure simulation-to-screen projection and touch-to-deploy mapping
+  DuelBattleSceneController.ts # isolated Cocos TapTap duel scene component (engine API)
   game/
     BattleTypes.ts     # shared lane identifiers and legacy battle contracts
     DeckAndCardData.ts # shared card catalogue and starter deck
-  BattleSceneController.ts # legacy scene controller; not yet migrated
+  BattleSceneController.ts # legacy WeChat scene controller; do not use for TapTap
+  DuelBattleSceneController.ts # new TapTap Cocos scene component
 cocos/tests/
   duel.test.ts         # duel domain tests
   game.test.ts         # historical battle-system tests
 ```
 
-The engine-independent AI scheduler and match runtime are implemented and covered by automated tests. DuelMatchRuntime owns the render-frame accumulator, bounded catch-up, pause/resume, human deployment boundary and AI scheduler invocation before each fixed simulation tick. It deliberately has no Cocos imports. The TapTap scene adapter has not yet been implemented. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
+The engine-independent AI scheduler, match runtime and scene presenter are implemented. DuelMatchRuntime owns the render-frame accumulator, bounded catch-up, pause/resume, human deployment boundary and AI scheduler invocation before each fixed simulation tick. DuelScenePresenter converts simulation state into portrait-board coordinates, player-relative seat orientation, structures, units, projectiles, hand display and legal touch deployment targets. Both modules deliberately have no Cocos imports. DuelBattleSceneController is the isolated Cocos presentation component; it creates a vector-first board/HUD and owns touch, pause, lifecycle and replay wiring. It has not yet been opened or compiled in the real Creator editor. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
 
 ## 3. Domain contracts
 
@@ -148,7 +151,7 @@ Create a new scene adapter rather than continuing to grow the legacy controller.
 - display tower health, lane pressure, match timer and result;
 - own pause, audio, settings, navigation and local persistence.
 
-The adapter must not import WeChat globals, ad SDKs, wave schedulers or province leaderboard code.
+DuelScenePresenter owns renderer-facing geometry and input conversion. It is covered by pure Node tests and must remain free of Cocos imports. DuelBattleSceneController owns the Cocos nodes/Graphics/Labels and calls the presenter/runtime. The TapTap controller must not import WeChat globals, ad SDKs, wave schedulers, province leaderboard code or the legacy BattleManager.
 
 ## 7. Character and asset pipeline
 
@@ -184,10 +187,10 @@ Required validation sequence:
 
 ## 9. Technical debt and next steps
 
-1. Run the expanded simulation and runtime tests locally; confirm the runtime against the installed Node/TypeScript toolchain.
-2. Correct combat details before scene integration: healing, status effects, squad spacing, buildings, pathfinding and bridge constraints.
-3. Add replayable player/AI command logs for deterministic debugging and complete-match regression tests.
-4. Create the isolated TapTap Cocos scene adapter and battle HUD around DuelMatchRuntime.
-5. Validate the complete AI-vs-player-command loop in Creator Preview.
-6. Replace prototype vector units with rigged, shared-base faction assets.
+1. Run the scene-presenter, simulation and runtime tests locally; confirm the full engine-independent TypeScript surface.
+2. Open the imported DuelBattleSceneController in Creator 3.8.8; resolve any editor/compiler/runtime API differences.
+3. Validate portrait layout, touch coordinates, player-relative orientation, pause/resume and replay in Creator Preview.
+4. Add replayable player/AI command logs and complete-match regression tests.
+5. Correct combat details before release: healing, status effects, squad spacing, buildings, pathfinding and actual bridge constraints.
+6. Replace vector unit/tower prototypes with approved original sprite and shared-rig assets.
 7. Profile and verify Android builds on physical devices.
