@@ -329,10 +329,10 @@ export function resolveDuelDeploymentTarget(
   else if (x > layout.laneHitSplitX + LANE_HIT_EPSILON) lane = 'right';
   else return null;
 
-  const visualProgress = (y - board.bottom) / board.height;
-  const deploymentDepth = playerSide === 'north'
-    ? visualProgress
-    : 1 - visualProgress;
+  // The layout is player-relative: the local player's territory is always
+  // rendered at the bottom, regardless of whether its simulation seat is north
+  // or south. Therefore screen progress from the bottom is already player depth.
+  const deploymentDepth = (y - board.bottom) / board.height;
 
   if (deploymentDepth < MIN_DEPLOYMENT_DEPTH - 1e-9
     || deploymentDepth > MAX_DEPLOYMENT_DEPTH + 1e-9) {
