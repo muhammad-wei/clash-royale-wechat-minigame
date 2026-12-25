@@ -55,6 +55,21 @@ test('runtime bounds catch-up work and caps a single long frame delta', () => {
   assert.equal(battle.tick, 4);
 });
 
+test('runtime caps retained backlog and reports discarded simulation time', () => {
+  const { battle, runtime } = createRuntime({
+    aiSide: null,
+    maxCatchUpTicks: 1,
+    maxFrameDeltaSeconds: 0.25,
+    maxAccumulatorSeconds: 0.05,
+  });
+
+  const frame = runtime.advanceFrame(0.25);
+  assert.equal(frame.ticksAdvanced, 1);
+  assert.equal(battle.tick, 1);
+  assert.ok(Math.abs(frame.droppedSeconds - 0.2) < 1e-9);
+  assert.ok(runtime.pendingSimulationSeconds <= 0.05);
+});
+
 test('pause freezes both simulation and AI, and resume starts without paused-time catch-up', () => {
   const battle = createDuelBattle({
     seed: 'runtime-pause',
@@ -152,7 +167,11 @@ test('runtime rejects invalid frame deltas and invalid scheduling limits', () =>
   );
   assert.throws(
     () => createRuntime({ maxFrameDeltaSeconds: Number.POSITIVE_INFINITY }),
-    /finite positive/,
+    /at least one fixed step/,
+  );
+  assert.throws(
+    () => createRuntime({ maxFrameDeltaSeconds: 0.001 }),
+    /at least one fixed step/,
   );
   assert.throws(
     () => createRuntime({ playerSide: 'north', aiSide: 'north' }),
