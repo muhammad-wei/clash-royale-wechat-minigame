@@ -343,6 +343,8 @@ export function resolveDuelDeploymentTarget(
 
   return {
     lane,
-    deploymentDepth: clamp(deploymentDepth, MIN_DEPLOYMENT_DEPTH, MAX_DEPLOYMENT_DEPTH),
+    deploymentDepth: Math.round(
+      clamp(deploymentDepth, MIN_DEPLOYMENT_DEPTH, MAX_DEPLOYMENT_DEPTH) * 1_000_000,
+    ) / 1_000_000,
   };
 }
