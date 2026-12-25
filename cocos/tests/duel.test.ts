@@ -104,15 +104,24 @@ test('deployed units advance toward the opposing lane tower', () => {
 });
 
 test('destroying a keep ends the match and assigns the opposing winner', () => {
-  const state = createDuelBattle({ seed: 'keep-destroyed' });
+  // This is specifically an immediate melee-damage test. Use a fixed melee deck
+  // so a random ranged/support draw cannot turn the hit into a traveling projectile.
+  const state = createDuelBattle({
+    seed: 'keep-destroyed',
+    northDeck: Array(8).fill('squire'),
+  });
   const southKeep = getDuelTower(state, 'south', 'keep')!;
   const southLaneTower = getDuelTower(state, 'south', 'lane', 'left')!;
   southLaneTower.hp = 0;
   southLaneTower.alive = false;
   southKeep.hp = 1;
-  const cardId = cardForCost(state.participants.north.hand, 1, state.participants.north.energy);
-  tryDeployCard(state, { type: 'deploy-card', side: 'north', cardId, lane: 'left' });
+  const cardId = 'squire';
+  const deployment = tryDeployCard(state, {
+    type: 'deploy-card', side: 'north', cardId, lane: 'left',
+  });
+  assert.deepEqual(deployment, { ok: true, cardId: 'squire', unitsCreated: 1 });
   const unit = state.units[0];
+  assert.equal(unit.role, 'melee');
   unit.position = southKeep.position - unit.attackRange;
   unit.attackCooldown = 0;
   unit.damage = 100;
