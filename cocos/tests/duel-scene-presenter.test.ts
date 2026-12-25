@@ -156,7 +156,7 @@ test('deployment touch maps to lane and legal player-relative depth', () => {
 
   const southPoint = {
     x: layout.laneCenters.right,
-    y: layout.board.bottom + 0.68 * layout.board.height,
+    y: layout.board.bottom + 0.32 * layout.board.height,
   };
   assert.deepEqual(
     resolveDuelDeploymentTarget(layout, 'south', southPoint.x, southPoint.y),
@@ -169,6 +169,12 @@ test('deployment touch rejects enemy territory, neutral centre and points outsid
   assert.equal(
     resolveDuelDeploymentTarget(
       layout, 'north', layout.laneCenters.left, layout.board.bottom + 0.8 * layout.board.height,
+    ),
+    null,
+  );
+  assert.equal(
+    resolveDuelDeploymentTarget(
+      layout, 'south', layout.laneCenters.left, layout.board.bottom + 0.8 * layout.board.height,
     ),
     null,
   );
