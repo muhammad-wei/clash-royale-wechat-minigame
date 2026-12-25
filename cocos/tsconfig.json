@@ -14,6 +14,6 @@
     "experimentalDecorators": true
   },
   "include": [
-    "assets/scripts/game/**/*.ts"
+    "assets/scripts/game/**/*.ts",\n    "assets/scripts/duel/**/*.ts"
   ]
 }
