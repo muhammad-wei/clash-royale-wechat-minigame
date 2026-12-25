@@ -150,10 +150,13 @@ test('reset replaces the previous battle with a fresh match and restarts AI timi
   runtime.reset(second);
   assert.equal(runtime.battle, second);
   assert.equal(runtime.pendingSimulationSeconds, 0);
+  assert.equal(runtime.playerDeploymentCount, 0);
+  assert.equal(runtime.aiDeploymentCount, 0);
   const next = runtime.advanceFrame(DUEL_FIXED_STEP_SECONDS);
   assert.equal(next.ticksAdvanced, 1);
   assert.equal(second.tick, 1);
   assert.ok(second.units.some((unit) => unit.side === 'south'));
+  assert.equal(runtime.aiDeploymentCount, 1, 'new match AI telemetry starts from zero');
   assert.equal(first.tick, 1, 'the previous match is no longer advanced');
 });
 
