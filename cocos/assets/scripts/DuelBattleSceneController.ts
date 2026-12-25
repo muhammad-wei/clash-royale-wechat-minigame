@@ -10,7 +10,7 @@ import {
   Vec3,
   game,
 } from 'cc';
-import { STARTER_DECK_IDS } from './game/DeckAndCardData';
+import { CARD_BY_ID, STARTER_DECK_IDS } from './game/DeckAndCardData';
 import { createDuelBattle } from './duel/DuelBattle';
 import { DuelMatchRuntime } from './duel/DuelMatchRuntime';
 import {
@@ -108,6 +108,7 @@ export class DuelBattleSceneController extends Component {
   private readonly labels = new Map<string, Label>();
   private readonly usedLabelKeys = new Set<string>();
   private selectedCardId: string | null = null;
+  private screen: 'home' | 'battle' = 'home';
   private feedbackText = '';
   private feedbackRemaining = 0;
   private lifecyclePaused = false;
@@ -161,8 +162,8 @@ export class DuelBattleSceneController extends Component {
 
   update(deltaSeconds: number): void {
     if (!this.runtime || this.destroyed) return;
-    this.runtime.advanceFrame(deltaSeconds);
-    const visualDelta = this.runtime.isPaused || !Number.isFinite(deltaSeconds)
+    if (this.screen === 'battle') this.runtime.advanceFrame(deltaSeconds);
+    const visualDelta = this.screen !== 'battle' || this.runtime.isPaused || !Number.isFinite(deltaSeconds)
       ? 0
       : Math.max(0, Math.min(deltaSeconds, 0.1));
     this.feedbackRemaining = Math.max(0, this.feedbackRemaining - visualDelta);
@@ -254,15 +255,20 @@ export class DuelBattleSceneController extends Component {
 
   private render(): void {
     if (!this.runtime || !this.layout) return;
+    this.worldGraphics.clear();
+    this.uiGraphics.clear();
+    this.usedLabelKeys.clear();
+    if (this.screen === 'home') {
+      this.drawHomeScreen();
+      this.hideUnusedLabels();
+      return;
+    }
     const snapshot = createDuelSceneSnapshot(
       this.runtime.battle,
       this.layout,
       this.runtime.playerSide,
       this.selectedCardId,
     );
-    this.worldGraphics.clear();
-    this.uiGraphics.clear();
-    this.usedLabelKeys.clear();
     this.drawDeploymentZones(snapshot);
     for (const structure of snapshot.structures) this.drawStructure(structure);
     for (const unit of snapshot.units) this.drawUnit(unit);
@@ -276,9 +282,46 @@ export class DuelBattleSceneController extends Component {
     this.drawHud(snapshot);
     if (snapshot.phase === 'ended') this.drawResultOverlay(snapshot);
     else if (this.runtime.isPaused) this.drawPauseOverlay();
+    this.hideUnusedLabels();
+  }
+
+  private hideUnusedLabels(): void {
     for (const [key, label] of this.labels) {
       label.node.active = this.usedLabelKeys.has(key);
     }
+  }
+
+  private drawHomeScreen(): void {
+    const g = this.uiGraphics;
+    fillBox(g, -DESIGN_WIDTH / 2, -DESIGN_HEIGHT / 2,
+      DESIGN_WIDTH, DESIGN_HEIGHT, new Color(8, 17, 19, 145));
+    fillBox(g, -310, -225, 620, 560, new Color(17, 34, 36, 246), 26);
+    fillBox(g, -286, -201, 572, 512, new Color(37, 59, 52, 238), 20);
+    this.setLabel('home-title', 'CLASH KINGDOM', 0, 232, 38,
+      new Color(244, 224, 184), 520, 58);
+    this.setLabel('home-subtitle', 'A TWO-LANE KINGDOM DUEL', 0, 184, 16,
+      new Color(183, 205, 178), 480, 30);
+    this.setLabel('home-description',
+      'Defend both lanes. Break the opposing keep.',
+      0, 119, 19, new Color(231, 223, 196), 520, 38);
+    this.setLabel('home-arena-rules',
+      '2 lanes  ·  2 bridges  ·  2 towers + 1 keep per side',
+      0, 72, 14, new Color(188, 204, 180), 540, 28);
+    this.setLabel('home-deck-heading', 'STARTER DECK  ·  8 CARDS',
+      0, 8, 15, new Color(225, 199, 148), 450, 28);
+    const deckLineOne = STARTER_DECK_IDS.slice(0, 4)
+      .map((id) => CARD_BY_ID.get(id)?.name ?? id).join('  ·  ');
+    const deckLineTwo = STARTER_DECK_IDS.slice(4)
+      .map((id) => CARD_BY_ID.get(id)?.name ?? id).join('  ·  ');
+    this.setLabel('home-deck-line-one', deckLineOne, 0, -30, 14,
+      new Color(223, 229, 202), 540, 27);
+    this.setLabel('home-deck-line-two', deckLineTwo, 0, -62, 14,
+      new Color(223, 229, 202), 540, 27);
+    fillBox(g, -154, -171, 308, 78, new Color(72, 139, 119), 16);
+    this.setLabel('home-start', 'START BATTLE', 0, -132, 23,
+      new Color(250, 242, 215), 280, 42);
+    this.setLabel('home-offline-note', 'OFFLINE  ·  SOLO VS TACTICAL AI',
+      0, -254, 12, new Color(169, 193, 176), 480, 24);
   }
 
   private drawDeploymentZones(snapshot: DuelSceneSnapshot): void {
@@ -451,9 +494,12 @@ export class DuelBattleSceneController extends Component {
         : 'A keep has fallen';
     this.setLabel('overlay-detail', detail,
       0, 18, 16, new Color(196, 211, 192), 430, 32);
-    fillBox(g, -125, -75, 250, 58, new Color(67, 130, 116), 12);
-    this.setLabel('overlay-action', 'PLAY AGAIN', 0, -46, 19,
-      new Color(247, 242, 219), 210, 36);
+    fillBox(g, -246, -84, 228, 58, new Color(67, 130, 116), 12);
+    this.setLabel('overlay-action', 'PLAY AGAIN', -132, -55, 17,
+      new Color(247, 242, 219), 204, 36);
+    fillBox(g, 18, -84, 228, 58, new Color(70, 86, 83), 12);
+    this.setLabel('overlay-home', 'MAIN MENU', 132, -55, 17,
+      new Color(238, 231, 211), 204, 36);
   }
 
   private setLabel(
@@ -498,11 +544,26 @@ export class DuelBattleSceneController extends Component {
     const y = point.y;
     const battle = this.runtime.battle;
 
-    if (battle.phase === 'ended') {
-      if (x >= -150 && x <= 150 && y >= -105 && y <= -15) {
+    if (this.screen === 'home') {
+      if (x >= -170 && x <= 170 && y >= -185 && y <= -90) {
         this.runtime.reset(this.createBattle());
         this.selectedCardId = null;
         this.feedbackText = '';
+        this.screen = 'battle';
+        this.render();
+      }
+      return;
+    }
+
+    if (battle.phase === 'ended') {
+      if (x >= -250 && x <= -10 && y >= -100 && y <= -25) {
+        this.runtime.reset(this.createBattle());
+        this.selectedCardId = null;
+        this.feedbackText = '';
+        this.render();
+      } else if (x >= 10 && x <= 250 && y >= -100 && y <= -25) {
+        this.screen = 'home';
+        this.selectedCardId = null;
         this.render();
       }
       return;
