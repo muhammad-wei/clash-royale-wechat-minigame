@@ -84,8 +84,8 @@ interface TowerDamageVisualEffect {
 
 /**
  * Runtime-generated playable battlefield. Attach to the scene Canvas node.
- * The scene is deliberately asset-free: all shapes are original vector primitives,
- * so the first playable build does not depend on missing external prefabs.
+ * The renderer is vector-first and can overlay catalogued prototype sprites.
+ * Missing or failed art resources always retain the vector presentation fallback.
  */
 @ccclass('BattleSceneController')
 export class BattleSceneController extends Component {

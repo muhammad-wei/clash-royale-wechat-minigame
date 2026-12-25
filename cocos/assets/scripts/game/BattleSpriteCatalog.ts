@@ -20,13 +20,13 @@ const SQUIRE_SPRITES: Readonly<Record<'player' | 'enemy', BattleSpriteDefinition
     key: 'unit-squire',
     resourcePath: 'art/characters/squire/squire',
     ...SQUIRE_SIZE,
-    side: 'player',
+    side: 'player' as const,
   }),
   enemy: Object.freeze({
     key: 'unit-squire',
     resourcePath: 'art/characters/squire/skins/squire-enemy',
     ...SQUIRE_SIZE,
-    side: 'enemy',
+    side: 'enemy' as const,
   }),
 });
 
