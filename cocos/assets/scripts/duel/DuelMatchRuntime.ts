@@ -24,6 +24,8 @@ export interface DuelMatchRuntimeOptions {
   maxCatchUpTicks?: number;
   /** Wall-clock delta admitted from a single frame. Excess is discarded. */
   maxFrameDeltaSeconds?: number;
+  /** Maximum retained simulation backlog. Defaults to maxFrameDeltaSeconds. */
+  maxAccumulatorSeconds?: number;
 }
 
 export interface DuelRuntimeFrameResult {
@@ -57,6 +59,7 @@ export class DuelMatchRuntime {
   readonly aiSide: DuelSide | null;
   readonly maxCatchUpTicks: number;
   readonly maxFrameDeltaSeconds: number;
+  readonly maxAccumulatorSeconds: number;
 
   private readonly aiSchedulerOptions: DuelAISchedulerOptions;
   private accumulatorSeconds = 0;
@@ -85,6 +88,13 @@ export class DuelMatchRuntime {
       throw new Error('maxFrameDeltaSeconds must be a finite positive number.');
     }
     this.maxFrameDeltaSeconds = maxFrameDeltaSeconds;
+
+    const maxAccumulatorSeconds = options.maxAccumulatorSeconds ?? maxFrameDeltaSeconds;
+    if (!Number.isFinite(maxAccumulatorSeconds)
+      || maxAccumulatorSeconds < DUEL_FIXED_STEP_SECONDS) {
+      throw new Error('maxAccumulatorSeconds must be finite and at least one fixed step.');
+    }
+    this.maxAccumulatorSeconds = maxAccumulatorSeconds;
     this.aiSchedulerOptions = { ...(options.aiSchedulerOptions ?? {}) };
 
     this.reset(battle);
@@ -139,8 +149,8 @@ export class DuelMatchRuntime {
    * Converts render-frame time into bounded authoritative fixed ticks.
    *
    * Large single-frame gaps are capped (for example after mobile suspension),
-   * while ordinary catch-up work is retained in the accumulator and drained
-   * over subsequent frames, at most maxCatchUpTicks per call.
+   * while ordinary catch-up work is retained in a bounded accumulator and
+   * drained over subsequent frames, at most maxCatchUpTicks per call.
    */
   advanceFrame(frameDeltaSeconds: number): DuelRuntimeFrameResult {
     if (!Number.isFinite(frameDeltaSeconds) || frameDeltaSeconds < 0) {
@@ -162,6 +172,10 @@ export class DuelMatchRuntime {
     const acceptedSeconds = Math.min(frameDeltaSeconds, this.maxFrameDeltaSeconds);
     let droppedSeconds = frameDeltaSeconds - acceptedSeconds;
     this.accumulatorSeconds += acceptedSeconds;
+    if (this.accumulatorSeconds > this.maxAccumulatorSeconds) {
+      droppedSeconds += this.accumulatorSeconds - this.maxAccumulatorSeconds;
+      this.accumulatorSeconds = this.maxAccumulatorSeconds;
+    }
 
     let ticksAdvanced = 0;
     while (
