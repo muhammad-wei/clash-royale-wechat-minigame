@@ -67,7 +67,7 @@ A player should be able to:
 - At the match time limit, compare remaining structure health as a normalized total; higher score wins, equal score draws.
 - Pause, rendering frame rate, audio, animation callbacks and UI must never change simulation outcomes.
 
-The current simulation is an early rules foundation. Ranged projectile travel, area-of-effect unit attacks, healing, status effects, collision spacing, pathfinding and richer target priorities are not yet implemented and must be designed and tested before release.
+The current simulation is an early rules foundation. Ranged and tower projectile travel plus batched damage resolution are implemented in the domain prototype. Area-of-effect unit attacks, healing, status effects, collision spacing, pathfinding and richer target priorities are not yet implemented and must be designed and tested before release.
 
 ## 5. AI opponent
 
@@ -119,6 +119,8 @@ The current AI module is a baseline heuristic, not release-quality opponent beha
 - Equivalent mirrored commands create equivalent unit stats and resource changes.
 - Rejected commands are atomic.
 - Deterministic fixed-step simulation produces identical state from identical seed, commands and tick sequence.
+- Melee strikes and projectile impacts are batch-resolved so entity ID iteration order does not decide whether a unit killed during a tick completes its already-qualified attack.
+- Ranged units and towers launch deterministic projectiles; damage applies on impact, and projectiles aimed at destroyed targets do not apply damage.
 - Towers, unit combat, keep destruction and time-limit result are covered by tests.
 - AI emits legal commands and never receives extra resources.
 
