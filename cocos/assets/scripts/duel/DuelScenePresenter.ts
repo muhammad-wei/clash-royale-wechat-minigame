@@ -225,12 +225,10 @@ export function createDuelSceneSnapshot(
   const deploymentZones: DuelDeploymentZoneView[] = (['left', 'right'] as const).map((lane) => {
     const first = progressToY(depthToProgress(playerSide, MIN_DEPLOYMENT_DEPTH), layout, playerSide);
     const second = progressToY(depthToProgress(playerSide, MAX_DEPLOYMENT_DEPTH), layout, playerSide);
-    const laneX = layout.laneCenters[lane];
-    const laneWidth = layout.board.width / 2;
     return {
       lane,
-      left: laneX - laneWidth / 2,
-      right: laneX + laneWidth / 2,
+      left: lane === 'left' ? layout.board.left : layout.laneHitSplitX,
+      right: lane === 'left' ? layout.laneHitSplitX : layout.board.right,
       bottom: Math.min(first, second),
       top: Math.max(first, second),
     };
