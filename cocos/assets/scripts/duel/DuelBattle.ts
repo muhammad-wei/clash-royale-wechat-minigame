@@ -396,11 +396,15 @@ function processProjectiles(
     }
 
     if (projectile.targetKind === 'unit') {
-      if (livingUnitIdsAtStart.has(projectile.targetId)) {
-        addUnitDamage(unitDamage, projectile.targetId, projectile.damage);
+      const targetId = Number(projectile.targetId);
+      if (livingUnitIdsAtStart.has(targetId)) {
+        addUnitDamage(unitDamage, targetId, projectile.damage);
       }
-    } else if (livingTowerIdsAtStart.has(projectile.targetId)) {
-      addTowerDamage(towerDamage, String(projectile.targetId), projectile.damage);
+    } else {
+      const targetId = String(projectile.targetId);
+      if (livingTowerIdsAtStart.has(targetId)) {
+        addTowerDamage(towerDamage, targetId, projectile.damage);
+      }
     }
   }
   return remaining;
@@ -487,14 +491,11 @@ export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
             sourceKind: 'unit',
             sourceId: unit.id,
             targetKind: 'tower',
-            targetId: Number.NaN,
+            targetId: targetTower.id,
             fromPosition: unit.position,
             toPosition: targetTower.position,
             damage,
           }));
-          // Tower IDs are strings; encode the exact target separately below.
-          const last = launchedProjectiles[launchedProjectiles.length - 1];
-          (last as unknown as { targetId: string | number }).targetId = targetTower.id;
         } else {
           addTowerDamage(towerDamage, targetTower.id, damage);
         }
@@ -539,7 +540,7 @@ export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
       side: tower.side,
       lane: target.lane,
       sourceKind: 'tower',
-      sourceId: 0,
+      sourceId: tower.id,
       targetKind: 'unit',
       targetId: target.id,
       fromPosition: tower.position,
@@ -553,7 +554,7 @@ export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
   state.units = state.units.filter((unit) => unit.hp > 0);
   const livingUnitIds = new Set(state.units.map((unit) => unit.id));
   state.projectiles = state.projectiles.filter((projectile) =>
-    projectile.targetKind !== 'unit' || livingUnitIds.has(projectile.targetId),
+    projectile.targetKind !== 'unit' || livingUnitIds.has(Number(projectile.targetId)),
   );
 
   resolveMatch(state);
