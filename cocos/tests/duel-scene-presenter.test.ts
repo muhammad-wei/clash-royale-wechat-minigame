@@ -104,9 +104,12 @@ test('scene projects unit health, stable formation offsets and projectile travel
 });
 
 test('snapshot shows only the local player's hand and selection affordability', () => {
-  const battle = createDuelBattle({ seed: 'scene-hand' });
+  const battle = createDuelBattle({
+    seed: 'scene-hand',
+    northDeck: Array(8).fill('squire'),
+    southDeck: Array(8).fill('shieldbearer'),
+  });
   const playerCardId = battle.participants.north.hand[0];
-  const aiCardId = battle.participants.south.hand[0];
   const snapshot = createDuelSceneSnapshot(
     battle,
     createDuelSceneLayout({ width: 750, height: 1334 }),
@@ -115,7 +118,8 @@ test('snapshot shows only the local player's hand and selection affordability', 
   );
 
   assert.equal(snapshot.hand.length, 4);
-  assert.ok(snapshot.hand.every((card) => card.cardId !== aiCardId || card.cardId === playerCardId));
+  assert.ok(snapshot.hand.every((card) => card.cardId === 'squire'));
+  assert.ok(snapshot.hand.every((card) => card.cardId !== 'shieldbearer'));
   assert.equal(snapshot.hand.find((card) => card.cardId === playerCardId)?.selected, true);
   assert.ok(snapshot.hand.every((card) => typeof card.canAfford === 'boolean'));
 });
