@@ -313,13 +313,13 @@ test('spell splash radius preserves the authored card data', () => {
   state.units.push(
     {
       id: 701, cardId: 'squire', side: 'south', lane: 'left', role: 'melee',
-      position: 0.62, hp: 1000, maxHp: 1000, damage: 10,
+      position: 0.58, hp: 1000, maxHp: 1000, damage: 10,
       attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
       moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
     },
     {
       id: 702, cardId: 'squire', side: 'south', lane: 'left', role: 'melee',
-      position: 0.85, hp: 1000, maxHp: 1000, damage: 10,
+      position: 0.82, hp: 1000, maxHp: 1000, damage: 10,
       attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
       moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
     },
