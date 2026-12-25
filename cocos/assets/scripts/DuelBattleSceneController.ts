@@ -444,9 +444,12 @@ export class DuelBattleSceneController extends Component {
         : 'DEFEAT';
     this.setLabel('overlay-title', title, 0, 66, 34,
       new Color(245, 220, 171), 430, 55);
-    this.setLabel('overlay-detail',
-      snapshot.winner === 'draw' ? 'The keeps stand evenly matched'
-        : 'The opposing keep has fallen',
+    const detail = snapshot.winner === 'draw'
+      ? 'The keeps stand evenly matched'
+      : snapshot.remainingSeconds === 0
+        ? 'Time expired · structure health decides the result'
+        : 'A keep has fallen';
+    this.setLabel('overlay-detail', detail,
       0, 18, 16, new Color(196, 211, 192), 430, 32);
     fillBox(g, -125, -75, 250, 58, new Color(67, 130, 116), 12);
     this.setLabel('overlay-action', 'PLAY AGAIN', 0, -46, 19,
