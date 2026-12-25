@@ -53,6 +53,21 @@ export interface DuelParticipantState {
   discardPile: string[];
 }
 
+export interface DuelProjectile {
+  id: number;
+  side: DuelSide;
+  lane: LaneId;
+  sourceKind: 'unit' | 'tower';
+  sourceId: number;
+  targetKind: 'unit' | 'tower';
+  targetId: number;
+  fromPosition: number;
+  toPosition: number;
+  damage: number;
+  remainingSeconds: number;
+  travelSeconds: number;
+}
+
 export interface DuelBattleState {
   readonly seed: string;
   phase: DuelPhase;
@@ -62,7 +77,9 @@ export interface DuelBattleState {
   participants: Record<DuelSide, DuelParticipantState>;
   towers: DuelTower[];
   units: DuelUnit[];
+  projectiles: DuelProjectile[];
   nextEntityId: number;
+  nextProjectileId: number;
   winner: DuelSide | 'draw' | null;
 }
 
