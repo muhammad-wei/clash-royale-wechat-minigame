@@ -1,11 +1,11 @@
 import { CARD_BY_ID } from '../game/DeckAndCardData';
-import type { LaneId } from '../game/BattleTypes';
 import { getDuelTower } from './DuelBattle';
 import {
   getOpponentSide,
   type DeployCardCommand,
   type DuelBattleState,
   type DuelSide,
+  type DuelLane,
 } from './DuelTypes';
 
 export interface DuelAIOptions {
@@ -25,7 +25,7 @@ interface Candidate {
   reason: 'defend' | 'pressure';
 }
 
-function getLaneThreat(state: DuelBattleState, side: DuelSide, lane: LaneId): number {
+function getLaneThreat(state: DuelBattleState, side: DuelSide, lane: DuelLane): number {
   const enemySide = getOpponentSide(side);
   const laneTower = getDuelTower(state, side, 'lane', lane);
   const ownKeep = getDuelTower(state, side, 'keep');
@@ -42,7 +42,7 @@ function getLaneThreat(state: DuelBattleState, side: DuelSide, lane: LaneId): nu
     }, 0);
 }
 
-function getOwnLanePressure(state: DuelBattleState, side: DuelSide, lane: LaneId): number {
+function getOwnLanePressure(state: DuelBattleState, side: DuelSide, lane: DuelLane): number {
   const enemySide = getOpponentSide(side);
   return state.units
     .filter((unit) => unit.side === side && unit.lane === lane)
@@ -70,11 +70,11 @@ export function chooseDuelAICommand(
 
   const participant = state.participants[side];
   const reserve = Math.max(0, options.reserveEnergy ?? 0.8);
-  const lanes: LaneId[] = ['left', 'right'];
-  const threats = new Map<LaneId, number>(
+  const lanes: DuelLane[] = ['left', 'right'];
+  const threats = new Map<DuelLane, number>(
     lanes.map((lane) => [lane, getLaneThreat(state, side, lane)]),
   );
-  const pressures = new Map<LaneId, number>(
+  const pressures = new Map<DuelLane, number>(
     lanes.map((lane) => [lane, getOwnLanePressure(state, side, lane)]),
   );
 
@@ -127,8 +127,8 @@ export function chooseDuelAICommand(
 
   candidates.sort((a, b) =>
     b.score - a.score
-    || a.command.cardId.localeCompare(b.command.cardId)
-    || a.command.lane.localeCompare(b.command.lane),
+    || (a.command.cardId < b.command.cardId ? -1 : a.command.cardId > b.command.cardId ? 1 : 0)
+    || (a.command.lane < b.command.lane ? -1 : a.command.lane > b.command.lane ? 1 : 0),
   );
   const best = candidates[0];
   if (!best || best.score <= 0) return { command: null, reason: 'wait', score: 0 };
