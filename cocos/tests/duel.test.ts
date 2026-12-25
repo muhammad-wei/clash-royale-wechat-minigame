@@ -146,3 +146,128 @@ test('all starter deck cards are resolvable in the shared catalogue', () => {
   assert.equal(STARTER_DECK_IDS.length, 8);
   for (const cardId of STARTER_DECK_IDS) assert.ok(CARD_BY_ID.has(cardId));
 });
+
+test('melee attacks resolve simultaneously regardless of unit ID order', () => {
+  const state = createDuelBattle({ seed: 'simultaneous-melee' });
+  state.units.push(
+    {
+      id: 100,
+      cardId: 'squire',
+      side: 'north',
+      lane: 'left',
+      role: 'melee',
+      position: 0.49,
+      hp: 100,
+      maxHp: 100,
+      damage: 120,
+      attackInterval: 1,
+      attackCooldown: 0,
+      attackRange: 0.075,
+      moveSpeed: 0.2,
+      towerDamageMultiplier: 1,
+      isBuilding: false,
+    },
+    {
+      id: 101,
+      cardId: 'squire',
+      side: 'south',
+      lane: 'left',
+      role: 'melee',
+      position: 0.51,
+      hp: 100,
+      maxHp: 100,
+      damage: 120,
+      attackInterval: 1,
+      attackCooldown: 0,
+      attackRange: 0.075,
+      moveSpeed: 0.2,
+      towerDamageMultiplier: 1,
+      isBuilding: false,
+    },
+  );
+
+  stepDuelBattle(state);
+  assert.equal(state.units.length, 0, 'both units should complete the strike they qualified for at tick start');
+});
+
+test('ranged attacks travel as projectiles before applying damage', () => {
+  const state = createDuelBattle({
+    seed: 'ranged-projectile',
+    northDeck: ['ranger', 'ranger', 'ranger', 'ranger'],
+    southDeck: ['squire', 'squire', 'squire', 'squire'],
+    startingEnergy: 5,
+  });
+  assert.equal(tryDeployCard(state, {
+    type: 'deploy-card', side: 'north', cardId: 'ranger', lane: 'left',
+  }).ok, true);
+  assert.equal(tryDeployCard(state, {
+    type: 'deploy-card', side: 'south', cardId: 'squire', lane: 'left',
+  }).ok, true);
+  const ranger = state.units.find((unit) => unit.side === 'north')!;
+  const squire = state.units.find((unit) => unit.side === 'south')!;
+  ranger.position = 0.35;
+  squire.position = 0.47;
+  squire.hp = 1000;
+  squire.maxHp = 1000;
+
+  stepDuelBattle(state);
+  assert.equal(state.projectiles.length, 1);
+  assert.equal(state.projectiles[0].sourceKind, 'unit');
+  assert.equal(state.projectiles[0].targetKind, 'unit');
+  assert.equal(state.projectiles[0].targetId, squire.id);
+  assert.equal(squire.hp, 1000, 'launching a shot must not apply instant damage');
+
+  stepDuelBattleSeconds(state, 0.1);
+  assert.equal(squire.hp, 1000, 'target must remain unharmed before the projectile arrives');
+  stepDuelBattle(state);
+  stepDuelBattle(state);
+  assert.equal(squire.hp, 942, 'the projectile should apply the ranged card damage on impact');
+});
+
+test('towers use the same projectile travel path as ranged units', () => {
+  const state = createDuelBattle({ seed: 'tower-projectile' });
+  const target = {
+    id: 500,
+    cardId: 'squire',
+    side: 'north' as const,
+    lane: 'right' as const,
+    role: 'melee' as const,
+    position: 0.7,
+    hp: 1000,
+    maxHp: 1000,
+    damage: 10,
+    attackInterval: 1,
+    attackCooldown: 1,
+    attackRange: 0.075,
+    moveSpeed: 0.2,
+    towerDamageMultiplier: 1,
+    isBuilding: false,
+  };
+  state.units.push(target);
+
+  stepDuelBattle(state);
+  const towerShot = state.projectiles.find((projectile) =>
+    projectile.sourceKind === 'tower' && projectile.side === 'south',
+  );
+  assert.ok(towerShot);
+  assert.equal(target.hp, 1000, 'tower damage should not be instantaneous');
+  stepDuelBattleSeconds(state, 0.2);
+  assert.equal(target.hp, 942, 'tower shot should damage its target on arrival');
+});
+
+test('identical seed and command sequence produce identical battle states', () => {
+  const first = createDuelBattle({ seed: 'deterministic-replay' });
+  const second = createDuelBattle({ seed: 'deterministic-replay' });
+  for (const state of [first, second]) {
+    const northCard = cardForCost(state.participants.north.hand, 1, state.participants.north.energy);
+    tryDeployCard(state, {
+      type: 'deploy-card', side: 'north', cardId: northCard, lane: 'left',
+    });
+    const southCard = cardForCost(state.participants.south.hand, 1, state.participants.south.energy);
+    tryDeployCard(state, {
+      type: 'deploy-card', side: 'south', cardId: southCard, lane: 'right',
+    });
+    stepDuelBattleSeconds(state, 12);
+  }
+  assert.deepEqual(first, second);
+});
