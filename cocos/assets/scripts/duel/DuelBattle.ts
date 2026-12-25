@@ -18,6 +18,7 @@ import {
   type DeployFailureReason,
   type DuelBattleState,
   type DuelParticipantState,
+  type DuelProjectile,
   type DuelSide,
   type DuelTower,
   type DuelUnit,
@@ -28,7 +29,9 @@ const DEFAULT_ENERGY_REGEN = 0.62;
 const DEFAULT_DEPLOYMENT_DEPTH = 0.32;
 const MIN_DEPLOYMENT_DEPTH = 0.2;
 const MAX_DEPLOYMENT_DEPTH = 0.45;
-const SPELL_RADIUS_CAP = 0.2;
+const PROJECTILE_SPEED = 2.8;
+const MIN_PROJECTILE_TRAVEL_SECONDS = 0.12;
+const MAX_PROJECTILE_TRAVEL_SECONDS = 0.55;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -196,7 +199,9 @@ export function createDuelBattle(options: CreateDuelOptions): DuelBattleState {
     },
     towers: makeTowers(),
     units: [],
+    projectiles: [],
     nextEntityId: 1,
+    nextProjectileId: 1,
     winner: null,
   };
 }
@@ -221,7 +226,9 @@ export function getCardDeploymentFailure(
   if (card.kind === 'spell') {
     if (!card.effect || card.effect.kind !== 'lane-damage') return 'unsupported-card';
     const targetSide = getOpponentSide(command.side);
-    if (!state.units.some((unit) => unit.side === targetSide && unit.lane === command.lane)) {
+    if (!state.units.some((unit) =>
+      unit.side === targetSide && unit.lane === command.lane && unit.hp > 0,
+    )) {
       return 'no-spell-target';
     }
     return null;
@@ -250,22 +257,26 @@ export function tryDeployCard(
   if (card.kind === 'spell' && card.effect?.kind === 'lane-damage') {
     const targetSide = getOpponentSide(command.side);
     const targets = state.units
-      .filter((unit) => unit.side === targetSide && unit.lane === command.lane);
-    targets.sort((a, b) => {
-      const threatOrder = command.side === 'north'
-        ? a.position - b.position
-        : b.position - a.position;
-      return threatOrder || a.id - b.id;
-    });
+      .filter((unit) => unit.side === targetSide && unit.lane === command.lane && unit.hp > 0)
+      .sort((a, b) => {
+        const threatOrder = command.side === 'north'
+          ? a.position - b.position
+          : b.position - a.position;
+        return threatOrder || a.id - b.id;
+      });
     const center = targets[0]?.position;
     if (center === undefined) return { ok: false, reason: 'no-spell-target' };
 
-    const radius = Math.min(card.effect.splashRadius, SPELL_RADIUS_CAP);
     for (const target of targets) {
-      if (Math.abs(target.position - center) > radius) continue;
+      if (Math.abs(target.position - center) > card.effect.splashRadius) continue;
       target.hp = Math.max(0, target.hp - card.effect.damage);
     }
     state.units = state.units.filter((unit) => unit.hp > 0);
+    // A spell that removes a unit also invalidates any projectile homing toward it.
+    const livingIds = new Set(state.units.map((unit) => unit.id));
+    state.projectiles = state.projectiles.filter((projectile) =>
+      projectile.targetKind !== 'unit' || livingIds.has(projectile.targetId),
+    );
   } else if (card.stats) {
     const count = card.unitCount ?? 1;
     for (let index = 0; index < count; index++) {
@@ -303,78 +314,250 @@ export function tryDeployCard(
   return { ok: true, cardId: card.id, unitsCreated };
 }
 
-function damageUnit(unit: DuelUnit, amount: number): void {
-  unit.hp = Math.max(0, unit.hp - amount);
+function getProjectileTravelSeconds(fromPosition: number, toPosition: number): number {
+  return clamp(
+    Math.abs(toPosition - fromPosition) / PROJECTILE_SPEED,
+    MIN_PROJECTILE_TRAVEL_SECONDS,
+    MAX_PROJECTILE_TRAVEL_SECONDS,
+  );
 }
 
-function damageTower(tower: DuelTower, amount: number): void {
-  tower.hp = Math.max(0, tower.hp - amount);
-  if (tower.hp <= 0) tower.alive = false;
+function createProjectile(
+  state: DuelBattleState,
+  input: Omit<DuelProjectile, 'id' | 'remainingSeconds' | 'travelSeconds'>,
+): DuelProjectile {
+  const travelSeconds = getProjectileTravelSeconds(input.fromPosition, input.toPosition);
+  return {
+    ...input,
+    id: state.nextProjectileId++,
+    remainingSeconds: travelSeconds,
+    travelSeconds,
+  };
 }
 
-function tickUnit(state: DuelBattleState, unit: DuelUnit, dt: number): void {
-  unit.attackCooldown = Math.max(0, unit.attackCooldown - dt);
-  const opposingSide = getOpponentSide(unit.side);
-  const unitTarget = state.units
+function addUnitDamage(damage: Map<number, number>, unitId: number, amount: number): void {
+  damage.set(unitId, (damage.get(unitId) ?? 0) + amount);
+}
+
+function addTowerDamage(damage: Map<string, number>, towerId: string, amount: number): void {
+  damage.set(towerId, (damage.get(towerId) ?? 0) + amount);
+}
+
+function getNearestUnitTarget(
+  unit: DuelUnit,
+  livingUnits: readonly DuelUnit[],
+  positions: ReadonlyMap<number, number>,
+): DuelUnit | undefined {
+  return livingUnits
     .filter((candidate) =>
-      candidate.hp > 0
-      && candidate.side === opposingSide
+      candidate.side !== unit.side
       && candidate.lane === unit.lane
-      && Math.abs(candidate.position - unit.position) <= unit.attackRange,
+      && Math.abs((positions.get(candidate.id) ?? candidate.position)
+        - (positions.get(unit.id) ?? unit.position)) <= unit.attackRange,
     )
     .sort((a, b) =>
-      Math.abs(a.position - unit.position) - Math.abs(b.position - unit.position)
+      Math.abs((positions.get(a.id) ?? a.position) - (positions.get(unit.id) ?? unit.position))
+      - Math.abs((positions.get(b.id) ?? b.position) - (positions.get(unit.id) ?? unit.position))
       || a.id - b.id,
     )[0];
+}
 
-  if (unitTarget) {
-    if (unit.attackCooldown <= 0) {
-      damageUnit(unitTarget, unit.damage);
-      unit.attackCooldown = unit.attackInterval;
-    }
-    return;
+function applyDamage(
+  state: DuelBattleState,
+  unitDamage: ReadonlyMap<number, number>,
+  towerDamage: ReadonlyMap<string, number>,
+): void {
+  for (const unit of state.units) {
+    const damage = unitDamage.get(unit.id) ?? 0;
+    if (damage > 0) unit.hp = Math.max(0, unit.hp - damage);
   }
-
-  const targetTower = findTargetTower(state, unit.side, unit.lane);
-  if (targetTower && Math.abs(targetTower.position - unit.position) <= unit.attackRange + 0.01) {
-    if (unit.attackCooldown <= 0) {
-      damageTower(targetTower, unit.damage * unit.towerDamageMultiplier);
-      unit.attackCooldown = unit.attackInterval;
-    }
-    return;
-  }
-
-  if (!unit.isBuilding) {
-    unit.position = clamp(
-      unit.position + getSideDirection(unit.side) * unit.moveSpeed * dt,
-      0,
-      1,
-    );
+  for (const tower of state.towers) {
+    const damage = towerDamage.get(tower.id) ?? 0;
+    if (damage <= 0) continue;
+    tower.hp = Math.max(0, tower.hp - damage);
+    if (tower.hp <= 0) tower.alive = false;
   }
 }
 
-function tickTower(state: DuelBattleState, tower: DuelTower, dt: number): void {
-  if (!tower.alive) return;
-  tower.attackCooldown = Math.max(0, tower.attackCooldown - dt);
-  if (tower.attackCooldown > 0) return;
+function processProjectiles(
+  state: DuelBattleState,
+  dt: number,
+  livingUnitIdsAtStart: ReadonlySet<number>,
+  livingTowerIdsAtStart: ReadonlySet<string>,
+  unitDamage: Map<number, number>,
+  towerDamage: Map<string, number>,
+): DuelProjectile[] {
+  const remaining: DuelProjectile[] = [];
+  for (const projectile of state.projectiles) {
+    const timeLeft = projectile.remainingSeconds - dt;
+    if (timeLeft > 1e-9) {
+      remaining.push({ ...projectile, remainingSeconds: timeLeft });
+      continue;
+    }
 
-  const candidates = state.units.filter((unit) => {
-    if (unit.hp <= 0 || unit.side === tower.side) return false;
-    if (tower.kind === 'lane') return unit.lane === tower.lane;
+    if (projectile.targetKind === 'unit') {
+      if (livingUnitIdsAtStart.has(projectile.targetId)) {
+        addUnitDamage(unitDamage, projectile.targetId, projectile.damage);
+      }
+    } else if (livingTowerIdsAtStart.has(projectile.targetId)) {
+      addTowerDamage(towerDamage, String(projectile.targetId), projectile.damage);
+    }
+  }
+  return remaining;
+}
 
-    const laneTower = findTower(state, tower.side, 'lane', unit.lane);
-    return !laneTower?.alive;
-  }).filter((unit) => Math.abs(unit.position - tower.position) <= tower.attackRange);
+/**
+ * Advances exactly one deterministic 60 Hz simulation tick.
+ *
+ * Combat intents are collected against the same start-of-tick snapshot and
+ * damage is applied as a batch. A unit killed during this tick therefore still
+ * completes an attack it had already become eligible to perform, avoiding
+ * entity-ID iteration order deciding which side gets the final strike.
+ */
+export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
+  if (state.phase !== 'playing') return state;
 
-  candidates.sort((a, b) =>
-    Math.abs(a.position - tower.position) - Math.abs(b.position - tower.position)
-    || a.id - b.id,
+  const dt = DUEL_FIXED_STEP_SECONDS;
+  state.tick++;
+  state.elapsedSeconds = state.tick * dt;
+
+  for (const side of ['north', 'south'] as const) {
+    const participant = state.participants[side];
+    participant.energy = Math.min(
+      participant.maxEnergy,
+      participant.energy + participant.energyRegenPerSecond * dt,
+    );
+  }
+
+  const livingUnitsAtStart = state.units.filter((unit) => unit.hp > 0);
+  const livingUnitIdsAtStart = new Set(livingUnitsAtStart.map((unit) => unit.id));
+  const livingTowersAtStart = state.towers.filter((tower) => tower.alive && tower.hp > 0);
+  const livingTowerIdsAtStart = new Set(livingTowersAtStart.map((tower) => tower.id));
+  const unitPositions = new Map(livingUnitsAtStart.map((unit) => [unit.id, unit.position]));
+  const unitDamage = new Map<number, number>();
+  const towerDamage = new Map<string, number>();
+  const launchedProjectiles: DuelProjectile[] = [];
+
+  state.projectiles = processProjectiles(
+    state,
+    dt,
+    livingUnitIdsAtStart,
+    livingTowerIdsAtStart,
+    unitDamage,
+    towerDamage,
   );
-  const target = candidates[0];
-  if (!target) return;
 
-  damageUnit(target, tower.attackDamage);
-  tower.attackCooldown = tower.attackInterval;
+  const activeUnits = [...livingUnitsAtStart].sort((a, b) => a.id - b.id);
+  for (const unit of activeUnits) {
+    unit.attackCooldown = Math.max(0, unit.attackCooldown - dt);
+    const unitTarget = getNearestUnitTarget(unit, livingUnitsAtStart, unitPositions);
+    if (unitTarget) {
+      if (unit.attackCooldown <= 1e-9) {
+        unit.attackCooldown = unit.attackInterval;
+        if (unit.role === 'ranged' || unit.role === 'support' || unit.isBuilding) {
+          launchedProjectiles.push(createProjectile(state, {
+            side: unit.side,
+            lane: unit.lane,
+            sourceKind: 'unit',
+            sourceId: unit.id,
+            targetKind: 'unit',
+            targetId: unitTarget.id,
+            fromPosition: unit.position,
+            toPosition: unitPositions.get(unitTarget.id) ?? unitTarget.position,
+            damage: unit.damage,
+          }));
+        } else {
+          addUnitDamage(unitDamage, unitTarget.id, unit.damage);
+        }
+      }
+      continue;
+    }
+
+    const targetTower = findTargetTower(state, unit.side, unit.lane);
+    if (targetTower && targetTower.alive
+      && Math.abs(targetTower.position - (unitPositions.get(unit.id) ?? unit.position))
+        <= unit.attackRange + 0.01) {
+      if (unit.attackCooldown <= 1e-9) {
+        unit.attackCooldown = unit.attackInterval;
+        const damage = unit.damage * unit.towerDamageMultiplier;
+        if (unit.role === 'ranged' || unit.role === 'support' || unit.isBuilding) {
+          launchedProjectiles.push(createProjectile(state, {
+            side: unit.side,
+            lane: unit.lane,
+            sourceKind: 'unit',
+            sourceId: unit.id,
+            targetKind: 'tower',
+            targetId: Number.NaN,
+            fromPosition: unit.position,
+            toPosition: targetTower.position,
+            damage,
+          }));
+          // Tower IDs are strings; encode the exact target separately below.
+          const last = launchedProjectiles[launchedProjectiles.length - 1];
+          (last as unknown as { targetId: string | number }).targetId = targetTower.id;
+        } else {
+          addTowerDamage(towerDamage, targetTower.id, damage);
+        }
+      }
+      continue;
+    }
+
+    if (!unit.isBuilding) {
+      unit.position = clamp(
+        unit.position + getSideDirection(unit.side) * unit.moveSpeed * dt,
+        0,
+        1,
+      );
+    }
+  }
+
+  const activeTowers = [...livingTowersAtStart].sort((a, b) => a.id.localeCompare(b.id));
+  for (const tower of activeTowers) {
+    tower.attackCooldown = Math.max(0, tower.attackCooldown - dt);
+    if (tower.attackCooldown > 1e-9) continue;
+
+    const candidates = livingUnitsAtStart.filter((unit) => {
+      if (unit.side === tower.side) return false;
+      if (tower.kind === 'lane') return unit.lane === tower.lane;
+      const laneTower = findTower(state, tower.side, 'lane', unit.lane);
+      return !laneTower?.alive;
+    }).filter((unit) =>
+      Math.abs((unitPositions.get(unit.id) ?? unit.position) - tower.position)
+      <= tower.attackRange,
+    );
+
+    candidates.sort((a, b) =>
+      Math.abs((unitPositions.get(a.id) ?? a.position) - tower.position)
+        - Math.abs((unitPositions.get(b.id) ?? b.position) - tower.position)
+      || a.id - b.id,
+    );
+    const target = candidates[0];
+    if (!target) continue;
+
+    tower.attackCooldown = tower.attackInterval;
+    launchedProjectiles.push(createProjectile(state, {
+      side: tower.side,
+      lane: target.lane,
+      sourceKind: 'tower',
+      sourceId: 0,
+      targetKind: 'unit',
+      targetId: target.id,
+      fromPosition: tower.position,
+      toPosition: unitPositions.get(target.id) ?? target.position,
+      damage: tower.attackDamage,
+    }));
+  }
+
+  applyDamage(state, unitDamage, towerDamage);
+  state.projectiles.push(...launchedProjectiles);
+  state.units = state.units.filter((unit) => unit.hp > 0);
+  const livingUnitIds = new Set(state.units.map((unit) => unit.id));
+  state.projectiles = state.projectiles.filter((projectile) =>
+    projectile.targetKind !== 'unit' || livingUnitIds.has(projectile.targetId),
+  );
+
+  resolveMatch(state);
+  return state;
 }
 
 function structureScore(state: DuelBattleState, side: DuelSide): number {
@@ -404,38 +587,6 @@ function resolveMatch(state: DuelBattleState): void {
   state.winner = Math.abs(northScore - southScore) < 1e-9
     ? 'draw'
     : northScore > southScore ? 'north' : 'south';
-}
-
-/**
- * Advances exactly one deterministic 60 Hz simulation tick.
- * Presentation, input, audio and AI scheduling remain outside this module.
- */
-export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
-  if (state.phase !== 'playing') return state;
-
-  const dt = DUEL_FIXED_STEP_SECONDS;
-  state.tick++;
-  state.elapsedSeconds = state.tick * dt;
-
-  for (const side of ['north', 'south'] as const) {
-    const participant = state.participants[side];
-    participant.energy = Math.min(
-      participant.maxEnergy,
-      participant.energy + participant.energyRegenPerSecond * dt,
-    );
-  }
-
-  const activeUnits = [...state.units].sort((a, b) => a.id - b.id);
-  for (const unit of activeUnits) {
-    if (unit.hp > 0) tickUnit(state, unit, dt);
-  }
-
-  const activeTowers = [...state.towers].sort((a, b) => a.id.localeCompare(b.id));
-  for (const tower of activeTowers) tickTower(state, tower, dt);
-
-  state.units = state.units.filter((unit) => unit.hp > 0);
-  resolveMatch(state);
-  return state;
 }
 
 /** Run a duration using the same fixed-tick path as the real-time scene adapter. */
