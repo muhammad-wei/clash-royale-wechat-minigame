@@ -12,8 +12,8 @@ interface MatchRun {
   tick: number;
   winner: 'north' | 'south' | 'draw' | null;
   phase: string;
-  northDiscarded: number;
-  southDiscarded: number;
+  northDeployments: number;
+  southDeployments: number;
   towerHealth: number[];
   finalState: string;
 }
@@ -43,9 +43,11 @@ function runFullAIMatch(seed: string): MatchRun {
     reserveEnergy: 0.6,
   });
 
+  let northDeployments = 0;
   const maxTicks = Math.ceil(battle.maxDurationSeconds / DUEL_FIXED_STEP_SECONDS);
   for (let index = 0; index < maxTicks && battle.phase === 'playing'; index++) {
-    updateDuelAIScheduler(battle, northScheduler);
+    const northUpdate = updateDuelAIScheduler(battle, northScheduler);
+    if (northUpdate.deployment?.ok) northDeployments++;
     runtime.advanceFrame(DUEL_FIXED_STEP_SECONDS);
   }
 
@@ -53,8 +55,8 @@ function runFullAIMatch(seed: string): MatchRun {
     tick: battle.tick,
     winner: battle.winner,
     phase: battle.phase,
-    northDiscarded: battle.participants.north.discardPile.length,
-    southDiscarded: battle.participants.south.discardPile.length,
+    northDeployments,
+    southDeployments: runtime.aiDeploymentCount,
     towerHealth: battle.towers.map((tower) => tower.hp),
     finalState: JSON.stringify(battle),
   };
@@ -66,8 +68,8 @@ test('two baseline AIs can play a complete match to a valid result', () => {
   assert.ok(result.tick > 0);
   assert.ok(result.tick <= 60 * 60);
   assert.ok(['north', 'south', 'draw'].includes(String(result.winner)));
-  assert.ok(result.northDiscarded > 0, 'north AI must play cards during the match');
-  assert.ok(result.southDiscarded > 0, 'south AI must play cards during the match');
+  assert.ok(result.northDeployments > 0, 'north AI must play cards during the match');
+  assert.ok(result.southDeployments > 0, 'south AI must play cards during the match');
   assert.equal(result.towerHealth.length, 6);
   assert.ok(result.towerHealth.every((hp) => Number.isFinite(hp) && hp >= 0));
 });
