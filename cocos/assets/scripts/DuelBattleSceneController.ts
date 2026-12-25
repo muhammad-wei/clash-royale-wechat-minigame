@@ -9,10 +9,17 @@ import {
   UITransform,
   Vec3,
   game,
+  sys,
 } from 'cc';
 import { CARD_BY_ID, STARTER_DECK_IDS } from './game/DeckAndCardData';
 import { createDuelBattle } from './duel/DuelBattle';
 import { DuelMatchRuntime } from './duel/DuelMatchRuntime';
+import {
+  duelText,
+  localizeDuelCardKind,
+  localizeDuelCardName,
+  resolveDuelLocale,
+} from './duel/DuelLocalization';
 import {
   createDuelSceneLayout,
   createDuelSceneSnapshot,
@@ -107,6 +114,7 @@ export class DuelBattleSceneController extends Component {
   private uiGraphics!: Graphics;
   private readonly labels = new Map<string, Label>();
   private readonly usedLabelKeys = new Set<string>();
+  private readonly locale = resolveDuelLocale(sys.language);
   private selectedCardId: string | null = null;
   private screen: 'home' | 'battle' = 'home';
   private feedbackText = '';
@@ -299,18 +307,21 @@ export class DuelBattleSceneController extends Component {
     fillBox(g, -286, -201, 572, 512, new Color(37, 59, 52, 238), 20);
     this.setLabel('home-title', 'CLASH KINGDOM', 0, 232, 38,
       new Color(244, 224, 184), 520, 58);
-    this.setLabel('home-subtitle', 'A TWO-LANE KINGDOM DUEL', 0, 184, 16,
+    this.setLabel('home-subtitle', duelText(this.locale, 'homeSubtitle'), 0, 184, 16,
       new Color(183, 205, 178), 480, 30);
     this.setLabel('home-description',
-      'Defend both lanes. Break the opposing keep.',
+      duelText(this.locale, 'homeDescription'),
       0, 119, 19, new Color(231, 223, 196), 520, 38);
     this.setLabel('home-arena-rules',
-      '2 lanes  ·  2 bridges  ·  2 towers + 1 keep per side',
+      duelText(this.locale, 'arenaRules'),
       0, 72, 14, new Color(188, 204, 180), 540, 28);
-    this.setLabel('home-deck-heading', 'STARTER DECK  ·  8 CARDS',
+    this.setLabel('home-deck-heading', duelText(this.locale, 'starterDeck'),
       0, 8, 15, new Color(225, 199, 148), 450, 28);
     const deckLineOne = STARTER_DECK_IDS.slice(0, 4)
-      .map((id) => CARD_BY_ID.get(id)?.name ?? id).join('  ·  ');
+      .map((id) => {
+        const name = CARD_BY_ID.get(id)?.name ?? id;
+        return localizeDuelCardName(this.locale, id, name);
+      }).join('  ·  ');
     const deckLineTwo = STARTER_DECK_IDS.slice(4)
       .map((id) => CARD_BY_ID.get(id)?.name ?? id).join('  ·  ');
     this.setLabel('home-deck-line-one', deckLineOne, 0, -30, 14,
@@ -318,9 +329,9 @@ export class DuelBattleSceneController extends Component {
     this.setLabel('home-deck-line-two', deckLineTwo, 0, -62, 14,
       new Color(223, 229, 202), 540, 27);
     fillBox(g, -154, -171, 308, 78, new Color(72, 139, 119), 16);
-    this.setLabel('home-start', 'START BATTLE', 0, -132, 23,
+    this.setLabel('home-start', duelText(this.locale, 'startBattle'), 0, -132, 23,
       new Color(250, 242, 215), 280, 42);
-    this.setLabel('home-offline-note', 'OFFLINE  ·  SOLO VS TACTICAL AI',
+    this.setLabel('home-offline-note', duelText(this.locale, 'offlineNote'),
       0, -254, 12, new Color(169, 193, 176), 480, 24);
   }
 
@@ -428,7 +439,7 @@ export class DuelBattleSceneController extends Component {
       new Color(240, 226, 193), 340, 36);
     this.setLabel('match-time', this.formatTime(snapshot.remainingSeconds),
       0, 585, 24, new Color(251, 239, 209), 160, 34);
-    this.setLabel('seat-label', 'YOU  ·  TWO-LANE DUEL', 0, 555, 13,
+    this.setLabel('seat-label', duelText(this.locale, 'seatLabel'), 0, 555, 13,
       new Color(178, 198, 180), 300, 25);
     this.setLabel('pause-button', this.runtime.isPaused ? '▶' : 'Ⅱ',
       299, 605, 25, new Color(241, 226, 190), 62, 42);
@@ -453,15 +464,17 @@ export class DuelBattleSceneController extends Component {
       fillCircle(g, x - 53, -493, 15, new Color(73, 145, 153));
       this.setLabel('card-cost-' + index, String(card.cost),
         x - 53, -493, 17, new Color(250, 244, 218), 30, 26);
-      this.setLabel('card-name-' + index, card.name,
+      this.setLabel('card-name-' + index,
+        localizeDuelCardName(this.locale, card.cardId, card.name),
         x + 8, -506, 13, card.canAfford
           ? new Color(242, 232, 207)
           : new Color(151, 158, 143), 104, 40);
-      this.setLabel('card-kind-' + index, card.kind.toUpperCase(),
+      this.setLabel('card-kind-' + index, localizeDuelCardKind(this.locale, card.kind),
         x, -549, 10, new Color(166, 187, 165), 120, 20);
     });
 
-    this.setLabel('deployment-hint', this.feedbackText || 'Select a card, then deploy in your lower territory',
+    this.setLabel('deployment-hint',
+      this.feedbackText || duelText(this.locale, 'selectCardHint'),
       0, -430, 13, this.feedbackText
         ? new Color(255, 205, 153)
         : new Color(205, 218, 194), 600, 25);
@@ -470,10 +483,10 @@ export class DuelBattleSceneController extends Component {
   private drawPauseOverlay(): void {
     const g = this.uiGraphics;
     fillBox(g, -245, -105, 490, 210, new Color(15, 28, 31, 238), 22);
-    this.setLabel('overlay-title', 'BATTLE PAUSED', 0, 44, 28,
+    this.setLabel('overlay-title', duelText(this.locale, 'pausedTitle'), 0, 44, 28,
       new Color(242, 220, 177), 380, 48);
     fillBox(g, -120, -47, 240, 62, new Color(67, 130, 116), 12);
-    this.setLabel('overlay-action', 'RESUME', 0, -16, 20,
+    this.setLabel('overlay-action', duelText(this.locale, 'resume'), 0, -16, 20,
       new Color(247, 242, 219), 200, 38);
   }
 
@@ -481,24 +494,24 @@ export class DuelBattleSceneController extends Component {
     const g = this.uiGraphics;
     fillBox(g, -260, -125, 520, 250, new Color(15, 28, 31, 242), 22);
     const title = snapshot.winner === 'draw'
-      ? 'DRAW'
+      ? duelText(this.locale, 'draw')
       : snapshot.winner === this.runtime.playerSide
-        ? 'VICTORY'
-        : 'DEFEAT';
+        ? duelText(this.locale, 'victory')
+        : duelText(this.locale, 'defeat');
     this.setLabel('overlay-title', title, 0, 66, 34,
       new Color(245, 220, 171), 430, 55);
     const detail = snapshot.winner === 'draw'
-      ? 'The keeps stand evenly matched'
+      ? duelText(this.locale, 'drawDetail')
       : snapshot.remainingSeconds === 0
-        ? 'Time expired · structure health decides the result'
-        : 'A keep has fallen';
+        ? duelText(this.locale, 'timeoutDetail')
+        : duelText(this.locale, 'keepFellDetail');
     this.setLabel('overlay-detail', detail,
       0, 18, 16, new Color(196, 211, 192), 430, 32);
     fillBox(g, -246, -84, 228, 58, new Color(67, 130, 116), 12);
-    this.setLabel('overlay-action', 'PLAY AGAIN', -132, -55, 17,
+    this.setLabel('overlay-action', duelText(this.locale, 'playAgain'), -132, -55, 17,
       new Color(247, 242, 219), 204, 36);
     fillBox(g, 18, -84, 228, 58, new Color(70, 86, 83), 12);
-    this.setLabel('overlay-home', 'MAIN MENU', 132, -55, 17,
+    this.setLabel('overlay-home', duelText(this.locale, 'mainMenu'), 132, -55, 17,
       new Color(238, 231, 211), 204, 36);
   }
 
@@ -609,7 +622,7 @@ export class DuelBattleSceneController extends Component {
       y,
     );
     if (!target) {
-      this.feedbackText = 'Choose a lane inside your deployment zone';
+      this.feedbackText = duelText(this.locale, 'invalidZone');
       this.feedbackRemaining = 1.6;
       this.render();
       return;
@@ -632,16 +645,16 @@ export class DuelBattleSceneController extends Component {
 
   private deploymentFailureText(reason: string): string {
     const messages: Record<string, string> = {
-      'battle-ended': 'The match has already ended',
-      'unknown-card': 'That card is unavailable',
-      'card-not-in-hand': 'Select a card from your current hand',
-      'insufficient-energy': 'Not enough energy',
-      'invalid-deployment-depth': 'That position is outside your territory',
-      'unsupported-card': 'This card is not ready yet',
-      'no-spell-target': 'No enemy target in that lane',
-      'runtime-paused': 'Resume the battle before deploying',
+      'battle-ended': duelText(this.locale, 'battleEnded'),
+      'unknown-card': duelText(this.locale, 'unknownCard'),
+      'card-not-in-hand': duelText(this.locale, 'cardNotInHand'),
+      'insufficient-energy': duelText(this.locale, 'insufficientEnergy'),
+      'invalid-deployment-depth': duelText(this.locale, 'invalidDepth'),
+      'unsupported-card': duelText(this.locale, 'unsupportedCard'),
+      'no-spell-target': duelText(this.locale, 'noSpellTarget'),
+      'runtime-paused': duelText(this.locale, 'runtimePaused'),
     };
-    return messages[reason] ?? 'Card deployment was rejected';
+    return messages[reason] ?? duelText(this.locale, 'unsupportedCard');
   }
 
   private handleAppHide(): void {
