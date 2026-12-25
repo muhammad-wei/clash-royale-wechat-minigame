@@ -58,9 +58,9 @@ export interface DuelProjectile {
   side: DuelSide;
   lane: LaneId;
   sourceKind: 'unit' | 'tower';
-  sourceId: number;
+  sourceId: number | string;
   targetKind: 'unit' | 'tower';
-  targetId: number;
+  targetId: number | string;
   fromPosition: number;
   toPosition: number;
   damage: number;
