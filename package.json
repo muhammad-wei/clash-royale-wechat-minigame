@@ -1,7 +1,7 @@
 {
-  "name": "clash-kingdom-wechat-minigame",
+  "name": "clash-kingdom",
   "version": "0.2.0",
-  "description": "Clash Kingdom — original offline-first two-lane kingdom defense card battler for WeChat Mini Game.",
+  "description": "Clash Kingdom — original offline real-time tactical card battler for Android.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,16 +12,17 @@
     "check": "npm run check:js && npm run typecheck:cocos",
     "lint": "npm run check",
     "test:legacy": "node test_headless.mjs",
-    "test:cocos": "tsx --test cocos/tests/game.test.ts"
+    "test:cocos": "tsx --test cocos/tests/game.test.ts cocos/tests/duel.test.ts"
   },
   "keywords": [
-    "wechat",
+    "tactical-card-battler",
     "mini-game",
     "cocos-creator",
     "typescript",
-    "tower-defense",
-    "offline-pve",
-    "rewarded-video"
+    "real-time-strategy",
+    "offline-ai",
+    "android",
+    "taptap"
   ],
   "license": "MIT",
   "devDependencies": {
