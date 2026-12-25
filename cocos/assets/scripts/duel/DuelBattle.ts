@@ -3,7 +3,6 @@ import {
   STARTER_DECK_IDS,
   type CardDefinition,
 } from '../game/DeckAndCardData';
-import type { LaneId } from '../game/BattleTypes';
 import {
   DUEL_FIXED_STEP_SECONDS,
   DUEL_HAND_SIZE,
@@ -20,6 +19,7 @@ import {
   type DuelBattleState,
   type DuelParticipantState,
   type DuelProjectile,
+  type DuelLane,
   type DuelSide,
   type DuelTower,
   type DuelUnit,
@@ -100,7 +100,7 @@ function createParticipant(
 
 function makeTower(
   side: DuelSide,
-  lane: LaneId | null,
+  lane: DuelLane | null,
   kind: 'lane' | 'keep',
 ): DuelTower {
   const position = side === 'north'
@@ -137,7 +137,7 @@ function findTower(
   state: DuelBattleState,
   side: DuelSide,
   kind: 'lane' | 'keep',
-  lane?: LaneId,
+  lane?: DuelLane,
 ): DuelTower | undefined {
   return state.towers.find((tower) =>
     tower.side === side
@@ -149,7 +149,7 @@ function findTower(
 function findTargetTower(
   state: DuelBattleState,
   attackingSide: DuelSide,
-  lane: LaneId,
+  lane: DuelLane,
 ): DuelTower | undefined {
   const defendingSide = getOpponentSide(attackingSide);
   const laneTower = findTower(state, defendingSide, 'lane', lane);
@@ -515,7 +515,7 @@ export function stepDuelBattle(state: DuelBattleState): DuelBattleState {
     }
   }
 
-  const activeTowers = [...livingTowersAtStart].sort((a, b) => a.id.localeCompare(b.id));
+  const activeTowers = [...livingTowersAtStart].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   for (const tower of activeTowers) {
     tower.attackCooldown = Math.max(0, tower.attackCooldown - dt);
     if (tower.attackCooldown > 1e-9) continue;
@@ -610,7 +610,7 @@ export function getDuelTower(
   state: DuelBattleState,
   side: DuelSide,
   kind: 'lane' | 'keep',
-  lane?: LaneId,
+  lane?: DuelLane,
 ): DuelTower | undefined {
   return findTower(state, side, kind, lane);
 }
