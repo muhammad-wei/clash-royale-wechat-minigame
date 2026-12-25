@@ -304,7 +304,7 @@ test('invalid deck sizes are rejected during match creation', () => {
   );
 });
 
-test('spell splash radius uses the authored card data', () => {
+test('spell splash radius preserves the authored card data', () => {
   const state = createDuelBattle({
     seed: 'spell-radius',
     northDeck: Array(8).fill('meteor-fall'),
@@ -319,7 +319,13 @@ test('spell splash radius uses the authored card data', () => {
     },
     {
       id: 702, cardId: 'squire', side: 'south', lane: 'left', role: 'melee',
-      position: 0.9, hp: 1000, maxHp: 1000, damage: 10,
+      position: 0.85, hp: 1000, maxHp: 1000, damage: 10,
+      attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
+      moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
+    },
+    {
+      id: 703, cardId: 'squire', side: 'south', lane: 'left', role: 'melee',
+      position: 0.99, hp: 1000, maxHp: 1000, damage: 10,
       attackInterval: 1, attackCooldown: 1, attackRange: 0.075,
       moveSpeed: 0.2, towerDamageMultiplier: 1, isBuilding: false,
     },
@@ -329,7 +335,8 @@ test('spell splash radius uses the authored card data', () => {
   });
   assert.equal(result.ok, true);
   assert.equal(state.units.find((unit) => unit.id === 701)?.hp, 460);
-  assert.equal(state.units.find((unit) => unit.id === 702)?.hp, 1000);
+  assert.equal(state.units.find((unit) => unit.id === 702)?.hp, 460);
+  assert.equal(state.units.find((unit) => unit.id === 703)?.hp, 1000);
 });
 
 test('a projectile is discarded if its target is destroyed before impact', () => {
