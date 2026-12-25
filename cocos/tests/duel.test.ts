@@ -9,7 +9,6 @@ import {
   tryDeployCard,
 } from '../assets/scripts/duel/DuelBattle';
 import { chooseDuelAICommand } from '../assets/scripts/duel/DuelAI';
-import type { DuelSide } from '../assets/scripts/duel/DuelTypes';
 
 function cardForCost(hand: readonly string[], minimumCost: number, energy: number): string {
   const id = hand.find((cardId) => {
@@ -40,7 +39,8 @@ test('duel initialization gives both sides symmetric resources and tower structu
 });
 
 test('both sides deploy through the same command and receive equivalent units', () => {
-  const state = createDuelBattle({ seed: 'mirror-deploy' });
+  const mirrorDeck = ['squire', 'squire', 'squire', 'squire'];
+  const state = createDuelBattle({ seed: 'mirror-deploy', northDeck: mirrorDeck, southDeck: mirrorDeck });
   const northCard = cardForCost(state.participants.north.hand, 1, state.participants.north.energy);
   const southCard = cardForCost(state.participants.south.hand, 1, state.participants.south.energy);
   const northResult = tryDeployCard(state, {
