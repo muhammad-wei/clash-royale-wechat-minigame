@@ -351,7 +351,8 @@ To preview this mode in the host Cocos Creator 3.8.8 project:
 1. Copy the complete `cocos/assets/scripts/` tree into the host project's `assets/scripts/` tree. Do not replace or delete the legacy controller.
 2. Open the host project in Creator and create a portrait scene with a Canvas and its UI Camera.
 3. Set the Canvas design resolution to **750 × 1334** and add `DuelBattleSceneController` to the Canvas root.
-4. Run Creator Preview. The match begins against the baseline AI. Tap one of the four cards, then tap a legal deployment area in the lower half of the board. Use the upper-right control to pause/resume.
-5. Allow a match to end and use **PLAY AGAIN** to verify a fresh match and a reset AI schedule.
+4. Run Creator Preview. The bilingual home screen appears first and shows the fixed eight-card starter deck. Tap **START BATTLE / 开始战斗** to begin the baseline AI match.
+5. Tap one of the four cards, then tap a legal deployment area in the lower half of the board. Use the upper-right control to pause/resume.
+6. Allow a match to end. Test **PLAY AGAIN / 再来一局**, then test **MAIN MENU / 返回主菜单** and start a fresh battle.
 
-The first pass uses runtime-generated vector graphics, not production tower/unit artwork or skeletal animation. Two bridge visuals are rendered, but physical bridge/pathfinding constraints are not yet part of the duel simulation. The component is not type-checked by the repository's Node-only tsconfig because the real `cc` module declarations are supplied by Creator; the editor and Preview are the source of truth for this integration. Do not mark the Cocos playable gate complete until it has been opened and exercised in Creator 3.8.8.
+The home screen currently previews the fixed starter deck; an editable deck builder and persistent settings are not implemented yet. The first pass uses runtime-generated vector graphics, not production tower/unit artwork or skeletal animation. Two bridge visuals are rendered, but physical bridge/pathfinding constraints are not yet part of the duel simulation. The component is not type-checked by the repository's Node-only tsconfig because the real `cc` module declarations are supplied by Creator; the editor and Preview are the source of truth for this integration. Do not mark the Cocos playable gate complete until it has been opened and exercised in Creator 3.8.8.
