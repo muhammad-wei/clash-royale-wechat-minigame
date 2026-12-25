@@ -840,9 +840,9 @@ test('confirmed Emergency Mythic reward replaces the hand and consumes the boost
   const result = await hooks.offerEmergencyMythic(battle);
   assert.deepEqual(result, { status: 'completed', source: 'ad' });
   assert.equal(battle.phase, 'battle');
-  assert.equal(battle.hand.length, 2);
-  assert.ok(battle.hand.includes('tempest-titan'));
-  assert.ok(battle.hand.includes('meteor-fall'));
+  assert.deepEqual(battle.hand, [
+    'tempest-titan', 'meteor-fall', 'tempest-titan', 'meteor-fall',
+  ]);
   assert.equal(battle.canRequestEmergencyMythicDrop, false);
   assert.deepEqual(await hooks.offerEmergencyMythic(battle), { status: 'unavailable', offerShareFallback: true });
 });
@@ -901,8 +901,10 @@ test('rewarded last stand keeps its no-ad path and revives only after confirmed 
   assert.equal(battle.phase, 'battle');
   assert.equal(king.hp, 300, 'skipping must not restore King HP');
 
-  battle.startDefenseRun('zhejiang', '2026-12-24');
-  const nextKing = battle.towers.find((tower) => tower.id === 'king')!;
+  const completedBattle = new BattleManager();
+  completeTutorial(completedBattle);
+  completedBattle.startDefenseRun('zhejiang', '2026-12-24');
+  const nextKing = completedBattle.towers.find((tower) => tower.id === 'king')!;
   closeHandler = null;
   const completedAd = {
     async load() {},
@@ -913,12 +915,13 @@ test('rewarded last stand keeps its no-ad path and revives only after confirmed 
     onError() {},
   };
   ads.configure({ wxApi: { createRewardedVideoAd: () => completedAd }, storage, adUnitId: 'test-last-stand-complete' });
-  const damageNextTower = (battle as unknown as { damageTower(tower: typeof nextKing, damage: number): void })
-    .damageTower.bind(battle);
+  const damageNextTower = (completedBattle as unknown as {
+    damageTower(tower: typeof nextKing, damage: number): void;
+  }).damageTower.bind(completedBattle);
   damageNextTower(nextKing, nextKing.maxHp * 0.9);
-  const completed = await new RewardedBattleHooks(ads).offerLastStand(battle);
+  const completed = await new RewardedBattleHooks(ads).offerLastStand(completedBattle);
   assert.deepEqual(completed, { status: 'completed', source: 'ad' });
-  assert.equal(battle.phase, 'battle');
+  assert.equal(completedBattle.phase, 'battle');
   assert.ok(nextKing.hp >= nextKing.maxHp * 0.5);
 });
 
@@ -1832,9 +1835,14 @@ test('rewarded ad errors quarantine late callbacks from future reward requests',
   let closeHandler: ((result?: { isEnded?: boolean; [key: string]: unknown }) => void) | null = null;
   let errorHandler: ((error: unknown) => void) | null = null;
   let showCalls = 0;
+  let markShowStarted!: () => void;
+  const showStarted = new Promise<void>((resolve) => { markShowStarted = resolve; });
   const fakeAd = {
     async load() {},
-    async show() { showCalls++; },
+    async show() {
+      showCalls++;
+      markShowStarted();
+    },
     onClose(callback: (result?: { isEnded?: boolean; [key: string]: unknown }) => void) {
       closeHandler = callback;
     },
@@ -1847,6 +1855,8 @@ test('rewarded ad errors quarantine late callbacks from future reward requests',
   ads.configure({ wxApi, storage, adUnitId: 'test-ad-late-callback' });
 
   const firstRequest = ads.showRewarded('overdrive-elixir');
+  await showStarted;
+  assert.equal(showCalls, 1, 'the first native ad must have entered show() before its error callback');
   errorHandler?.(new Error('video overlay failed'));
   assert.deepEqual(await firstRequest, { status: 'completed', source: 'daily-free-pass' });
 

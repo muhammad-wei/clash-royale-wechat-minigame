@@ -112,7 +112,8 @@ export function getAttackRecoveryProgress(attackCooldown: number, attackInterval
     || attackCooldown <= 0 || attackInterval <= 0) return 0;
   const recoveryWindow = attackInterval * 0.18;
   const recoveryStart = attackInterval - recoveryWindow;
-  if (attackCooldown < recoveryStart) return 0;
+  if (attackCooldown <= recoveryStart) return 0;
+  if (attackCooldown >= attackInterval) return 1;
   return Math.max(0, Math.min(1, (attackCooldown - recoveryStart) / recoveryWindow));
 }
 

@@ -205,7 +205,9 @@ ProvinceLeaderboard stores the player's contribution only on the current device 
 - Do not prolong a match artificially to chase an ad incentive. Public reporting on the August 2026 WeChat IAA update describes a **historical cumulative active-time threshold above three minutes for qualifying paid-acquired or reactivated users**, not a universal per-match requirement for every organic user. Verify the current eligibility, source attribution, incentive programme and revenue share in the live developer/advertising console before making business decisions.
 - Balance Stage 2 so a skilled player can win without watching ads. Rewarded ads should offer recovery or convenience, not be the only viable route through a deliberately impossible wall.
 
-## Type checking
+## Type checking and validation
+
+This repository keeps the battle simulation engine-independent. The `cocos/` directory is a source payload intended to be copied into a separate Cocos Creator 3.x TypeScript project; it is not a complete Creator project and therefore does not contain Creator-managed engine declarations or `tmp/tsconfig.cocos.json`.
 
 From the repository root, run:
 
@@ -213,9 +215,11 @@ From the repository root, run:
     npm run check
     npm test
 
-GitHub Actions are intentionally not used in this project workflow; these checks are run locally.
+The repository check type-checks `assets/scripts/game/**/*.ts` only. It deliberately does not pretend to type-check `BattleSceneController.ts` without the real Cocos engine API. Do not add a bare `declare module 'cc'` shim: it hides missing engine declarations instead of validating the controller against Creator's actual API.
 
-The Cocos Creator editor remains the source of truth for the final platform build. A passing TypeScript check does not replace WeChat DevTools and physical-device testing.
+For scene-controller validation, copy `cocos/assets/scripts/` into the `assets/scripts/` directory of the host Creator project, open that project in the matching Cocos Creator 3.8.x editor, and let Creator generate its project TypeScript configuration. The host project's `tsconfig.json` should extend Creator's generated `./tmp/tsconfig.cocos.json` so the editor-provided engine declarations and module-resolution settings are used.
+
+GitHub Actions are intentionally not used in this project workflow; repository checks are run locally. The Cocos Creator editor remains the source of truth for the final platform build. A passing repository check does not replace Creator preview, WeChat DevTools, and physical-device testing.
 
 
 ## First playable runtime adapter
