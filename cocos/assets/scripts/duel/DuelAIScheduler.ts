@@ -1,6 +1,7 @@
-import { stepDuelBattle, tryDeployCard, type DeployCardResult } from './DuelBattle';
+import { stepDuelBattle, tryDeployCard } from './DuelBattle';
 import {
   DUEL_FIXED_STEP_SECONDS,
+  type DeployCardResult,
   type DuelBattleState,
   type DuelSide,
 } from './DuelTypes';
