@@ -202,13 +202,12 @@ Required validation sequence:
 
 ## 9. Technical debt and next steps
 
-1. Run the scene-presenter, localization, full-match, simulation and runtime tests locally; confirm the full engine-independent TypeScript surface.
-2. Open the imported DuelBattleSceneController in Creator 3.8.8; resolve any editor/compiler/runtime API differences.
-3. Validate portrait layout, both UI languages, touch coordinates, player-relative orientation, pause/resume, Home → Match → Result → Replay and Main Menu in Creator Preview.
-4. Produce the P0 painted 2.5D Squire/tower/bridge proof pack, verify it in Creator 3.8.8, and lock the reusable Sprite/2D-rig pipeline.
+1. **Done:** The user ran `npm run check` and `npm test` at `ad53e19`; TypeScript reported no errors and all 47 tests passed.
+2. **Done (basic integration):** The user opened the TapTap scene in Cocos Creator 3.8.8; editor compilation and Preview Home screen succeeded, and Start Battle, card selection, unit deployment and Pause/Resume worked without Console errors.
+3. **Partially verified:** Full match completion, result overlay, Play Again / Main Menu cycles, multiple device aspect ratios and production-art import are not yet confirmed.
+4. **Next P0:** Produce and approve the painted 2.5D Squire/tower/bridge proof pack; verify the shared sprite/2D-rig, palette-only faction and pivot pipeline in Creator 3.8.8.
 5. Add editable eight-card deck construction, card ownership/unlock rules, local deck persistence and settings.
 6. Add replayable player/AI command logs and complete-match gameplay balance tests.
 7. Correct combat details before release: healing, status effects, squad spacing, buildings, pathfinding and actual bridge constraints.
-7. Complete and approve the painted 2.5D Squire proof pack and integrate its sprite/shared-rig pipeline; then replace vector units, towers, bridges and terrain incrementally.
 8. Complete the remaining roster art, custom card/UI assets and simulation-driven VFX after P0 approval.
 9. Profile and verify Android builds on physical devices.
