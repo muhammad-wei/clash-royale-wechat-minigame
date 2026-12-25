@@ -52,7 +52,7 @@ const STEP_EPSILON = 1e-9;
  * state, but it must not mutate simulation entities directly.
  */
 export class DuelMatchRuntime {
-  readonly battle: DuelBattleState;
+  private currentBattle: DuelBattleState;
   readonly playerSide: DuelSide;
   readonly aiSide: DuelSide | null;
   readonly maxCatchUpTicks: number;
@@ -64,7 +64,7 @@ export class DuelMatchRuntime {
   private aiScheduler: DuelAISchedulerState | null = null;
 
   constructor(battle: DuelBattleState, options: DuelMatchRuntimeOptions = {}) {
-    this.battle = battle;
+    this.currentBattle = battle;
     this.playerSide = options.playerSide ?? 'north';
     this.aiSide = options.aiSide === undefined
       ? getOpponentSide(this.playerSide)
@@ -88,6 +88,10 @@ export class DuelMatchRuntime {
     this.aiSchedulerOptions = { ...(options.aiSchedulerOptions ?? {}) };
 
     this.reset(battle);
+  }
+
+  get battle(): DuelBattleState {
+    return this.currentBattle;
   }
 
   get isPaused(): boolean {
@@ -195,11 +199,7 @@ export class DuelMatchRuntime {
    * Existing state objects are not modified or reused by this operation.
    */
   reset(battle: DuelBattleState): void {
-    // The property is intentionally the authoritative state reference. Reset
-    // is restricted to a new state so the runtime cannot silently mutate it.
-    if (battle !== this.battle) {
-      throw new Error('DuelMatchRuntime.reset requires the runtime battle instance.');
-    }
+    this.currentBattle = battle;
     this.accumulatorSeconds = 0;
     this.paused = false;
     this.aiScheduler = this.aiSide
