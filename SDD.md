@@ -141,16 +141,15 @@ Create a new scene adapter rather than continuing to grow the legacy controller.
 - create the duel with a persisted or generated match seed;
 - map local human input to one side and AI to the other;
 - own a DuelMatchRuntime and call advanceFrame(deltaTime) from update();
-- render from runtime.battle and use interpolationAlpha only for presentation;
+- render from runtime.battle through createDuelSceneSnapshot; use interpolation only for presentation;
 - submit player card intents through deployPlayerCard(cardId, lane, depth?);
+- map touch coordinates through resolveDuelDeploymentTarget before submitting commands;
 - pause through setPaused(true/false), never by merely hiding the scene;
 - recreate a battle with createDuelBattle and pass it to runtime.reset(newBattle);
 - rely on the runtime to schedule AI decisions at explicit simulation-time intervals;
-- convert domain entities into presentation objects keyed by stable IDs;
-- interpolate visual positions without changing authoritative positions;
-- show each side's energy, four-card hand and legal deployment zone;
-- display tower health, lane pressure, match timer and result;
-- own pause, audio, settings, navigation and local persistence.
+- display the local player's energy, four-card hand and legal deployment zone; never reveal the opponent's hand;
+- display both sides' structures, units, projectiles, a match timer and a clear result;
+- keep audio, settings, home navigation and local persistence outside the authoritative simulation.
 
 DuelScenePresenter owns renderer-facing geometry and input conversion. It is covered by pure Node tests and must remain free of Cocos imports. DuelBattleSceneController owns the Cocos nodes/Graphics/Labels and calls the presenter/runtime. The TapTap controller must not import WeChat globals, ad SDKs, wave schedulers, province leaderboard code or the legacy BattleManager.
 
