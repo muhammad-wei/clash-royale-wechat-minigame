@@ -56,6 +56,7 @@ export interface DuelParticipantState {
 export interface DuelBattleState {
   readonly seed: string;
   phase: DuelPhase;
+  maxDurationSeconds: number;
   elapsedSeconds: number;
   tick: number;
   participants: Record<DuelSide, DuelParticipantState>;
