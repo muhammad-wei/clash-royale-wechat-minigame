@@ -25,7 +25,7 @@ cocos/assets/scripts/
     DuelTypes.ts       # match, participant, unit, tower and command contracts
     DuelBattle.ts      # match creation, deployment, fixed-step simulation and projectiles
     DuelAI.ts          # deterministic baseline tactical decision
-  duel/DuelAIScheduler.ts # fixed-tick AI cadence and validated command application
+    DuelAIScheduler.ts # fixed-tick AI cadence and validated command application
   game/
     BattleTypes.ts     # shared lane identifiers and legacy battle contracts
     DeckAndCardData.ts # shared card catalogue and starter deck

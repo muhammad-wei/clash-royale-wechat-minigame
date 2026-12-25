@@ -1,4 +1,4 @@
-import { stepDuelBattle } from './DuelBattle';
+import { stepDuelBattle, tryDeployCard, type DeployCardResult } from './DuelBattle';
 import {
   DUEL_FIXED_STEP_SECONDS,
   type DuelBattleState,
@@ -9,7 +9,6 @@ import {
   type DuelAIOptions,
   type DuelAIDecision,
 } from './DuelAI';
-import { tryDeployCard, type DeployCardResult } from './DuelBattle';
 
 export interface DuelAISchedulerOptions extends DuelAIOptions {
   /** Delay before the first decision. Defaults to 0.5 seconds. */
