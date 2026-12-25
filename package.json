@@ -11,7 +11,7 @@
     "check": "npm run typecheck:cocos",
     "lint": "npm run check",
     "test:legacy": "node test_headless.mjs",
-    "test:cocos": "tsx --test cocos/tests/duel.test.ts cocos/tests/duel-runtime.test.ts cocos/tests/duel-scene-presenter.test.ts"
+    "test:cocos": "tsx --test cocos/tests/duel.test.ts cocos/tests/duel-runtime.test.ts cocos/tests/duel-scene-presenter.test.ts cocos/tests/duel-full-match.test.ts"
   },
   "keywords": [
     "tactical-card-battler",
