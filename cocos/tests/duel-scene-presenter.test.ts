@@ -69,6 +69,14 @@ test('snapshot exposes two bridges and six symmetric structures', () => {
   assert.equal(snapshot.structures.find((item) => item.id === 'north:keep:center')?.x, 0);
 });
 
+test('scene snapshot projection never mutates authoritative battle state', () => {
+  const battle = createDuelBattle({ seed: 'scene-pure-projection' });
+  const before = JSON.stringify(battle);
+  const layout = createDuelSceneLayout({ width: 750, height: 1334 });
+  createDuelSceneSnapshot(battle, layout, 'north', battle.participants.north.hand[0]);
+  assert.equal(JSON.stringify(battle), before);
+});
+
 test('scene orientation keeps the local player at the bottom for either simulation seat', () => {
   const battle = createDuelBattle({ seed: 'scene-orientation' });
   battle.units.push(
