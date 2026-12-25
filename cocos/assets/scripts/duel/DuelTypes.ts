@@ -1,4 +1,4 @@
-import type { LaneId } from '../game/BattleTypes';
+export type DuelLane = 'left' | 'right';
 
 /**
  * Side identity is deliberately independent from player/enemy presentation.
@@ -12,7 +12,7 @@ export type DuelTowerKind = 'lane' | 'keep';
 export interface DuelTower {
   id: string;
   side: DuelSide;
-  lane: LaneId | null;
+  lane: DuelLane | null;
   kind: DuelTowerKind;
   position: number;
   hp: number;
@@ -28,7 +28,7 @@ export interface DuelUnit {
   id: number;
   cardId: string;
   side: DuelSide;
-  lane: LaneId;
+  lane: DuelLane;
   role: 'melee' | 'ranged' | 'building' | 'support';
   position: number;
   hp: number;
@@ -56,7 +56,7 @@ export interface DuelParticipantState {
 export interface DuelProjectile {
   id: number;
   side: DuelSide;
-  lane: LaneId;
+  lane: DuelLane;
   sourceKind: 'unit' | 'tower';
   sourceId: number | string;
   targetKind: 'unit' | 'tower';
@@ -96,7 +96,7 @@ export interface DeployCardCommand {
   type: 'deploy-card';
   side: DuelSide;
   cardId: string;
-  lane: LaneId;
+  lane: DuelLane;
   /** Relative distance from the deploying side's own edge, in [0.2, 0.45]. */
   deploymentDepth?: number;
 }
