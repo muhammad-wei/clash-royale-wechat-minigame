@@ -7,6 +7,7 @@ import type { LaneId } from '../game/BattleTypes';
 import {
   DUEL_FIXED_STEP_SECONDS,
   DUEL_HAND_SIZE,
+  DUEL_DECK_SIZE,
   DUEL_MAX_DURATION_SECONDS,
   DUEL_MAX_ENERGY,
   getOpponentSide,
@@ -66,8 +67,8 @@ function deterministicShuffle<T>(items: readonly T[], seed: string): T[] {
 }
 
 function validateDeck(deck: readonly string[], label: string): string[] {
-  if (deck.length < DUEL_HAND_SIZE) {
-    throw new Error(label + ' needs at least ' + DUEL_HAND_SIZE + ' cards.');
+  if (deck.length !== DUEL_DECK_SIZE) {
+    throw new Error(label + ' must contain exactly ' + DUEL_DECK_SIZE + ' cards.');
   }
   for (const cardId of deck) {
     if (!CARD_BY_ID.has(cardId)) {
@@ -275,7 +276,7 @@ export function tryDeployCard(
     // A spell that removes a unit also invalidates any projectile homing toward it.
     const livingIds = new Set(state.units.map((unit) => unit.id));
     state.projectiles = state.projectiles.filter((projectile) =>
-      projectile.targetKind !== 'unit' || livingIds.has(projectile.targetId),
+      projectile.targetKind !== 'unit' || livingIds.has(Number(projectile.targetId)),
     );
   } else if (card.stats) {
     const count = card.unitCount ?? 1;
