@@ -323,7 +323,10 @@ export class DuelBattleSceneController extends Component {
         return localizeDuelCardName(this.locale, id, name);
       }).join('  ·  ');
     const deckLineTwo = STARTER_DECK_IDS.slice(4)
-      .map((id) => CARD_BY_ID.get(id)?.name ?? id).join('  ·  ');
+      .map((id) => {
+        const name = CARD_BY_ID.get(id)?.name ?? id;
+        return localizeDuelCardName(this.locale, id, name);
+      }).join('  ·  ');
     this.setLabel('home-deck-line-one', deckLineOne, 0, -30, 14,
       new Color(223, 229, 202), 540, 27);
     this.setLabel('home-deck-line-two', deckLineTwo, 0, -62, 14,
