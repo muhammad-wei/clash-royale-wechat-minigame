@@ -1,323 +1,151 @@
-# Clash Kingdom — Game Product SPEC and Three-Stage IAA-First Delivery Plan
+# Clash Kingdom — TapTap Product Specification
 
-**Product name:** Clash Kingdom  
-**Version:** 2.1  
-**Status:** Active implementation direction  
-**Target runtime:** WeChat Mini Game  
-**Game engine:** Cocos Creator 3.x + TypeScript  
-**Architecture:** Offline-first single-player PvE; no real-time multiplayer server  
-**Implementation source:** cocos/assets/scripts/game/
+**Status:** Active product source of truth  
+**First platform:** Android  
+**Distribution target:** TapTap  
+**Engine:** Cocos Creator 3.8.8  
+**Initial mode:** Offline single-player versus tactical AI  
+**Languages:** Simplified Chinese and English  
+**Monetization at first release:** None
 
-## 1. Product intent
+> This specification supersedes the historical WeChat Mini Game / wave-defense / IAA requirements previously documented here. Legacy code may remain temporarily in the repository, but it is not part of the current product.
 
-Build an original two-lane tower-defense card battler. The player protects two Princess Towers and one King Tower against escalating waves crossing two bridges. The player deploys a rotating hand of cards, spends regenerating energy, and uses tactical decisions to survive a short defensive run.
+## 1. Product vision
 
-The design borrows broad genre conventions only. Use an original title, world, faction names, characters, illustrations, animation, sound, text, UI, and balance. Do not use Supercell / Clash Royale names, logos, characters, art, sounds, or copied screen layouts.
+Clash Kingdom is an original real-time tactical card battler. Two rival kingdoms contest a compact battlefield with two lanes and two bridges. Each side manages an identical type of deck, rotating hand and regenerating energy pool, deploying units, defensive structures and spells to break the opposing keep while protecting its own.
 
-### Business goal
+The first release is a polished offline game against an AI opponent. It must feel like a complete strategy game, not a wave-survival prototype or a thin reskin of an existing title.
 
-Reach the first 1,000 genuine users, validate repeat play and organic distribution, then add restrained in-app advertising (IAA). AI may accelerate implementation and content creation, but it cannot guarantee distribution, retention, ad fill, approval, or revenue.
+## 2. Product principles
 
-### Product principles
+1. **Original IP.** All names, characters, silhouettes, art, animation, sound, UI, effects and writing must be original. Genre conventions may inform the design; proprietary expression must not be copied.
+2. **Rule symmetry.** Human and AI seats share the same battle state model, card catalogue, energy rules, hand cycling, deployment validation, targeting and combat resolution. Only decision-making and input differ.
+3. **Tactical agency.** Winning must depend on lane choice, timing, resource management, counters and pressure—not predetermined enemy waves.
+4. **Offline-first.** The first release must be fully playable without login, network access, matchmaking or a backend.
+5. **Quality over feature count.** A small, balanced, readable card set and complete match loop are preferable to many shallow systems.
+6. **Presentation serves readability.** Unit silhouettes, team identity, attack telegraphs, health and deployment zones must remain clear on phone screens.
 
-1. **Offline-first gameplay.** Match simulation and rival ghost decks run locally. No real-time PvP, matchmaking, player accounts, or multiplayer servers.
-2. **Retention before ad volume.** A player must be able to finish a run without watching an ad.
-3. **Monetization is optional.** Rewarded ads offer recovery or convenience; they must not become the only viable route through an intentionally impossible wall.
-4. **Truthful social features.** Local simulated province scores must be labelled as local simulation, not represented as a real cross-device leaderboard.
-5. **Deterministic core.** Given the same seed, province selection and wave schedule, the simulation should reproduce the same enemy composition.
-6. **Human approval at release gates.** AI-generated code and assets require automated checks and a WeChat DevTools / physical-device review.
+## 3. Target player experience
 
-## 2. Core game loop
+A player should be able to:
+- understand the objective and deployment rules without a long tutorial;
+- inspect the four-card hand, card costs and current energy at a glance;
+- deploy cards to either lane within their legal territory;
+- recognize immediate threats and understand why a lane is under pressure;
+- counter an opponent's composition and adapt when a tower falls;
+- finish a short match with a clear victory, defeat or draw result;
+- replay quickly and improve through learning rather than grinding.
 
-1. Complete a one-time 45-second tutorial skirmish.
-2. Earn the starter chest and select a province/city allegiance.
-3. Start a 150-second defensive run.
-4. Defend the left and right lanes; enemies cross one bridge per lane and approach the corresponding Princess Tower.
-5. Deploy cards from a four-card hand using regenerating energy.
-6. The wave pressure increases at 60 seconds into the defensive run.
-7. Survive until the timer expires to win; lose if the King Tower is destroyed.
-8. Claim the base match chest, then optionally watch a rewarded video to triple its gold and card shards.
-9. A new defense run may start only from idle, intermission, or result; duplicate calls during tutorial, battle, or pause must not reset the current run.
+## 4. Match rules
 
-## 3. Battlefield and match rules
-
-### 3.1 Battlefield
+### 4.1 Battlefield
 
 - Two lanes: left and right.
-- Two bridges: one bridge crossing per lane, represented at normalized progress 0.5.
-- Player defenses: two Princess Towers (one per lane) and one central King Tower.
-- Enemies are generated by the WaveSpawner from deterministic local templates.
-- Enemy units advance from progress 0 toward player defenses at progress 1.
-- Player units advance from the defensive side toward enemies; defensive buildings remain stationary.
-- An enemy attacks its lane's Princess Tower while it is alive; after that Princess Tower falls, it targets the King Tower.
-- The King Tower may defend both lanes when enemies enter its range.
-
-### 3.2 Duration
-
-- The first-time tutorial is 45 seconds. It is an onboarding milestone, not a standard monetized battle.
-- Standard defensive runs default to 150 seconds.
-- Scheduled standard run duration defaults to 150 seconds and is configurable from 91–179 seconds.
-- King Tower destruction ends a run immediately and may therefore shorten a loss below 91 seconds. Do not delay defeat solely to meet an advertising time threshold.
-- Stage 2's elite-wave phase starts at 60 seconds into the standard run.
-- Do not artificially prolong the game to chase an ad incentive.
-
-### 3.3 Tutorial guarantee
-
-- First-time players receive a 45-second easy skirmish with low-pressure waves.
-- Tutorial towers cannot be destroyed during the tutorial.
-- At 45 seconds, the tutorial completes, awards a starter chest once, and asks for province/city selection.
-- Tutorial completion and starter chest receipt persist locally.
-- Tutorial reward must not be duplicated by replaying the tutorial or restarting the app.
-
-### 3.4 Defensive run
-
-- The selected province/city seeds the local ghost faction and deterministic wave roster.
-- The first 60 seconds are a warm-up phase with light waves.
-- At 60 seconds the choke-point phase begins. Enemy composition, group size, and cadence increase gradually.
-- A run ends in victory if the player survives to the timer; it ends in defeat if the King Tower reaches zero HP.
-- Pause must freeze battle time, energy regeneration, wave scheduling, unit movement, and attack cooldowns.
-- If WeChat backgrounds the game during a tutorial or defensive run, pause automatically. Returning to the foreground must leave the run paused until the player explicitly taps Continue; do not override an existing player- or rewarded-ad-owned pause.
-
-## 4. Cards and energy
-
-- Catalogue: 12 data-driven starter/progression cards.
-- Starter deck: eight card IDs; four cards visible in hand.
-- A played card spends its cost once and draws one replacement.
-- Energy starts at 4, caps at 10, and regenerates at the configured baseline rate.
-- Card data defines cost, kind, rarity, prefab key, stats and/or spell effect.
-- **Field Medic:** a starter support card. It searches injured allies in the same lane and within its support range, heals the ally with the lowest health percentage first, and never restores more than the target's missing HP. If no ally needs healing, it fires a light ranged bolt at an enemy. Healing actions share the support unit's attack cadence.
-- The eight-card starter deck includes Field Medic so the healing system is available in the playable core. Bridge Runner moves to progression content.
-- Defensive structures are stationary. Spell cards resolve their lane effect once.
-- Card selection shows the selected card's name and energy cost. The deployment prompt updates as energy regenerates; an attempted deployment must explain whether the battle phase, card availability, energy, or selected spell lane prevents it. A successful use receives visible lane confirmation.
-- While a card is selected, both lane tap zones receive a subtle overlay and clear labels. Only deployable lanes receive the active highlight; a lane with no living spell target is visibly marked unavailable. Unit/building cards preview their player-side arrival point, while spells mark the most advanced living enemy in each valid lane.
-- Tower health is shown as a percentage with shared stable (>55%), warning (≤55%) and critical (≤30%) states; destroyed towers remain explicitly marked as lost. Warning/critical towers have persistent state cues, and confirmed tower damage triggers a short impact pulse.
-- The 45-second tutorial uses state-aware prompts for initial deployment, observing the frontline and energy, and monitoring tower health before finishing.
-- Mythic options are high-cost emergency cards and are not part of the normal starter deck.
-- The bonus tactical reserve slot beyond the normal four-card hand unlocks after surviving 90 seconds of Stage 2. It draws one extra card from the deck and refills when played. It is not gated by a forced or unverifiable group-share check.
-- **Tactical targeting:** melee defenders engage the nearest enemy; ranged defenders and defensive buildings prioritize siege, elite, brute, raider, then scout targets within range. Defense towers use the same threat order before distance.
-- **Frontline protection:** ordinary enemies prefer a Shieldbearer when it is in range, then a Tempest Titan, then the nearest defender. Siege enemies prefer defensive buildings such as Ballista or Frost Turret when one is in range.
-- Target selection is deterministic. Priorities are initial playtest rules and must be tuned from observed match outcomes, not treated as final competitive balance.
-- **Damage counters:** melee units deal +15% damage to scouts/raiders; ranged/support units deal +20% damage to brutes/elites; defensive buildings deal +25% damage to siege enemies. Meteor Fall uses its printed spell damage without a role bonus. Splash secondary damage is calculated from the adjusted primary hit.
-
-## 5. Rewarded-video placements
-
-All placements are optional, user-initiated, frequency-capped per run, and applied only after a confirmed completed video or the explicitly defined daily technical-failure pass.
-
-### 5.1 Last Stand Revive
-
-- Trigger one offer when the King Tower first drops below 15% HP and remains alive.
-- Show both a video revive action and a clearly visible continue-without-video action.
-- Pause all simulation clocks and combat while the modal is open.
-- On successful ad completion: remove all current enemies and restore King Tower HP to at least 50% of max.
-- On skip, failure, or user dismissal: resume the run without granting the revive.
-- One offer per run.
-
-### 5.2 Overdrive Elixir
-
-- Player may request once per run through a visible in-battle optional reward control.
-- On successful ad completion: double energy regeneration for the next 45 simulation seconds.
-- If the user skips or the reward is unavailable, the run resumes without the bonus.
-- The timer pauses while ads/modals are open and resumes with the battle.
-
-### 5.3 Emergency Mythic Drop
-
-- Player may request once per run through a visible in-battle optional reward control.
-- On successful ad completion: replace the current hand with high-cost Tempest Titan / Meteor Fall options.
-- If the user skips or the reward is unavailable, the run resumes with the original hand.
-- This is a hand replacement, not a guaranteed free deployment; the player still manages energy.
-
-### 5.4 Post-match chest multiplier
-
-- Victory and defeat both provide a base consolation/reward chest.
-- One completed rewarded video may multiply gold and card shards by 3.
-- Present base claim and optional triple-reward actions separately.
-- Base chest remains claimable if the user skips, no ad is available, or the daily free pass has already been used.
-- The result chest is idempotent; duplicate callbacks or repeated taps must not grant multiple chests.
-
-### 5.5 Ad failures and daily fallback
-
-- AdManager wraps wx.createRewardedVideoAd.
-- Only an onClose result with isEnded === true confirms a completed rewarded view.
-- If the SDK is unavailable, the ad fails to load, or no fill is returned, the user may receive one local daily free pass.
-- If that pass is used, an optional share challenge may be offered instead. The player may also continue without the optional reward.
-- Skipping a video after it starts does not consume the technical-failure fallback and does not grant the ad reward.
-- The local daily pass is convenience logic, not a tamper-proof entitlement. Do not attach cash value or competitive integrity to it.
-
-## 6. Asynchronous ghost decks and province allegiance
-
-- Ghost decks are local deterministic faction templates selected from the province/city ID and daily seed.
-- They are not actual recorded player matches or live user decks.
-- Province selection affects the ghost profile/faction shown and can seed the local wave schedule.
-- ProvinceLeaderboard stores the local player's contribution on the current device and generates simulated rival entries.
-- The board must visibly state that it is a local simulation. It must not claim a real province-wide Top 3 ranking.
-- A true shared leaderboard can later use a small serverless aggregation endpoint; that is not a real-time multiplayer server and is a separate Stage 3 decision.
-
-## 7. Social sharing
-
-- Use wx.shareAppMessage only from an explicit player action, such as "Challenge a friend with this wave seed".
-- Include a challenge ID in the share query so a recipient can open a seeded challenge.
-- Do not assume that current WeChat builds provide a reliable completed-share callback or group ID. Do not grant rewards or unlock a slot based on an unverifiable group-share claim.
-- Sharing is voluntary and must never block core gameplay.
-
-## 8. Stage plan and release gates
-
-### Stage 1 — Playable core and technical foundation
-
-**Objective:** Deliver a complete, stable Cocos Creator PvE game loop.
-
-Included:
-- Cocos Creator 3.x TypeScript runtime and WeChat Mini Game build path.
-- Two-lane / two-bridge battlefield, two Princess Towers, one King Tower.
-- 45-second guaranteed-clear tutorial, one-time starter chest, province selection.
-- 150-second standard defense run; warm-up then choke-point at 60 seconds.
-- Deterministic WaveSpawner and local ghost faction selection.
-- Twelve-card data catalogue, eight-card deck, four-card hand, energy and deployment.
-- Tower combat, enemy waves, pause/resume, result handling, and replay reset.
-- AdManager wrapper, technical-failure daily pass, and RewardedBattleHooks.
-- Device-local simulated province board and optional challenge share entry point.
-- Headless or unit tests for deterministic rules and reward idempotency.
+- One bridge per lane, positioned near the center.
+- Each side owns two lane towers and one central keep.
+- North and south are simulation seats, not fixed player/enemy roles.
+- Both seats use mirrored structure stats and the same combat rules.
+- Deployment occurs on the deploying side's half, within a validated depth range.
+
+### 4.2 Resources and cards
+
+- Each side has its own energy pool, capped at 10.
+- Energy regenerates continuously at the same configured rate for both sides.
+- Each side has an eight-card deck and a four-card hand.
+- Playing a card spends its listed energy cost, moves it to discard and draws the next card.
+- When the draw pile empties, discard is deterministically shuffled back into the draw pile.
+- Both sides use the same card definitions. Initial card catalogue is a prototype balance set and must be playtested before release.
+- A rejected deployment must not change energy, hand, deck, discard, units or towers.
+
+### 4.3 Combat
+
+- Simulation runs at a deterministic fixed 60 Hz step.
+- Units move toward the opposing structures unless they are stationary buildings.
+- Units prioritize a valid opposing unit in their lane and attack when in range; otherwise they attack the lane tower, then the keep after the lane tower is destroyed.
+- Towers defend their lane. The keep can defend against a lane only after that lane's tower has fallen.
+- Destroying the opposing keep wins the match.
+- At the match time limit, compare remaining structure health as a normalized total; higher score wins, equal score draws.
+- Pause, rendering frame rate, audio, animation callbacks and UI must never change simulation outcomes.
+
+The current simulation is an early rules foundation. Ranged and tower projectile travel plus batched damage resolution are implemented in the domain prototype. Area-of-effect unit attacks, healing, status effects, collision spacing, pathfinding and richer target priorities are not yet implemented and must be designed and tested before release.
+
+## 5. AI opponent
+
+- AI controls a complete participant state, not a scripted enemy spawn list.
+- AI uses the same hand, deck, energy and deployment command interface as the human.
+- It must evaluate threats, lane pressure, card cost and available counters.
+- AI decisions must be deterministic for a given state and configuration during the initial offline mode.
+- Difficulty should come from decision quality and reaction policy, not hidden resource advantages.
+- AI must never access information the player cannot see unless a future difficulty setting explicitly discloses an intentional handicap.
+
+The current AI module is a baseline heuristic, not release-quality opponent behavior. A deterministic fixed-tick scheduler now controls its decision cadence and applies commands through the shared deployment validator; Cocos scene integration and full-match playtesting remain outstanding.
+
+## 6. Visual direction and asset rules
+
+- Original painterly 2.5D fantasy battlefield: weathered stone, timber, moss, restrained metalwork and readable silhouettes.
+- Friendly palette: teal / steel-blue.
+- Opposing palette: oxide-red / dark iron.
+- **Shared character model rule:** both factions use the same base model, proportions, silhouette, equipment structure, weapon, rig and animation clips. Faction distinction is achieved through material/palette variants only.
+- Preserve neutral material regions such as skin, leather, wood and metal when applying faction palettes.
+- Character rigs and animation must drive movement, attacks, hit reactions and defeat states. Gameplay remains authoritative; animation events cannot decide damage or match outcomes.
+- The asset pipeline must deliver usable game assets, not concept art alone: source files, texture/material masks, rig, animation clips, exported runtime data, thumbnails/icons and licensing/provenance notes.
+
+## 7. Platform and release scope
+
+### Included in first release
+
+- Cocos Creator 3.8.8 Android build.
+- Offline single-player battle against AI.
+- Home screen, deck selection, battle HUD, pause/settings, result and replay.
+- A small balanced starter card set.
+- Local settings and progression only where they improve the core loop.
+- Simplified Chinese and English.
+- Responsive layout for common Android phone aspect ratios.
+- Clear privacy, permissions and attribution disclosures appropriate to the shipped build.
+
+### Explicitly excluded from first release
+
+- WeChat Mini Game runtime, WeChat APIs and WeChat DevTools.
+- Rewarded ads, interstitial ads, IAP and ad-driven balancing.
+- Online PvP, matchmaking, accounts, cloud saves and leaderboards.
+- Mandatory login, social sharing or referral gates.
+- Complex guilds, clans, battle passes and live operations.
+
+## 8. Acceptance gates
+
+### Gate A — simulation foundation
+
+- Both seats can deploy any legal card through the same command API.
+- Equivalent mirrored commands create equivalent unit stats and resource changes.
+- Rejected commands are atomic.
+- Deterministic fixed-step simulation produces identical state from identical seed, commands and tick sequence.
+- Melee strikes and projectile impacts are batch-resolved so entity ID iteration order does not decide whether a unit killed during a tick completes its already-qualified attack.
+- Ranged units and towers launch deterministic projectiles; damage applies on impact, and projectiles aimed at destroyed targets do not apply damage.
+- Towers, unit combat, keep destruction and time-limit result are covered by tests.
+- AI emits legal commands and never receives extra resources.
+- AI decision cadence is deterministic in simulation ticks and stops after match end.
+
+### Gate B — playable Cocos vertical slice
+
+- Home → match → result → replay works in Creator Preview.
+- Touch deployment and HUD are legible and responsive on phone aspect ratios.
+- AI can play a full match without wave-spawner behavior.
+- No blocking console errors, missing required assets or stuck match states.
+- Pause/resume does not advance simulation while paused.
+
+### Gate C — production-ready content
+
+- Core cards have distinct tactical roles and readable counterplay.
+- Both factions share the same base character models and animations with material variants.
+- All required animations, effects, audio and UI assets are integrated.
+- Match duration, AI difficulty and card balance are playtested.
+
+### Gate D — Android release candidate
+
+- Android build installs and runs on at least one physical device.
+- Test low, medium and high supported screen sizes / aspect ratios.
+- Verify lifecycle interruption, audio focus, persistence and performance.
+- No critical crashes, softlocks, progression loss or unfair AI advantage.
+- Store listing, screenshots, age/content declarations, privacy information and third-party asset attribution are ready for TapTap review.
 
-Excluded:
-- Real-time PvP, matchmaking, cloud accounts, chat, guilds, or player-vs-player server state.
-- Real shared leaderboards.
-- Aggressive ads, forced sharing, or mandatory rewarded-video gates.
-- Paid user acquisition.
-
-Acceptance:
-- Tutorial completes at 45 seconds and awards its chest once only.
-- Selecting a province starts a standard run and selects a deterministic local ghost faction.
-- Exactly two lanes and two bridge definitions are exposed to the Cocos renderer.
-- Scheduled run timer is 91–179 seconds, default 150 seconds; King Tower destruction can end a loss earlier.
-- Choke-point event fires at exactly 60 simulation seconds.
-- Pause freezes elapsed time, wave spawner, energy and all combat.
-- Tower damage, Princess-to-King targeting, King defeat, and victory-on-survival work.
-- Selected cards show their energy requirement and left/right deployment instruction; rejected deployments display an actionable reason, and successful deployments are visibly confirmed.
-- Selected-card targeting visibly highlights both lanes, marks each lane's current eligibility, and previews the unit/building drop point or the spell's valid enemy target.
-- Tower health status thresholds are consistent and test-covered: stable above 55%, warning at or below 55%, critical at or below 30%, and destroyed at zero HP or when the tower is not alive. Damage produces a short impact pulse and low-health towers remain visually obvious.
-- The HUD compares left/right lane pressure using living enemy positions; safe/warning/critical thresholds are shared and test-covered, and defeated or invalid enemies never inflate pressure.
-- Enemy classes have distinct, compact vector emblems above their health bars: Scout, Raider, Brute, Elite and Siege each use a unique geometric mark and class palette; friendly units do not receive enemy emblems.
-- Tutorial guidance reflects the current step and deployment state rather than repeating one generic hint.
-- Each rewarded placement can grant at most once per run; skipped ads never grant the ad reward.
-- A no-fill technical fallback is limited to one per local day.
-- A result chest can be claimed once only.
-- The local province board clearly discloses that it is not shared.
-- WeChat DevTools and at least one physical device complete tutorial, defense, ad-modal pause/resume, result and replay flows.
-
-### Stage 2 — Retention and progression
-
-**Objective:** Improve repeat play and long-term content variety before scaling acquisition.
-
-Included:
-- Further tutorial refinement and contextual guidance for new card types, lanes, spells and tactical reserve use.
-- Progressive card unlocks and balanced deck presets.
-- Daily objectives and fair session-only tactical slot unlocks.
-- More wave/faction variations, elite modifiers and challenge seeds.
-- Privacy-conscious analytics: tutorial completion, run start/completion, duration, tower health, card use, rewarded-ad availability/opt-in/completion, retention and crash rate.
-- UI/audio/animation polish and low-end-device performance tuning.
-
-Acceptance and validation:
-- First-time players can understand deployment and both lanes without developer help.
-- Stage 2 is winnable without ads; ads improve recovery/convenience rather than unlock the only viable path.
-- Tutorial completion, match funnel, retention and rewarded-ad outcomes are measurable.
-- Initial working targets (not guarantees): D1 retention ≥25%, D7 ≥8%, crash-free sessions ≥99%, and ≥70% of started runs reach a valid result.
-- Metrics are segmented by acquisition channel and cohort size; no metric is improved by hiding losses or interrupting play.
-
-### Stage 3 — First 1,000 users, distribution and IAA
-
-**Objective:** Reach 1,000 genuine users, validate distribution, and monetize only after the core loop has passed the Stage 2 gate.
-
-Included:
-- Voluntary challenge sharing and short gameplay clips for WeChat groups, WeChat Channels, Douyin and relevant communities.
-- Measure new users and retained users by channel.
-- Add the approved WeChat rewarded-video placements and, only after testing, conservative interstitials at natural breaks.
-- Ad frequency caps, remote kill switch, fill/error telemetry, and rollback plan.
-- Revenue and cohort dashboard: impressions, completed views, opt-in, fill rate, eCPM, ARPDAU, retention and acquisition cost.
-
-Acceptance:
-- Reach 1,000 genuine cumulative users with the platform's user metric explicitly recorded.
-- No fraudulent traffic, spam sharing, artificial activity, or misleading leaderboard claims.
-- Ad integration is approved/enabled in the live WeChat console.
-- No ad appears during live combat; no mandatory ad blocks the basic result or next run.
-- Reward callbacks are idempotent and ad failure never soft-locks the game.
-- Core retention and valid-run completion do not materially degrade after ad launch.
-- Scale only channels whose retained-user value justifies their acquisition cost.
-
-## 9. Three-minute IAA incentive verification
-
-Do not treat "three minutes" as a universal per-match requirement. Public reporting on the August 2026 WeChat IAA update describes a historical cumulative active-time threshold above three minutes for qualifying users acquired or reactivated through specified paid-acquisition channels. That is conditional programme eligibility, not a guarantee for every organic user or every match. Verify the current channel rules, user attribution, selected incentive plan and revenue-share terms in the live WeChat / Tencent Ads console before relying on it.
-
-Reference: [2026 WeChat IAA incentive update reporting, Sina Finance (14 Nov 2026)](https://finance.sina.com.cn/jjxw/2026-11-14/doc-iniysrcf2977841.shtml).
-
-## 10. Platform constraints and truthfulness
-
-- WeChat sharing must not be used as a forced gate. Publicly reported platform changes restrict reliable detection of a completed group share for newly submitted builds; confirm behavior against the current official base-library documentation.
-- A localStorage leaderboard is local to one device. It is not a real shared leaderboard.
-- The client-side daily fallback can be modified by a user and is not security-grade.
-- Publishing, privacy, ad eligibility and creative-game incentive status must be verified in the developer console and current platform rules before release.
-
-## 11. Definition of done
-
-A stage is complete only when its acceptance criteria pass, documentation is updated, and there is no known critical blocker. Code being present is not the same as a stage being complete.
-
-
-### Attack anticipation readability
-
-- Units with a valid attack cooldown display a brief team-colored anticipation cue during the final 22% of their attack interval.
-- The cue is presentation-only: it does not delay damage, change cooldowns, alter targeting, or affect deterministic simulation outcomes.
-- First attacks (zero cooldown), invalid timing values and support healing actions do not display a misleading attack tell.
-
-
-### Movement and strike readability
-
-- Walking gait is driven by observed per-frame normalized-position changes, not attack cooldown. Units visibly move whenever the simulation advances them and remain planted while engaged or paused.
-- A short visual-only weapon flash/swing and body follow-through appears immediately after a unit strike. It decays during the first 18% of the attack cooldown; it never changes attack timing, movement, targeting or damage.
-- Renderer movement history is keyed by unit ID and pruned when units leave the active snapshot.
-
-
-### Pause input priority
-
-- The battle pause control uses a dedicated touch-safe hitbox aligned to its visible button.
-- Pause input is resolved before selected-card lane deployment so a selected card cannot consume a pause tap.
-
-
-### Result-screen input safety
-
-- Only the visible base chest, optional triple-reward chest and restart buttons accept taps.
-- Empty gaps between chest actions and decorative result-panel areas are inert; a stray tap must never initiate a rewarded-video request.
-
-
-### Local province board and challenge entry
-
-- The post-tutorial intermission exposes a device-local contribution board with simulated rivals and a visible non-shared disclaimer.
-- Completed runs add local contribution points: victory 3, draw 2, defeat 1.
-- The optional share control creates a province/day challenge ID. Incoming valid challenge IDs select the same supported province and day seed, so both devices generate the same deterministic ghost roster. Invalid IDs are ignored and sharing never grants a reward.
-
-- When a share link opens an already-running mini game, the show-event query is queued for the next run; an active run is never re-seeded in place.
-
-- When both WeChat enter and launch option records exist, challenge intake prefers a valid current enter query; it falls back to the launch query only if the enter query is absent or invalid.
-
-
-### Modal and picker hit-test safety
-
-- Last Stand revive and no-ad continue actions respond only inside their respective visible controls.
-- Province selection responds only inside one of the three visible province buttons; taps outside all three do not silently choose the nearest edge option.
-
-
-### Reward callback isolation
-
-- A rewarded-video instance that errors, times out or is reset while active is quarantined so late native callbacks cannot grant a later placement.
-- Reconfiguration invalidates prior listener generations; stale asynchronous cleanup cannot release a newer request's busy guard.
-
-
-WeChat rewarded-video setup is idempotent for the same API object and Ad Unit ID. The manager keeps its one ad instance and its single pair of event subscriptions across repeated scene initialization; a quarantined instance is not silently re-created during the same configuration.
-
-- Explicit in-flight ad resets settle the waiting placement immediately through the technical-failure path instead of leaving it waiting for the 60-second timeout.
-
-- A reset or reconfiguration that occurs while an ad is loading is checked again before `show()`, preventing a stale async continuation from opening native UI after its request has been cancelled.
-
-
-### First sprite integration scope
-
-- The transparent Squire prototype is the first sprite-backed friendly unit, loaded by stable art key `unit-squire`.
-- All other unit types, enemies and buildings keep their vector fallback until corresponding original sprites have passed the same review gate.
-- A failed image import must never block simulation or remove the vector unit from the battlefield.
+A gate is complete only when its evidence is recorded. Code existing is not proof of editor, device or release validation.

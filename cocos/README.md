@@ -1,3 +1,5 @@
+> **TapTap development note (current product):** the historical `BattleSceneController.ts` instructions below describe the retained WeChat wave-defense prototype. Do not use that controller for the TapTap game. The new offline duel mode uses `assets/scripts/DuelBattleSceneController.ts`, `duel/DuelMatchRuntime.ts` and `duel/DuelScenePresenter.ts`. The repository contains Cocos source payloads, not a complete Creator project or serialized scene.
+
 # Clash Kingdom — Cocos Creator / TypeScript implementation
 
 This folder is the Cocos Creator runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness, not the production runtime. The current scene is vector-first and contains one static Squire sprite prototype; terrain, bridges, towers, most units, combat feedback and UI still use Cocos Graphics/Labels. The production art contract is documented in ART_DIRECTION.md, ART_BIBLE.md and ASSET_INVENTORY.md.
@@ -334,3 +336,30 @@ The reward request is checked again after `load()` and before `show()`. A reset 
 - The sprite layer sits above the cached battlefield and below the dynamic Graphics layer; health bars, enemy emblems, hit effects and UI remain renderer-owned overlays.
 - Missing or failed image imports leave the original vector Squire intact. Cocos Creator generates import metadata when the PNG is first imported into the editor project.
 - The image is an AI-generated style prototype, not a final approved release asset. Review orientation, silhouette, sprite scale and legibility in Cocos Preview before producing more characters.
+
+
+## Current TapTap duel scene (separate from the legacy WeChat mode)
+
+**Visual direction locked:** TapTap uses the painted 2.5D path (2D sprites + 2D skeletal animation, fixed elevated battlefield camera). See [TAPTAP_2D_ART_PIPELINE.md](TAPTAP_2D_ART_PIPELINE.md) for the DGX Spark concept brief, palette-only faction workflow, Squire proof pack, staging paths and approval criteria. The current Preview is still a vector-art technical prototype; successful interaction testing is not art approval.
+
+The TapTap duel vertical slice uses an isolated Cocos component:
+
+- `assets/scripts/DuelBattleSceneController.ts` — creates the portrait vector arena and HUD, handles card selection/deployment, pause/lifecycle and replay.
+- `assets/scripts/duel/DuelMatchRuntime.ts` — fixed 60 Hz stepping, AI scheduler integration, bounded frame catch-up and pause control.
+- `assets/scripts/duel/DuelScenePresenter.ts` — pure rendering projection and player-relative touch mapping. It has no Cocos imports and is covered by Node tests.
+
+To preview this mode in the host Cocos Creator 3.8.8 project:
+
+1. Copy the complete `cocos/assets/scripts/` tree into the host project's `assets/scripts/` tree. Do not replace or delete the legacy controller. When approved TapTap art is added, copy only `cocos/assets/resources/taptap/` into the host project's `assets/resources/taptap/`; do not copy quarantined or unapproved prototype art.
+2. Open the host project in Creator and create a portrait scene with a Canvas and its UI Camera.
+3. Set the Canvas design resolution to **750 × 1334** and add `DuelBattleSceneController` to the Canvas root.
+4. Run Creator Preview. The bilingual home screen appears first and shows the fixed eight-card starter deck. Tap **START BATTLE / 开始战斗** to begin the baseline AI match.
+5. Tap one of the four cards, then tap a legal deployment area in the lower half of the board. Use the upper-right control to pause/resume.
+6. Allow a match to end. Test **PLAY AGAIN / 再来一局**, then test **MAIN MENU / 返回主菜单** and start a fresh battle.
+
+The home screen currently previews the fixed starter deck; an editable deck builder and persistent settings are not implemented yet. The first pass uses runtime-generated vector graphics, not production tower/unit artwork or skeletal animation. Two bridge visuals are rendered, but physical bridge/pathfinding constraints are not yet part of the duel simulation. The component is not type-checked by the repository's Node-only tsconfig because the real `cc` module declarations are supplied by Creator; the editor and Preview are the source of truth for this integration. Do not mark the Cocos playable gate complete until it has been opened and exercised in Creator 3.8.8.
+
+
+### TapTap Creator smoke-test record
+
+On 2026-12-25 the user confirmed that Cocos Creator **3.8.8** compiled the TapTap scene and Preview showed the Home screen. Start Battle, card selection, legal unit deployment and Pause/Resume all worked; no Console errors were reported. Match completion/result actions, repeated replay cycles, production-art import, Android packaging and physical-device behavior have not yet been verified. The current visual result remains a vector-art technical prototype, not release-quality art.

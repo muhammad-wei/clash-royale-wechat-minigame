@@ -1,7 +1,7 @@
 # Clash Kingdom — Production Art Asset Inventory
 
 **Audit ref:** feat/stage-1-playable-mvp at 6695135c5899b33e9b3739da8f99d2a7daea0f6d  
-**Target:** Cocos Creator 3.8.8 / portrait 2.5D WeChat Mini Game  
+**Target:** Cocos Creator 3.8.8 / portrait 2.5D; TapTap Android first, legacy WeChat tracked separately  
 **Status:** Repository/source audit; no claim of Cocos editor or device verification
 
 This is the working source of truth for what exists, what is only a vector/runtime placeholder, and what still needs production art. Keep this file synchronized whenever an asset is created, approved, integrated or retired.
@@ -154,3 +154,19 @@ An item is not **Production-ready** until:
 5. Its behavior is driven by the intended renderer/simulation contract.
 6. It has passed battle-scale review and WeChat runtime checks where applicable.
 7. The inventory row is updated with final paths, status and verification evidence.
+
+
+## 10. TapTap duel visual status (separate runtime)
+
+The TapTap duel controller is a separate renderer from the retained WeChat defense mode. Its current Creator Preview success confirms the scene and interactions, **not** production art quality.
+
+| Area | TapTap current state | Next art gate |
+| --- | --- | --- |
+| Battle arena | Runtime Graphics blockout | Painted grass, river, path, bridge and modular environment layers |
+| Units | Generic vector silhouettes | Canonical Squire proof, then shared 2D rig and palette-only faction skin |
+| Towers | Generic vector structures | One canonical border-watch tower / tower family |
+| Cards | Text-only starter-deck preview and primitive card surfaces | Original card vignettes, custom frames and resource iconography |
+| HUD / panels | Runtime Graphics and Labels | Bespoke parchment, deep blue-green and weathered-bronze UI assets |
+| Animation / VFX | Functional vector placeholders | Shared character clips and simulation-event-driven painted effects |
+
+The existing legacy Squire PNG and the TapTap art pipeline are not considered an approved production proof. Do not overwrite or promote quarantined/rejected source images. TapTap art must be generated and reviewed in the dedicated `art-source/taptap/` staging tree, then promoted under `cocos/assets/resources/taptap/art/` only after approval. See [TAPTAP_2D_ART_PIPELINE.md](TAPTAP_2D_ART_PIPELINE.md).
