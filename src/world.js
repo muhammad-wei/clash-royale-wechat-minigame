@@ -1,190 +1,184 @@
 /**
  * world.js
- * The battlefield: 3 lanes, towers, units, projectiles, combat resolution.
+ * Deterministic battle simulation: lanes, towers, units, structures and projectiles.
  */
 
-import { UNIT_DEFS, CARD_DEFS, cardFor, DEFAULT_PLAYER_DECK, DEFAULT_AI_DECK } from './cards.js';
+import { UNIT_DEFS, DEFAULT_PLAYER_DECK } from './cards.js';
 import { regenElixir } from './ai.js';
 
 const W = 750;
 const H = 1334;
-
-// Lane centers (y) and x-range for marching.
-const LANE_Y = [420, 640, 860]; // top, middle, bottom lanes
+const LANE_Y = [420, 640, 860];
 const LANE_X_MIN = 90;
 const LANE_X_MAX = 660;
+const PLAYER_TOWER_X = 90;
+const AI_TOWER_X = 660;
+const PLAYER_SPAWN_X = 145;
+const AI_SPAWN_X = 605;
+const PLAYER_DEPLOY_MIN_X = 125;
+const PLAYER_DEPLOY_MAX_X = 360;
+const AI_DEPLOY_MIN_X = 390;
+const AI_DEPLOY_MAX_X = 625;
 
-const PLAYER_TOWER_X = 130;
-const AI_TOWER_X = 620;
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
 
-// Towers are placed at the outer edges; king in center lane, princesses in outer lanes.
-const TOWER_POS = {
-  // [laneIndex] => { x, y }
-  0: { x: 150, y: LANE_Y[0] },
-  1: { x: 375, y: LANE_Y[1] }, // center = king lane
-  2: { x: 600, y: LANE_Y[2] },
-};
+function shuffled(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
 
 export default class World {
   constructor(engine) {
     this.engine = engine;
-
-    // Entities
-    this.units = [];      // active units
-    this.projectiles = []; // active projectiles
+    this.units = [];
+    this.projectiles = [];
     this.nextId = 1;
-
-    // Players
     this.player = null;
     this.ai = null;
-
     this.initPlayers();
   }
 
   initPlayers() {
-    // Player (bottom) marches left->right (positive x). AI (top) marches right->left.
     this.player = {
       owner: 'player',
       direction: 1,
-      baseX: LANE_X_MIN,
+      baseX: PLAYER_SPAWN_X,
       towers: this.buildTowers('player'),
       crowns: 0,
       elixir: 3,
       elixirMax: 10,
-      deck: [...DEFAULT_PLAYER_DECK].sort(() => Math.random() - 0.5),
+      deck: shuffled(DEFAULT_PLAYER_DECK),
       hand: [],
     };
     this.ai = {
       owner: 'ai',
       direction: -1,
-      baseX: LANE_X_MAX,
+      baseX: AI_SPAWN_X,
       towers: this.buildTowers('ai'),
       crowns: 0,
       elixir: 3,
       elixirMax: 10,
-      deck: [...DEFAULT_AI_DECK].sort(() => Math.random() - 0.5),
-      hand: [],
     };
-    // Deal opening hands
     this.drawCards(this.player, 4);
-    this.drawCards(this.ai, 4);
   }
 
   buildTowers(owner) {
-    // 3 towers: princess left, king center, princess right.
-    const towers = [];
-    for (let lane = 0; lane < 3; lane++) {
-      const p = TOWER_POS[lane];
+    const x = owner === 'player' ? PLAYER_TOWER_X : AI_TOWER_X;
+    return LANE_Y.map((y, lane) => {
       const isKing = lane === 1;
-      towers.push({
+      return {
+        id: this.nextId++,
         owner,
         lane,
-        x: p.x,
-        y: p.y,
+        x,
+        y,
         type: isKing ? 'king' : 'princess',
+        isTower: true,
         hp: isKing ? 1800 : 1100,
         maxHp: isKing ? 1800 : 1100,
         dmg: isKing ? 90 : 60,
         range: 220,
         atkCooldown: 0,
-        atkRate: isKing ? 1.6 : 1.2, // seconds per attack
+        atkRate: isKing ? 1.6 : 1.2,
         alive: true,
         width: 70,
         height: 90,
-      });
-    }
-    return towers;
+        radius: 38,
+      };
+    });
   }
 
   // ---------- entity management ----------
-  spawnUnit(defName, owner, lane) {
+  spawnUnit(defName, owner, lane, placementX = null) {
     const def = UNIT_DEFS[defName];
-    if (!def) return null;
+    if (!def || !Number.isInteger(lane) || lane < 0 || lane >= LANE_Y.length) return null;
+    if (owner !== 'player' && owner !== 'ai') return null;
 
-    const laneY = LANE_Y[lane];
-    const x = owner === 'player' ? LANE_X_MIN : LANE_X_MAX;
-    const y = laneY + (Math.random() * 40 - 20); // slight jitter within lane
+    const isBuilding = def.type === 'building';
+    const defaultX = isBuilding
+      ? (owner === 'player' ? 235 : 515)
+      : (owner === 'player' ? PLAYER_SPAWN_X : AI_SPAWN_X);
+    const minX = owner === 'player' ? PLAYER_DEPLOY_MIN_X : AI_DEPLOY_MIN_X;
+    const maxX = owner === 'player' ? PLAYER_DEPLOY_MAX_X : AI_DEPLOY_MAX_X;
+    const x = clamp(Number.isFinite(placementX) ? placementX : defaultX, minX, maxX);
 
     const unit = {
       id: this.nextId++,
       owner,
+      direction: owner === 'player' ? 1 : -1,
       lane,
       x,
-      y,
+      y: LANE_Y[lane],
       def,
       hp: def.hp,
       maxHp: def.hp,
       dmg: def.dmg,
       range: def.range,
-      speed: def.speed,
+      speed: isBuilding ? 0 : def.speed,
       atkCooldown: 0,
       atkRate: def.atkRate,
       target: null,
       alive: true,
-      type: def.type, // 'melee' | 'ranged' | 'building'
+      type: def.type,
+      isBuilding,
       spawnedAt: 0,
     };
     this.units.push(unit);
     return unit;
   }
 
-  spawnProjectile(from, toX, toY, dmg, speed, owner) {
-    this.projectiles.push({
+  spawnProjectile(from, target, dmg, speed, owner) {
+    if (!from || !target || !target.alive || !Number.isFinite(speed) || speed <= 0) return null;
+    const projectile = {
       id: this.nextId++,
       x: from.x,
       y: from.y,
-      tx: toX,
-      ty: toY,
+      target,
+      targetId: target.id,
       dmg,
       speed,
       owner,
       alive: true,
       radius: 5,
-    });
+    };
+    this.projectiles.push(projectile);
+    return projectile;
   }
 
-  // Deal projectile damage to the nearest enemy unit/tower near (x,y).
-  resolveProjectile(p) {
-    const candidates = [];
-    // enemy units
-    for (const u of this.units) {
-      if (!u.alive || u.owner === p.owner) continue;
-      const d = Math.hypot(u.x - p.x, u.y - p.y);
-      if (d <= (u.def.radius || 14) + p.radius) candidates.push({ target: u, d });
-    }
-    // enemy towers
-    const enemySide = p.owner === 'player' ? this.ai : this.player;
-    for (const t of enemySide.towers) {
-      if (!t.alive) continue;
-      const d = Math.hypot(t.x - p.x, t.y - p.y);
-      if (d <= 40 + p.radius) candidates.push({ target: t, d });
-    }
-    if (candidates.length === 0) return;
-    candidates.sort((a, b) => a.d - b.d);
-    this.dealDamage(candidates[0].target, p.dmg);
+  resolveProjectile(projectile) {
+    if (!projectile?.alive || !projectile.target?.alive) return false;
+    const applied = this.dealDamage(projectile.target, projectile.dmg);
+    projectile.alive = false;
+    return applied;
   }
 
-  // Attack a target (unit or tower).
   dealDamage(target, amount) {
-    target.hp -= amount;
-    if (target.hp <= 0) {
-      target.hp = 0;
+    if (this.engine?.state !== 'BATTLE') return false;
+    if (!target || !target.alive || !Number.isFinite(amount) || amount <= 0) return false;
+    target.hp = Math.max(0, target.hp - amount);
+    if (target.hp === 0) {
       target.alive = false;
-      if (target.type && (target.type === 'king' || target.type === 'princess')) {
-        this.onTowerDestroyed(target);
-      }
+      if (target.isTower) this.onTowerDestroyed(target);
     }
+    return true;
   }
 
   onTowerDestroyed(tower) {
-    const owner = tower.owner;
-    const opponent = owner === 'player' ? this.ai : this.player;
+    const opponent = tower.owner === 'player' ? this.ai : this.player;
     opponent.crowns += 1;
 
-    // Check instant loss conditions
     if (tower.type === 'king') {
-      const winner = opponent.owner;
-      this.engine.endMatch(winner, 'king');
+      this.engine.endMatch(opponent.owner, 'king');
+      return;
+    }
+    if (this.engine.overtime) {
+      this.engine.endMatch(opponent.owner, 'overtime-crown');
       return;
     }
     if (opponent.crowns >= 3) {
@@ -192,130 +186,159 @@ export default class World {
     }
   }
 
-  // ---------- main tick ----------
-  tick(dt) {
-    // Update units
-    for (const u of this.units) {
-      if (!u.alive) continue;
-      this.updateUnit(u, dt);
-    }
-
-    // Remove dead units
-    this.units = this.units.filter((u) => u.alive);
-
-    // Elixir regen for both sides
-    regenElixir(this.player, dt);
-    regenElixir(this.ai, dt);
-
-    // Update projectiles
-    for (const p of this.projectiles) {
-      if (!p.alive) continue;
-      const dx = p.tx - p.x;
-      const dy = p.ty - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 1e-6) continue;
-      const step = Math.min(dist, p.speed * dt);
-      p.x += (dx / dist) * step;
-      p.y += (dy / dist) * step;
-      if (step >= dist) {
-        // Arrived: deal damage to whatever is at target (target unit or tower)
-        this.resolveProjectile(p);
-        p.alive = false;
-      }
-    }
-    this.projectiles = this.projectiles.filter((p) => p.alive);
-
-    // Update towers (auto-attack nearest enemy unit in range)
-    for (const side of [this.player, this.ai]) {
-      for (const t of side.towers) {
-        if (!t.alive) continue;
-        t.atkCooldown = Math.max(0, t.atkCooldown - dt);
-        if (t.atkCooldown <= 0) {
-          const target = this.findTowerTarget(t);
-          if (target) {
-            t.atkCooldown = t.atkRate;
-            this.dealDamage(target, t.dmg);
-            // muzzle flash / projectile visual
-            const tx = target.x + (Math.random() * 12 - 6);
-            const ty = target.y + (Math.random() * 12 - 6);
-            this.spawnProjectile(t, tx, ty, t.dmg, 560, t.owner);
-          }
-        }
-      }
-    }
-  }
-
-  findTowerTarget(tower) {
-    // Prefer enemy units in range of this tower in the same lane.
-    const cand = this.units.filter((u) => u.owner !== tower.owner && u.alive && u.lane === tower.lane);
+  // ---------- targeting ----------
+  findEnemyUnitTarget(attacker) {
+    const enemies = this.units.filter(
+      (unit) => unit.alive && unit.owner !== attacker.owner && unit.lane === attacker.lane
+    );
     let best = null;
-    let bestDist = Infinity;
-    for (const u of cand) {
-      const d = Math.hypot(u.x - tower.x, u.y - tower.y);
-      if (d <= tower.range && d < bestDist) {
-        bestDist = d;
-        best = u;
+    let bestDistance = Infinity;
+    for (const enemy of enemies) {
+      const distance = Math.hypot(enemy.x - attacker.x, enemy.y - attacker.y);
+      const attackRange = attacker.range + (enemy.def?.radius || 14);
+      if (distance <= attackRange && distance < bestDistance) {
+        best = enemy;
+        bestDistance = distance;
       }
     }
     return best;
   }
 
+  findLaneTower(unit) {
+    const enemySide = unit.owner === 'player' ? this.ai : this.player;
+    return enemySide.towers.find((tower) => tower.alive && tower.lane === unit.lane) || null;
+  }
+
+  findTowerTarget(tower) {
+    let best = null;
+    let bestDistance = Infinity;
+    for (const unit of this.units) {
+      if (!unit.alive || unit.owner === tower.owner || unit.lane !== tower.lane) continue;
+      const distance = Math.hypot(unit.x - tower.x, unit.y - tower.y);
+      if (distance <= tower.range && distance < bestDistance) {
+        best = unit;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  // ---------- main tick ----------
+  tick(dt) {
+    if (!Number.isFinite(dt) || dt <= 0 || this.engine.state !== 'BATTLE') return;
+
+    for (const unit of [...this.units]) {
+      if (this.engine.state !== 'BATTLE') break;
+      if (!unit.alive) continue;
+      this.updateUnit(unit, dt);
+    }
+    if (this.engine.state !== 'BATTLE') return;
+    this.units = this.units.filter((unit) => unit.alive);
+
+    regenElixir(this.player, dt);
+    regenElixir(this.ai, dt);
+
+    // Projectiles follow their original target. They never retarget a nearby entity.
+    for (const projectile of this.projectiles) {
+      if (this.engine.state !== 'BATTLE') break;
+      if (!projectile.alive) continue;
+      const target = projectile.target;
+      if (!target?.alive) {
+        projectile.alive = false;
+        continue;
+      }
+
+      const dx = target.x - projectile.x;
+      const dy = target.y - projectile.y;
+      const distance = Math.hypot(dx, dy);
+      const step = projectile.speed * dt;
+      const hitRadius = (target.isTower ? target.radius : (target.def?.radius || 14)) + projectile.radius;
+
+      if (distance <= step + hitRadius) {
+        projectile.x = target.x;
+        projectile.y = target.y;
+        this.resolveProjectile(projectile);
+      } else if (distance > 0) {
+        projectile.x += (dx / distance) * step;
+        projectile.y += (dy / distance) * step;
+      }
+    }
+    if (this.engine.state !== 'BATTLE') return;
+    this.projectiles = this.projectiles.filter((projectile) => projectile.alive);
+
+    // Towers launch a projectile; damage is applied only on impact.
+    for (const side of [this.player, this.ai]) {
+      for (const tower of side.towers) {
+        if (!tower.alive || this.engine.state !== 'BATTLE') continue;
+        tower.atkCooldown = Math.max(0, tower.atkCooldown - dt);
+        if (tower.atkCooldown > 0) continue;
+
+        const target = this.findTowerTarget(tower);
+        if (target) {
+          tower.atkCooldown = tower.atkRate;
+          this.spawnProjectile(tower, target, tower.dmg, 560, tower.owner);
+        }
+      }
+    }
+  }
+
   updateUnit(unit, dt) {
     unit.atkCooldown = Math.max(0, unit.atkCooldown - dt);
 
-    // Find target: enemy unit in same lane within range.
-    const enemies = this.units.filter(
-      (u) => u.owner !== unit.owner && u.alive && u.lane === unit.lane
-    );
-
-    // Move toward enemy base unless engaging.
-    let target = null;
-    let engageDist = Infinity;
-    for (const e of enemies) {
-      const d = Math.hypot(e.x - unit.x, e.y - unit.y);
-      if (d <= unit.range && d < engageDist) {
-        engageDist = d;
-        target = e;
-      }
-    }
-
-    if (target) {
-      unit.target = target;
-      // Attack if in range
+    const enemyUnit = this.findEnemyUnitTarget(unit);
+    if (enemyUnit) {
+      unit.target = enemyUnit;
       if (unit.atkCooldown <= 0) {
         unit.atkCooldown = unit.atkRate;
-        this.dealDamage(target, unit.dmg);
-        if (unit.def.type === 'ranged') {
-          this.spawnProjectile(unit, target.x, target.y, unit.dmg, 700, unit.owner);
+        if (unit.type === 'melee') {
+          this.dealDamage(enemyUnit, unit.dmg);
+        } else {
+          this.spawnProjectile(unit, enemyUnit, unit.dmg, 700, unit.owner);
         }
       }
-      // Don't move while attacking
-    } else {
-      unit.target = null;
-      // March toward enemy base along x.
-      const step = unit.speed * dt;
-      if (unit.owner === 'player') {
-        unit.x = Math.min(unit.x + step, LANE_X_MAX);
-      } else {
-        unit.x = Math.max(unit.x - step, LANE_X_MIN);
-      }
-
-      // Check if reached enemy towers: deal contact damage to nearest tower in lane.
-      const side = unit.owner === 'player' ? this.ai : this.player;
-      const laneTower = side.towers.find((t) => t.lane === unit.lane && t.alive);
-      // If no tower in this lane alive, find any alive tower (king).
-      const targetTower = laneTower || side.towers.find((t) => t.alive);
-      if (targetTower) {
-        const d = Math.hypot(unit.x - targetTower.x, unit.y - targetTower.y);
-        if (d < 52) {
-          // Contact attack
-          if (unit.atkCooldown <= 0) {
-            unit.atkCooldown = unit.atkRate;
-            this.dealDamage(targetTower, unit.dmg);
-          }
-        }
-      }
+      return;
     }
+
+    // Defensive structures do not move; they only attack enemies in their lane.
+    if (unit.isBuilding) {
+      unit.target = null;
+      return;
+    }
+
+    const tower = this.findLaneTower(unit);
+    if (!tower) {
+      unit.target = null;
+      const boundary = unit.owner === 'player' ? LANE_X_MAX : LANE_X_MIN;
+      const step = unit.speed * dt;
+      unit.x += unit.direction * Math.min(Math.abs(boundary - unit.x), step);
+      return;
+    }
+
+    const towerEdge = tower.width / 2;
+    const unitRadius = unit.def.radius || 14;
+    const targetDistance = unit.type === 'melee'
+      ? towerEdge + unitRadius + unit.range
+      : towerEdge + unit.range;
+    const distanceToTower = Math.abs(tower.x - unit.x);
+
+    if (distanceToTower <= targetDistance) {
+      unit.target = tower;
+      if (unit.atkCooldown <= 0) {
+        unit.atkCooldown = unit.atkRate;
+        if (unit.type === 'melee') {
+          this.dealDamage(tower, unit.dmg);
+        } else {
+          this.spawnProjectile(unit, tower, unit.dmg, 700, unit.owner);
+        }
+      }
+      return;
+    }
+
+    unit.target = null;
+    const targetX = tower.x - unit.direction * targetDistance;
+    const distance = Math.abs(targetX - unit.x);
+    const step = unit.speed * dt;
+    unit.x += Math.sign(targetX - unit.x) * Math.min(distance, step);
   }
 
   // ---------- render ----------
@@ -327,9 +350,7 @@ export default class World {
   }
 
   drawLanes(ctx) {
-    // Subtle lane bands
-    for (let i = 0; i < 3; i++) {
-      const y = LANE_Y[i];
+    for (const y of LANE_Y) {
       const grad = ctx.createLinearGradient(0, y - 110, 0, y + 110);
       grad.addColorStop(0, 'rgba(255,255,255,0)');
       grad.addColorStop(0.5, 'rgba(255,255,255,0.03)');
@@ -337,103 +358,98 @@ export default class World {
       ctx.fillStyle = grad;
       ctx.fillRect(0, y - 110, W, 220);
     }
-    // Center line
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, H / 2);
-    ctx.lineTo(W, H / 2);
+    ctx.moveTo(W / 2, 300);
+    ctx.lineTo(W / 2, 980);
     ctx.stroke();
   }
 
   drawTowers(ctx) {
     for (const side of [this.player, this.ai]) {
-      for (const t of side.towers) {
-        if (!t.alive) continue;
-        const isKing = t.type === 'king';
-        const isPlayer = t.owner === 'player';
-        // Tower body
+      for (const tower of side.towers) {
+        if (!tower.alive) continue;
+        const isKing = tower.type === 'king';
+        const isPlayer = tower.owner === 'player';
         ctx.fillStyle = isPlayer ? '#3b82f6' : '#ef4444';
         ctx.beginPath();
-        ctx.roundRect(t.x - t.width / 2, t.y - t.height / 2, t.width, t.height, 10);
+        ctx.roundRect(tower.x - tower.width / 2, tower.y - tower.height / 2, tower.width, tower.height, 10);
         ctx.fill();
         ctx.strokeStyle = isPlayer ? '#60a5fa' : '#f87171';
         ctx.lineWidth = 2;
         ctx.stroke();
-        // Crown on king
+
         if (isKing) {
           ctx.fillStyle = '#fbbf24';
           ctx.beginPath();
-          ctx.moveTo(t.x, t.y - t.height / 2 - 14);
-          ctx.lineTo(t.x - 10, t.y - t.height / 2 + 6);
-          ctx.lineTo(t.x + 10, t.y - t.height / 2 + 6);
+          ctx.moveTo(tower.x, tower.y - tower.height / 2 - 14);
+          ctx.lineTo(tower.x - 10, tower.y - tower.height / 2 + 6);
+          ctx.lineTo(tower.x + 10, tower.y - tower.height / 2 + 6);
           ctx.closePath();
           ctx.fill();
         }
-        // HP bar
-        this.drawHPBar(ctx, t.x, t.y - t.height / 2 - 18, 78, t.hp / t.maxHp);
-        // Label
+        this.drawHPBar(ctx, tower.x, tower.y - tower.height / 2 - 18, 78, tower.hp / tower.maxHp);
         ctx.fillStyle = 'rgba(255,255,255,0.7)';
         ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(t.type === 'king' ? 'KING' : 'PRINCESS', t.x, t.y + t.height / 2 + 16);
+        ctx.fillText(isKing ? 'KING' : 'PRINCESS', tower.x, tower.y + tower.height / 2 + 16);
       }
     }
   }
 
   drawHPBar(ctx, x, y, width, ratio) {
-    ratio = Math.max(0, Math.min(1, ratio));
+    const fillRatio = clamp(ratio, 0, 1);
     ctx.fillStyle = '#111827';
     ctx.fillRect(x - width / 2 - 2, y - 2, width + 4, 8);
-    ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#eab308' : '#ef4444';
-    ctx.fillRect(x - width / 2, y, width * ratio, 6);
+    ctx.fillStyle = fillRatio > 0.5 ? '#22c55e' : fillRatio > 0.25 ? '#eab308' : '#ef4444';
+    ctx.fillRect(x - width / 2, y, width * fillRatio, 6);
   }
 
   drawUnits(ctx) {
-    for (const u of this.units) {
-      if (!u.alive) continue;
-      const isPlayer = u.owner === 'player';
+    for (const unit of this.units) {
+      if (!unit.alive) continue;
+      const isPlayer = unit.owner === 'player';
       ctx.fillStyle = isPlayer ? '#3b82f6' : '#ef4444';
       ctx.beginPath();
-      ctx.arc(u.x, u.y, u.def.radius || 14, 0, Math.PI * 2);
+      ctx.arc(unit.x, unit.y, unit.def.radius || 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.stroke();
-      // small HP bar above
-      this.drawHPBar(ctx, u.x, u.y - 20, 26, u.hp / u.maxHp);
-      // attack indicator
-      if (u.target) {
+      this.drawHPBar(ctx, unit.x, unit.y - 20, 26, unit.hp / unit.maxHp);
+
+      if (unit.target?.alive) {
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(u.x, u.y);
-        ctx.lineTo(u.target.x, u.target.y);
+        ctx.moveTo(unit.x, unit.y);
+        ctx.lineTo(unit.target.x, unit.target.y);
         ctx.stroke();
       }
     }
   }
 
   drawCards(side, count) {
+    if (!side?.deck || !side?.hand) return;
     for (let i = 0; i < count; i++) {
-      if (side.deck.length === 0) {
-        side.deck = [...(side.owner === 'player' ? DEFAULT_PLAYER_DECK : DEFAULT_AI_DECK)]
-          .sort(() => Math.random() - 0.5);
-      }
+      if (side.deck.length === 0) side.deck = shuffled(DEFAULT_PLAYER_DECK);
       side.hand.push(side.deck.pop());
     }
   }
 
   spendElixir(side, cost) {
-    side.elixir -= cost;
-    this.drawCards(side, 1); // refill one card after playing
+    if (!side || !Number.isFinite(cost) || cost < 0 || side.elixir < cost) return false;
+    side.elixir = Math.max(0, side.elixir - cost);
+    this.drawCards(side, 1);
+    return true;
   }
 
   drawProjectiles(ctx) {
     ctx.fillStyle = '#fbbf24';
-    for (const p of this.projectiles) {
+    for (const projectile of this.projectiles) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.arc(projectile.x, projectile.y, projectile.radius, 0, Math.PI * 2);
       ctx.fill();
     }
   }

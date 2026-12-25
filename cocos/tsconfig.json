@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": [
+      "ES2020",
+      "DOM"
+    ],
+    "useDefineForClassFields": false,
+    "experimentalDecorators": true
+  },
+  "include": [
+    "assets/scripts/game/**/*.ts"
+  ]
+}

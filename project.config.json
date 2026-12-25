@@ -1,7 +1,7 @@
 {
-  "description": "Clash Royale-style WeChat Mini-game",
+  "description": "Original real-time lane strategy WeChat Mini-game",
   "appid": "wx5c049cd3d0f16e13",
-  "projectname": "clash-royale-minigame",
+  "projectname": "lane-strategy-minigame",
   "setting": {
     "es6": true,
     "es7": true,
