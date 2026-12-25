@@ -267,3 +267,8 @@ WeChat `RewardedVideoAd` close/error callbacks do not carry a request identifier
 A manual in-flight reset resolves the active close promise as an error before invalidating the request token, allowing its caller to leave the ad overlay path immediately. The active native ad object is quarantined so its later close event cannot affect a subsequent placement.
 
 The async reward flow revalidates its request ID, ad object and ad generation after `load()` resolves and before calling `show()`. If the app reset the request during loading, the stale continuation returns without displaying native UI.
+
+
+### 5.2 First SpriteFrame resource integration
+
+The first artwork resource lives under `assets/resources/art/characters/squire/squire.png` and is addressed at runtime as `art/characters/squire/squire`. `BattleSceneController` loads it as an `ImageAsset`, creates a `SpriteFrame` and caches a custom-size Sprite Node by combat-unit ID. The dedicated character layer renders over the static arena and under dynamic Graphics overlays. Only the friendly Squire is mapped initially; vector body rendering remains the fallback for any unit with no loaded definition. Cocos generates image import metadata when the asset is opened in the editor. This integration must be visually checked in Creator Preview before further character art is commissioned.

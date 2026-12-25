@@ -314,3 +314,10 @@ WeChat rewarded-video setup is idempotent for the same API object and Ad Unit ID
 - Explicit in-flight ad resets settle the waiting placement immediately through the technical-failure path instead of leaving it waiting for the 60-second timeout.
 
 - A reset or reconfiguration that occurs while an ad is loading is checked again before `show()`, preventing a stale async continuation from opening native UI after its request has been cancelled.
+
+
+### First sprite integration scope
+
+- The transparent Squire prototype is the first sprite-backed friendly unit, loaded by stable art key `unit-squire`.
+- All other unit types, enemies and buildings keep their vector fallback until corresponding original sprites have passed the same review gate.
+- A failed image import must never block simulation or remove the vector unit from the battlefield.

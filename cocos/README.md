@@ -305,3 +305,14 @@ AdManager binds native callbacks to a specific ad-object generation. Timeout/err
 `resetInFlightRequest()` settles the current placement immediately via the non-ad fallback path, quarantines the active ad instance, and ignores any late native close callback. It does not leave the awaiting UI blocked until the hard timeout.
 
 The reward request is checked again after `load()` and before `show()`. A reset during loading cannot leave a late async continuation that opens the ad after the reward modal has been dismissed.
+
+
+### First production-pipeline prototype: Squire sprite
+
+- Prototype PNG: `assets/resources/art/characters/squire/squire.png` (278×320, transparent, approximately 22 KB).
+- Runtime resource address: `art/characters/squire/squire`. The scene loads it as an `ImageAsset`, creates a `SpriteFrame` with `SpriteFrame.createWithImage`, then assigns it to a custom-size Cocos `Sprite`.
+- Only friendly `cardId === 'squire'` units currently resolve to the `unit-squire` art key. Enemy units, buildings and all other cards remain on the vector renderer until matching original assets are ready.
+- Character nodes are cached by combat-unit ID and removed when the corresponding unit leaves the battle snapshot. Their position uses the same visual pose function as the vector overlays, so movement bob and strike follow-through stay synchronized.
+- The sprite layer sits above the cached battlefield and below the dynamic Graphics layer; health bars, enemy emblems, hit effects and UI remain renderer-owned overlays.
+- Missing or failed image imports leave the original vector Squire intact. Cocos Creator generates import metadata when the PNG is first imported into the editor project.
+- The image is an AI-generated style prototype, not a final approved release asset. Review orientation, silhouette, sprite scale and legibility in Cocos Preview before producing more characters.

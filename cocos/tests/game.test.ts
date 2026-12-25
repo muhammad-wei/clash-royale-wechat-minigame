@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { AppLifecyclePause } from '../assets/scripts/game/AppLifecyclePause';
 import { RewardedBattleHooks } from '../assets/scripts/game/RewardedBattleHooks';
 import { BattleManager } from '../assets/scripts/game/BattleManager';
+import { getBattleUnitSpriteDefinition } from '../assets/scripts/game/BattleSpriteCatalog';
 import { WaveSpawner } from '../assets/scripts/game/WaveSpawner';
 import { AdManager } from '../assets/scripts/game/AdManager';
 import { ProvinceLeaderboard } from '../assets/scripts/game/ProvinceLeaderboard';
@@ -25,6 +26,27 @@ function completeTutorial(battle: BattleManager): void {
   battle.startTutorial();
   for (let step = 0; step < 500; step++) battle.update(0.1);
 }
+
+test('Squire sprite catalog uses the stable unit key and preserves vector fallback for other units', () => {
+  const squire = getBattleUnitSpriteDefinition({
+    cardId: 'squire', side: 'player', isBuilding: false,
+  });
+  assert.deepEqual(squire, {
+    key: 'unit-squire',
+    resourcePath: 'art/characters/squire/squire',
+    width: 50,
+    height: 58,
+  });
+  assert.equal(getBattleUnitSpriteDefinition({
+    cardId: 'squire', side: 'enemy', isBuilding: false,
+  }), null);
+  assert.equal(getBattleUnitSpriteDefinition({
+    cardId: 'ranger', side: 'player', isBuilding: false,
+  }), null);
+  assert.equal(getBattleUnitSpriteDefinition({
+    cardId: 'ballista', side: 'player', isBuilding: true,
+  }), null);
+});
 
 test('challenge IDs round-trip valid province/day seeds and reject malformed input', () => {
   const id = createBattleChallengeId('east-china', '2026-12-24');

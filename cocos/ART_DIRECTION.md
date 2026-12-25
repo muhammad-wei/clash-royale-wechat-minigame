@@ -65,3 +65,8 @@ Approve the proof only when:
 - Assets are original and do not reproduce protected characters, logos, UI layouts or distinctive trade dress.
 
 Bulk asset production starts only after this proof is reviewed. The initial vector renderer remains the functional fallback until then.
+
+
+## 7. First sprite prototype status
+
+The Squire concept has been exported as a transparent 278×320 PNG at `assets/resources/art/characters/squire/squire.png`. It is integrated through the stable `unit-squire` art key and a Cocos runtime `ImageAsset` → `SpriteFrame` pipeline. The sprite is currently limited to friendly Squire combat units; all other characters continue to use vector fallbacks. This validates the pipeline shape, not the complete art direction. The sprite must still be reviewed at battlefield scale in Cocos Preview before the Raider, tower or terrain production batch begins.

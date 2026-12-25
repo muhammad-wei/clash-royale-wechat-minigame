@@ -1,9 +1,10 @@
-import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, sys, Game, game } from 'cc';
+import { _decorator, Component, Graphics, Color, Node, UITransform, Label, Vec3, sys, Game, game, ImageAsset, Sprite, SpriteFrame, resources } from 'cc';
 import { AppLifecyclePause } from './game/AppLifecyclePause';
 import { AdManager } from './game/AdManager';
 import { BattleManager } from './game/BattleManager';
 import { RewardedBattleHooks } from './game/RewardedBattleHooks';
 import { ProvinceLeaderboard } from './game/ProvinceLeaderboard';
+import { getBattleUnitSpriteDefinition } from './game/BattleSpriteCatalog';
 import type { RewardedResult } from './game/AdManager';
 import { CARD_BY_ID } from './game/DeckAndCardData';
 import { createBattleChallengeId, getAttackRecoveryProgress, getAttackWindupProgress, getEnemyVisualMark, getLastStandTouchAction, getLaneThreatSummary, getProvincePickerSelection, getResultTouchAction, getTowerHealthStatus, isPauseControlHit, parseBattleChallengeId, resolveBattleChallengeSeed } from './game/BattleTypes';
@@ -105,6 +106,10 @@ export class BattleSceneController extends Component {
   private deploymentFeedbackRemaining = 0;
   private graphics: any;
   private backgroundGraphics: any;
+  private characterSpriteLayer!: Node;
+  private squireSpriteFrame: SpriteFrame | null = null;
+  private readonly characterSprites = new Map<number, { node: Node; sprite: Sprite }>();
+  private sceneDestroyed = false;
   private labels = new Map<string, any>();
   private readonly previousUnitProgress = new Map<number, number>();
   private readonly movingUnitIds = new Set<number>();
@@ -146,10 +151,16 @@ export class BattleSceneController extends Component {
     this.node.addChild(background);
     this.backgroundGraphics = background.addComponent(Graphics);
 
+    // Character sprites sit above the cached arena but below dynamic health bars and combat overlays.
+    this.characterSpriteLayer = new Node('BattlefieldCharacterSpriteLayer');
+    this.characterSpriteLayer.addComponent(UITransform).setContentSize(750, 1334);
+    this.node.addChild(this.characterSpriteLayer);
+
     const art = new Node('BattlefieldDynamicLayer');
     art.addComponent(UITransform).setContentSize(750, 1334);
     this.node.addChild(art);
     this.graphics = art.addComponent(Graphics);
+    this.loadBattleSpriteAssets();
 
     // Draw the immutable arena once. Only the dynamic layer is cleared every frame.
     const dynamicGraphics = this.graphics;
@@ -211,6 +222,9 @@ export class BattleSceneController extends Component {
   }
 
   onDestroy(): void {
+    this.sceneDestroyed = true;
+    this.characterSprites.clear();
+    this.squireSpriteFrame = null;
     this.node.off(Node.EventType.TOUCH_END, this.touchHandler, this);
     this.miniGameApi?.offShow?.(this.miniGameShowHandler);
     this.miniGameApi = null;
@@ -218,6 +232,80 @@ export class BattleSceneController extends Component {
     game.off(Game.EVENT_SHOW, this.handleAppShow, this);
     this.unsubscribeBattleEvents?.();
     this.unsubscribeBattleEvents = null;
+  }
+
+  private loadBattleSpriteAssets(): void {
+    const definition = getBattleUnitSpriteDefinition({
+      cardId: 'squire',
+      side: 'player',
+      isBuilding: false,
+    });
+    if (!definition) return;
+
+    resources.load(definition.resourcePath, ImageAsset, (error, imageAsset) => {
+      if (this.sceneDestroyed || error || !imageAsset) return;
+      try {
+        this.squireSpriteFrame = SpriteFrame.createWithImage(imageAsset);
+        this.render();
+      } catch {
+        // A failed/unsupported asset remains a vector-only unit; battle play must continue.
+        this.squireSpriteFrame = null;
+      }
+    });
+  }
+
+  private syncCharacterSprites(units: readonly CombatUnit[]): void {
+    if (!this.squireSpriteFrame || !this.characterSpriteLayer) return;
+    const activeSpriteIds = new Set<number>();
+
+    for (const unit of units) {
+      const definition = getBattleUnitSpriteDefinition(unit);
+      if (!definition) continue;
+      activeSpriteIds.add(unit.id);
+
+      let entry = this.characterSprites.get(unit.id);
+      if (!entry) {
+        const node = new Node('CharacterSprite_' + unit.id);
+        const transform = node.addComponent(UITransform);
+        const sprite = node.addComponent(Sprite);
+        sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        sprite.spriteFrame = this.squireSpriteFrame;
+        transform.setContentSize(definition.width, definition.height);
+        this.characterSpriteLayer.addChild(node);
+        entry = { node, sprite };
+        this.characterSprites.set(unit.id, entry);
+      }
+
+      const pose = this.getUnitVisualPose(unit, this.movingUnitIds.has(unit.id));
+      entry.node.setPosition(pose.x, pose.y, 0);
+      entry.node.active = true;
+    }
+
+    for (const [unitId, entry] of this.characterSprites) {
+      if (activeSpriteIds.has(unitId)) continue;
+      entry.node.destroy();
+      this.characterSprites.delete(unitId);
+    }
+  }
+
+  private getUnitVisualPose(
+    unit: CombatUnit,
+    walking: boolean,
+  ): { x: number; y: number; facing: number; step: number; attackRecovery: number } {
+    const basePosition = this.unitPosition(unit);
+    const facing = unit.side === 'player' ? 1 : -1;
+    const attackRecovery = getAttackRecoveryProgress(unit.attackCooldown, unit.attackInterval);
+    const lunge = !unit.isBuilding && unit.role !== 'support' ? attackRecovery * 3.5 : 0;
+    const gait = this.visualClock * 11 + unit.id * 1.73;
+    const step = walking ? Math.sin(gait) * 2.2 : 0;
+    const bob = walking ? Math.abs(Math.sin(gait)) * 2.2 : Math.sin(gait * 0.45) * 0.6;
+    return {
+      x: basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0) + facing * lunge,
+      y: basePosition.y + bob,
+      facing,
+      step,
+      attackRecovery,
+    };
   }
 
   private readIncomingChallenge(api: MiniGameLifecycleApi | null): BattleChallengeSeed | null {
@@ -751,16 +839,10 @@ export class BattleSceneController extends Component {
   }
 
   private drawUnit(unit: CombatUnit, used: Set<string>, walking: boolean): void {
-    const basePosition = this.unitPosition(unit);
     const friendly = unit.side === 'player';
-    const facing = friendly ? 1 : -1;
-    const attackRecovery = getAttackRecoveryProgress(unit.attackCooldown, unit.attackInterval);
-    const lunge = !unit.isBuilding && unit.role !== 'support' ? attackRecovery * 3.5 : 0;
-    const gait = this.visualClock * 11 + unit.id * 1.73;
-    const step = walking ? Math.sin(gait) * 2.2 : 0;
-    const bob = walking ? Math.abs(Math.sin(gait)) * 2.2 : Math.sin(gait * 0.45) * 0.6;
-    const x = basePosition.x + (walking ? Math.sin(gait) * 0.8 : 0) + facing * lunge;
-    const y = basePosition.y + bob;
+    const pose = this.getUnitVisualPose(unit, walking);
+    const { x, y, facing, step, attackRecovery } = pose;
+    const hasCharacterSprite = this.characterSprites.has(unit.id);
     const isTitan = unit.cardId === 'tempest-titan';
     const isShield = unit.cardId === 'shieldbearer';
     const isSpear = unit.cardId === 'spear-trio';
@@ -800,18 +882,20 @@ export class BattleSceneController extends Component {
       this.polygon(points.map(([px, py]) => [x + px, y + py * facing]), color);
     };
 
-    // Small flattened shadow and compact team ring keep the battlefield readable.
+    // Keep the contact shadow under both art and vector units; sprites replace only the body silhouette.
     this.ellipse(x, y - 10, unit.isBuilding ? 22 : 17, 6, new Color(43, 65, 52));
-    this.circle(x, y - 5, unit.isBuilding ? 19 : (isTitan ? 20 : 16), dark);
-    this.circle(x, y - 4, unit.isBuilding ? 16 : (isTitan ? 17 : 13), armor);
+    if (!hasCharacterSprite) {
+      this.circle(x, y - 5, unit.isBuilding ? 19 : (isTitan ? 20 : 16), dark);
+      this.circle(x, y - 4, unit.isBuilding ? 16 : (isTitan ? 17 : 13), armor);
+    }
 
-    if (unit.isBuilding || unit.role === 'building') {
+    if (!hasCharacterSprite && (unit.isBuilding || unit.role === 'building')) {
       faceBox(0, -1, 36, 28, dark, 7);
       faceBox(0, -1, 28, 23, armor, 5);
       faceBox(-5, 14, 10, 25, new Color(75, 71, 61), 4);
       faceBox(-3, 22, 6, 15, trim, 2);
       faceLine(-14, 4, 14, 4, new Color(225, 211, 177), 2);
-    } else {
+    } else if (!hasCharacterSprite) {
       const bodyHalfWidth = isTitan || isBrute ? 16
         : isShield || isElite ? 14 : isScout ? 9 : 11;
       faceBox(-6 + step, -11.5, 7, 9, dark, 3);
@@ -1342,6 +1426,7 @@ export class BattleSceneController extends Component {
     for (const unitId of this.previousUnitProgress.keys()) {
       if (!activeUnitIds.has(unitId)) this.previousUnitProgress.delete(unitId);
     }
+    this.syncCharacterSprites([...snapshot.enemyUnits, ...snapshot.playerUnits]);
     this.box(-340, 520, 680, 112, new Color(16, 30, 37), 20);
     if (this.waveAlertRemaining > 0 && this.waveAlertText) {
       this.box(-205, 420, 410, 42, new Color(106, 58, 48), 13);
