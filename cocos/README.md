@@ -358,3 +358,8 @@ To preview this mode in the host Cocos Creator 3.8.8 project:
 6. Allow a match to end. Test **PLAY AGAIN / 再来一局**, then test **MAIN MENU / 返回主菜单** and start a fresh battle.
 
 The home screen currently previews the fixed starter deck; an editable deck builder and persistent settings are not implemented yet. The first pass uses runtime-generated vector graphics, not production tower/unit artwork or skeletal animation. Two bridge visuals are rendered, but physical bridge/pathfinding constraints are not yet part of the duel simulation. The component is not type-checked by the repository's Node-only tsconfig because the real `cc` module declarations are supplied by Creator; the editor and Preview are the source of truth for this integration. Do not mark the Cocos playable gate complete until it has been opened and exercised in Creator 3.8.8.
+
+
+### TapTap Creator smoke-test record
+
+On 2026-12-25 the user confirmed that Cocos Creator **3.8.8** compiled the TapTap scene and Preview showed the Home screen. Start Battle, card selection, legal unit deployment and Pause/Resume all worked; no Console errors were reported. Match completion/result actions, repeated replay cycles, production-art import, Android packaging and physical-device behavior have not yet been verified. The current visual result remains a vector-art technical prototype, not release-quality art.
