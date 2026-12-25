@@ -1,53 +1,54 @@
-# Clash Kingdom — WeChat Mini Game
+# Clash Kingdom — TapTap Android
 
-Clash Kingdom is an original two-lane, two-bridge tower-defense card battler for WeChat Mini Game. The target runtime is **Cocos Creator 3.x + TypeScript** with offline-first PvE waves and deterministic local ghost factions.
+Clash Kingdom is an original, offline-first real-time tactical card battler for Android, with TapTap as the first distribution target. It is inspired by the broad strategy genre, not a reuse of another game's characters, art, names, sounds, UI or proprietary content.
 
-## Product and technical specifications
+## Current product direction
 
-- [SPEC.md](./SPEC.md) — three-stage product plan: playable core, retention, then first 1,000 users and IAA.
-- [SDD.md](./SDD.md) — Cocos Creator / TypeScript architecture and battle simulation design.
-- [cocos/README.md](./cocos/README.md) — Cocos project setup, scene/prefab wiring, WeChat ad integration and limitations.
+- **Platform:** Android first; Cocos Creator 3.8.8.
+- **Mode:** single-player battles against a tactical AI opponent. No online PvP or matchmaking in the first release.
+- **Battlefield:** two lanes and two bridges, with two lane towers and one keep per side.
+- **Rules:** both sides use the same deck, hand, energy, card catalogue, deployment validation, unit rules and tower combat.
+- **Presentation:** original painterly 2.5D fantasy. Both factions share the same base character meshes/rigs/animations; palette and material variants distinguish teams.
+- **Monetization:** no ads or IAP in the initial release. Prioritize a complete, fair and polished game.
 
-## Cocos TypeScript source
+## Engineering status
 
-The new game modules live in cocos/assets/scripts/game/:
+The current development line is `feat/taptap-symmetric-battle-core`.
 
-- BattleManager.ts — fixed-60Hz two-lane battle simulation, towers, units, energy, hand, pause/resume and results.
-- WaveSpawner.ts — guaranteed-clear tutorial, 60-second choke-point waves and deterministic local ghost factions.
-- AdManager.ts — rewarded-video wrapper, completion-only grants, one daily local fallback pass and optional challenge sharing.
-- RewardedBattleHooks.ts — revive, overdrive, Mythic hand replacement and post-match chest multiplier.
-- DeckAndCardData.ts — 12 data-driven cards and the JSON-schema-like card contract.
-- ProvinceLeaderboard.ts — local-only contribution board with simulated rival entries.
-- BattleTypes.ts — shared TypeScript state/event contracts and the two-bridge layout.
+| Area | Status |
+|---|---|
+| Engine-independent deterministic duel state | Initial implementation |
+| Symmetric card deployment and energy | Initial implementation |
+| Fixed 60 Hz simulation | Initial implementation |
+| Baseline tactical AI decision module | Initial implementation |
+| Automated duel tests | Added; local execution still required |
+| Cocos scene integration | Not started |
+| Rigged character production assets | Not started |
+| Android build and device verification | Not started |
 
-The simulation modules are engine-independent TypeScript. Cocos Creator owns the scene, Nodes, Prefabs, art, animation, UI and WeChat build. The repository does **not yet contain a finished Cocos scene, art bundle or mapped Prefabs**; create a Cocos Creator 3.x TypeScript project and follow cocos/README.md to wire the scene.
+## Architecture
 
-## Gameplay direction
+- `cocos/assets/scripts/duel/DuelTypes.ts` — symmetric match, participant, tower, unit and command contracts.
+- `cocos/assets/scripts/duel/DuelBattle.ts` — deterministic fixed-step battle simulation and the single shared card-deployment entry point.
+- `cocos/assets/scripts/duel/DuelAI.ts` — deterministic tactical baseline AI. It emits the same commands a human controller uses.
+- `cocos/assets/scripts/game/DeckAndCardData.ts` — shared card catalogue and starter deck.
+- `cocos/tests/duel.test.ts` — symmetry, deployment, energy, movement, match resolution and AI tests.
 
-- One player defends two Princess Towers and one King Tower.
-- Two lanes, with one bridge in each lane.
-- First-time 45-second tutorial with a one-time starter chest.
-- Province/city selection seeds a fictional local ghost faction.
-- Standard 150-second defense run; Stage 2 pressure begins at 60 seconds.
-- No real-time PvP server or matchmaking.
-- Optional rewarded-video recovery/convenience actions; core runs must remain winnable without ads.
-- A bonus reserve card slot unlocks after 90 seconds of Stage 2 survival.
-- Province rankings are explicitly labelled as local simulations until a shared serverless aggregation service exists.
+Legacy WeChat entry points, ad hooks, wave spawner, sharing and local province leaderboard are not part of the TapTap product direction. They remain in the historical source tree temporarily so this migration does not destroy prior work; new TapTap systems must not depend on them.
 
-## Checks
+## Local verification
 
 From the repository root:
 
-    npm install
-    npm run check
-    npm test
+```bash
+npm install
+npm run check
+npm run test:cocos
+```
 
-Run these locally before pushing. GitHub Actions are intentionally not part of the current workflow.
+The engine-independent tests do not replace opening the project in Cocos Creator 3.8.8, Preview validation, Android export, or physical-device testing. Do not report those platform checks as passed until they have actually been run.
 
-## Legacy prototype
+## Product documents
 
-The root-level index.html, src/ JavaScript and old entry files are retained as a reference prototype during migration. They are not the target production runtime for the new Cocos architecture.
-
-## Originality and platform policy
-
-Use an original brand, characters, art, UI identity, writing, sound and game balance. Do not copy third-party game assets, logos or characters. Do not require users to share to a group to access core gameplay or rewards that depend on detecting an unverifiable group-share callback.
+- [SPEC.md](./SPEC.md) — current TapTap product requirements and acceptance gates.
+- [SDD.md](./SDD.md) — current technical architecture and simulation contracts.
