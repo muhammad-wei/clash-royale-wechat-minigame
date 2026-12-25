@@ -26,6 +26,7 @@ cocos/assets/scripts/
     DuelBattle.ts      # match creation, deployment, fixed-step simulation and projectiles
     DuelAI.ts          # deterministic baseline tactical decision
     DuelAIScheduler.ts # fixed-tick AI cadence and validated command application
+    DuelMatchRuntime.ts # render-frame accumulator, pause and player command boundary
   game/
     BattleTypes.ts     # shared lane identifiers and legacy battle contracts
     DeckAndCardData.ts # shared card catalogue and starter deck
@@ -35,7 +36,7 @@ cocos/tests/
   game.test.ts         # historical battle-system tests
 ```
 
-The engine-independent AI scheduler is now implemented and tested. It invokes the baseline decision function on configured fixed-tick intervals and applies accepted commands through tryDeployCard. The TapTap scene adapter has not yet been implemented. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
+The engine-independent AI scheduler and match runtime are implemented and covered by automated tests. DuelMatchRuntime owns the render-frame accumulator, bounded catch-up, pause/resume, human deployment boundary and AI scheduler invocation before each fixed simulation tick. It deliberately has no Cocos imports. The TapTap scene adapter has not yet been implemented. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
 
 ## 3. Domain contracts
 
@@ -89,7 +90,7 @@ Ranged/support/building unit attacks and tower attacks create projectiles with a
 
 The batched damage phase prevents unit iteration order from deciding whether an already-eligible attacker gets its strike. Attacks are not retroactively cancelled when the attacker also receives lethal damage in the same tick.
 
-stepDuelBattleSeconds is a test/helper that converts duration to whole fixed ticks. The Cocos adapter must use an accumulator with bounded catch-up and call the same single-tick function. Rendering must not write simulation state except through validated commands.
+stepDuelBattleSeconds is a test/helper that converts duration to whole fixed ticks. DuelMatchRuntime is the engine-independent frame boundary: it accepts finite non-negative frame deltas, caps each admitted frame delta (default 0.25 s), and processes at most five fixed ticks per call by default. Remaining admitted time stays in the accumulator for later frames; time beyond the frame cap is reported as dropped. Pause transitions clear the partial accumulator so suspended wall-clock time cannot become simulation catch-up. The runtime invokes the AI scheduler immediately before each fixed tick, and player card intents pass through tryDeployCard. Rendering must not write simulation state except through validated commands.
 
 ## 4. Current combat behavior and known limitations
 
@@ -135,8 +136,12 @@ Future AI work should add explicit tactical roles (defend, counter-push, pressur
 Create a new scene adapter rather than continuing to grow the legacy controller. It should:
 - create the duel with a persisted or generated match seed;
 - map local human input to one side and AI to the other;
-- accumulate frame delta and call fixed simulation ticks;
-- schedule AI decisions at explicit simulation-time intervals;
+- own a DuelMatchRuntime and call advanceFrame(deltaTime) from update();
+- render from runtime.battle and use interpolationAlpha only for presentation;
+- submit player card intents through deployPlayerCard(cardId, lane, depth?);
+- pause through setPaused(true/false), never by merely hiding the scene;
+- recreate a battle with createDuelBattle and pass it to runtime.reset(newBattle);
+- rely on the runtime to schedule AI decisions at explicit simulation-time intervals;
 - convert domain entities into presentation objects keyed by stable IDs;
 - interpolate visual positions without changing authoritative positions;
 - show each side's energy, four-card hand and legal deployment zone;
@@ -179,10 +184,10 @@ Required validation sequence:
 
 ## 9. Technical debt and next steps
 
-1. Fix and expand the simulation tests based on actual local execution.
-2. Correct combat details before scene integration: deterministic simultaneous damage, healing, status effects, squad spacing and buildings.
-3. Integrate the fixed-tick AI scheduler into the Cocos match controller and test complete AI-vs-player-command matches.
-4. Add replayable command logs for deterministic debugging.
-5. Create the new TapTap Cocos scene adapter and battle HUD.
+1. Run the expanded simulation and runtime tests locally; confirm the runtime against the installed Node/TypeScript toolchain.
+2. Correct combat details before scene integration: healing, status effects, squad spacing, buildings, pathfinding and bridge constraints.
+3. Add replayable player/AI command logs for deterministic debugging and complete-match regression tests.
+4. Create the isolated TapTap Cocos scene adapter and battle HUD around DuelMatchRuntime.
+5. Validate the complete AI-vs-player-command loop in Creator Preview.
 6. Replace prototype vector units with rigged, shared-base faction assets.
 7. Profile and verify Android builds on physical devices.
