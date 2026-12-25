@@ -9,8 +9,6 @@ import {
 } from './DuelTypes';
 
 export interface DuelAIOptions {
-  /** Minimum time between decisions. */
-  decisionIntervalSeconds?: number;
   /** Energy reserve that the AI should try to preserve. */
   reserveEnergy?: number;
 }
@@ -29,10 +27,11 @@ interface Candidate {
 
 function getLaneThreat(state: DuelBattleState, side: DuelSide, lane: LaneId): number {
   const enemySide = getOpponentSide(side);
-  const ownLaneTower = getDuelTower(state, side, 'lane', lane);
+  const laneTower = getDuelTower(state, side, 'lane', lane);
   const ownKeep = getDuelTower(state, side, 'keep');
+  const defendedStructure = laneTower?.alive ? laneTower : ownKeep;
   const laneDistance = (unitPosition: number) =>
-    Math.abs(unitPosition - (ownLaneTower?.position ?? ownKeep?.position ?? 0.5));
+    Math.abs(unitPosition - (defendedStructure?.position ?? 0.5));
 
   return state.units
     .filter((unit) => unit.side === enemySide && unit.lane === lane)
@@ -48,7 +47,9 @@ function getOwnLanePressure(state: DuelBattleState, side: DuelSide, lane: LaneId
   return state.units
     .filter((unit) => unit.side === side && unit.lane === lane)
     .reduce((total, unit) => {
-      const target = getDuelTower(state, enemySide, 'lane', lane);
+      const laneTower = getDuelTower(state, enemySide, 'lane', lane);
+      const keep = getDuelTower(state, enemySide, 'keep');
+      const target = laneTower?.alive ? laneTower : keep;
       const distance = Math.abs((target?.position ?? 0.5) - unit.position);
       return total + (unit.hp / Math.max(1, unit.maxHp))
         * (unit.damage / Math.max(0.1, unit.attackInterval))
@@ -86,13 +87,22 @@ export function chooseDuelAICommand(
       const threat = threats.get(lane) ?? 0;
       const pressure = pressures.get(lane) ?? 0;
       if (card.kind === 'spell') {
-        const targetCount = state.units.filter((unit) =>
-          unit.side !== side && unit.lane === lane,
+        if (!card.effect) continue;
+        const enemies = state.units
+          .filter((unit) => unit.side !== side && unit.lane === lane)
+          .sort((a, b) => side === 'north'
+            ? a.position - b.position
+            : b.position - a.position,
+          );
+        const center = enemies[0]?.position;
+        if (center === undefined) continue;
+        const affectedCount = enemies.filter((unit) =>
+          Math.abs(unit.position - center) <= card.effect!.splashRadius,
         ).length;
-        if (targetCount === 0 || !card.effect) continue;
+        if (affectedCount === 0) continue;
         candidates.push({
           command: { type: 'deploy-card', side, cardId, lane },
-          score: card.effect.damage * Math.min(targetCount, 3) / card.cost,
+          score: card.effect.damage * affectedCount / card.cost,
           reason: 'defend',
         });
         continue;
