@@ -340,6 +340,8 @@ The reward request is checked again after `load()` and before `show()`. A reset 
 
 ## Current TapTap duel scene (separate from the legacy WeChat mode)
 
+**Visual direction locked:** TapTap uses the painted 2.5D path (2D sprites + 2D skeletal animation, fixed elevated battlefield camera). See [TAPTAP_2D_ART_PIPELINE.md](TAPTAP_2D_ART_PIPELINE.md) for the DGX Spark concept brief, palette-only faction workflow, Squire proof pack, staging paths and approval criteria. The current Preview is still a vector-art technical prototype; successful interaction testing is not art approval.
+
 The TapTap duel vertical slice uses an isolated Cocos component:
 
 - `assets/scripts/DuelBattleSceneController.ts` — creates the portrait vector arena and HUD, handles card selection/deployment, pause/lifecycle and replay.
@@ -348,7 +350,7 @@ The TapTap duel vertical slice uses an isolated Cocos component:
 
 To preview this mode in the host Cocos Creator 3.8.8 project:
 
-1. Copy the complete `cocos/assets/scripts/` tree into the host project's `assets/scripts/` tree. Do not replace or delete the legacy controller.
+1. Copy the complete `cocos/assets/scripts/` tree into the host project's `assets/scripts/` tree. Do not replace or delete the legacy controller. When approved TapTap art is added, copy only `cocos/assets/resources/taptap/` into the host project's `assets/resources/taptap/`; do not copy quarantined or unapproved prototype art.
 2. Open the host project in Creator and create a portrait scene with a Canvas and its UI Camera.
 3. Set the Canvas design resolution to **750 × 1334** and add `DuelBattleSceneController` to the Canvas root.
 4. Run Creator Preview. The bilingual home screen appears first and shows the fixed eight-card starter deck. Tap **START BATTLE / 开始战斗** to begin the baseline AI match.
