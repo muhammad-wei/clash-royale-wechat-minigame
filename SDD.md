@@ -23,7 +23,7 @@
 cocos/assets/scripts/
   duel/
     DuelTypes.ts       # match, participant, unit, tower and command contracts
-    DuelBattle.ts      # match creation, deployment, fixed-step simulation
+    DuelBattle.ts      # match creation, deployment, fixed-step simulation and projectiles
     DuelAI.ts          # deterministic baseline tactical decision
   game/
     BattleTypes.ts     # shared lane identifiers and legacy battle contracts
@@ -88,6 +88,8 @@ stepDuelBattleSeconds is a test/helper that converts duration to whole fixed tic
 
 Current prototype behavior:
 - units target the nearest opposing unit in the same lane when within attack range;
+- ranged/support/building attacks and tower attacks travel as deterministic projectiles and apply damage on impact;
+- direct attacks and projectile impacts are accumulated and applied as a batch, so a unit killed in a tick still completes an attack it qualified for at the start of that tick;
 - otherwise they attack the surviving lane tower, then the keep;
 - buildings do not move;
 - towers attack the nearest eligible enemy unit in range;
@@ -95,7 +97,6 @@ Current prototype behavior:
 - keep destruction ends the match; timeout compares normalized remaining HP across all three structures per side.
 
 Not yet implemented:
-- projectile travel and impact;
 - splash attacks for units;
 - healing and support targeting;
 - status effects and duration ticking;
@@ -108,7 +109,7 @@ Not yet implemented:
 
 These are explicit follow-up engineering tasks. Do not represent the current prototype as a complete Clash Royale-like combat system.
 
-## 5. AI design
+Projectiles lock a target entity ID at launch. If the target is destroyed before impact, the projectile is discarded. Projectile travel time is derived from normalized distance and clamped to a bounded interval. The renderer can interpolate the projectile from its recorded start/end positions while the simulation remains authoritative.\n\n## 5. AI design
 
 chooseDuelAICommand(state, side, options) reads only the supplied public state and returns either a deploy command or wait. Current baseline scoring:
 - estimates lane threat from enemy damage rate, remaining durability and distance to own structures;
@@ -171,7 +172,7 @@ Required validation sequence:
 ## 9. Technical debt and next steps
 
 1. Fix and expand the simulation tests based on actual local execution.
-2. Correct combat details before scene integration: deterministic simultaneous damage, projectile model, healing, status effects, squad spacing and buildings.
+2. Correct combat details before scene integration: deterministic simultaneous damage, healing, status effects, squad spacing and buildings.
 3. Add an AI scheduler and test complete AI-vs-static-command matches.
 4. Add replayable command logs for deterministic debugging.
 5. Create the new TapTap Cocos scene adapter and battle HUD.
