@@ -50,7 +50,7 @@ The battle owns:
 - seed, phase, elapsed time and tick;
 - both participant states;
 - six towers (two lane towers and one keep per side);
-- all live units and the next entity ID;
+- all live units, projectiles and their next entity IDs;
 - match winner and duration limit.
 
 ### 3.2 Card definitions
@@ -77,10 +77,16 @@ A successful unit/building deployment creates units from shared card stats. Squa
 stepDuelBattle advances exactly 1/60 second:
 1. increment tick and derive elapsed time from tick (not accumulated floating-point dt);
 2. regenerate both energy pools up to their caps;
-3. process units in ascending entity ID;
-4. process towers in stable ID order;
-5. remove defeated units;
-6. resolve keep destruction or time-limit result.
+3. capture living entities and unit positions at tick start;
+4. advance existing projectiles and queue impacts only for targets alive at tick start;
+5. collect unit attack and movement intents from the same position snapshot;
+6. collect tower attack intents in stable tower-ID order;
+7. apply direct and projectile-impact damage as a batch, then remove defeated units;
+8. resolve keep destruction or time-limit result.
+
+Ranged/support/building unit attacks and tower attacks create projectiles with a locked target ID. A projectile that reaches a target destroyed before impact is discarded. Projectile travel is deterministic and bounded; it does not depend on render frame rate.
+
+The batched damage phase prevents unit iteration order from deciding whether an already-eligible attacker gets its strike. Attacks are not retroactively cancelled when the attacker also receives lethal damage in the same tick.
 
 stepDuelBattleSeconds is a test/helper that converts duration to whole fixed ticks. The Cocos adapter must use an accumulator with bounded catch-up and call the same single-tick function. Rendering must not write simulation state except through validated commands.
 
@@ -104,12 +110,13 @@ Not yet implemented:
 - bridge crossing constraints and lane-switch behavior;
 - building lifetime/decay and placement collision;
 - richer targeting priorities, retarget cooldowns and attack telegraphs;
-- simultaneous damage resolution independent of entity iteration;
 - full AI scheduling, reaction delays, difficulty profiles and match-level policy.
 
 These are explicit follow-up engineering tasks. Do not represent the current prototype as a complete Clash Royale-like combat system.
 
-Projectiles lock a target entity ID at launch. If the target is destroyed before impact, the projectile is discarded. Projectile travel time is derived from normalized distance and clamped to a bounded interval. The renderer can interpolate the projectile from its recorded start/end positions while the simulation remains authoritative.\n\n## 5. AI design
+Projectiles lock a target entity ID at launch. If the target is destroyed before impact, the projectile is discarded. Projectile travel time is derived from normalized distance and clamped to a bounded interval. The renderer can interpolate the projectile from its recorded start/end positions while the simulation remains authoritative.
+
+## 5. AI design
 
 chooseDuelAICommand(state, side, options) reads only the supplied public state and returns either a deploy command or wait. Current baseline scoring:
 - estimates lane threat from enemy damage rate, remaining durability and distance to own structures;
