@@ -122,7 +122,7 @@ test('scene projects unit health, stable formation offsets and projectile travel
   assert.equal(snapshot.projectiles[0].y, layout.board.bottom + 0.4 * layout.board.height);
 });
 
-test('snapshot shows only the local player's hand and selection affordability', () => {
+test("snapshot shows only the local player's hand and selection affordability", () => {
   const battle = createDuelBattle({
     seed: 'scene-hand',
     northDeck: Array(8).fill('squire'),
