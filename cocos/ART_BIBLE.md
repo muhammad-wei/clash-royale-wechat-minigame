@@ -144,38 +144,39 @@ For ranged archetypes, add a role-specific attack_ranged clip with a clear relea
 3. Reject overly photorealistic outputs and prompts that vary faction equipment.
 4. Lock the Squire's proportions, camera, light direction, ground pivot and material regions before rigging.
 
-### Stage 1 — Canonical Squire source
+### Stage 1 — Canonical Squire source and palette pair
 
-1. Generate one Squire design, not a blue design and a separately generated red design.
-2. Produce clean front/three-quarter and relevant equipment reference views for manual authoring.
-3. Clean the art into separated 2D body/equipment parts with consistent overlap and pivot assumptions.
-4. Create the shared skeleton and attachment layout.
-5. Author player and enemy color variants from the same source layers/masks.
-6. Verify that the two skins overlay exactly with no geometry or equipment drift.
+1. The current `squire.png` is the single canonical source image (278×320).
+2. Create one RGB material mask: red=cloth, green=painted armor, blue=faction trim. Keep all neutral materials unmasked.
+3. Run `tools/art/export_faction_skins.py` to derive the enemy palette from the source. It preserves dimensions, alpha and unmasked pixels.
+4. Do not prompt Qwen for an independent enemy Squire image. Independently generated outputs cannot guarantee identical geometry or equipment.
+5. Review both PNGs side by side at full resolution and at their actual 50×58 battlefield size.
 
 Qwen can provide images and references. It does not produce a production-ready rig, bone hierarchy, skin weights, Spine project or synchronized animation clips by itself.
 
-### Stage 2 — Animation and Cocos proof
+### Stage 2 — Rig and animation proof
 
-1. Build idle, move, attack, hit and death clips on the one shared rig.
-2. Add an explicit attack impact marker/event for visual timing, while the simulation remains the authority for damage.
-3. Export Spine 3.8-compatible skeleton data plus atlas image and atlas text.
-4. Import the asset into Cocos Creator 3.8.8 and create one Squire prefab with a Skeleton component.
-5. Select the faction skin from the unit's side at runtime; do not create separate blue/red prefab geometry.
-6. Connect simulation position, facing, pause, attack state, hit, death and projectile events to the presentation layer.
-7. Confirm in Cocos Preview and WeChat DevTools at real battle scale.
+1. Split the canonical character into consistent 2D body/equipment parts while preserving overlap and pivots.
+2. Build one shared 2D cutout rig for both palettes. The palette texture changes, but skeleton, attachments, pivots and clips remain the same.
+3. Build idle, move, attack, hit and death clips. Add spawn only if it improves deployment feedback.
+4. Export/implement one runtime asset and switch the palette skin by faction; do not create separate blue/red prefab geometry.
+5. Verify in Cocos Creator 3.8.8 and WeChat DevTools before committing to large-scale production.
 
-### Stage 3 — Expand the art library
+### Stage 3 — Style proof pack
+
+Pair the Squire palette/rig proof with one border-watch tower, one Squire card illustration and one terrain/bridge sample. Approve camera, materials, small-screen readability, pivots and alpha before producing the full art set.
+
+### Stage 4 — Expand the art library
 
 After the Squire proof is accepted:
-- Group humanoid cards into reusable rig families where body proportions genuinely match.
-- Reuse the same model/rig for repeated squads (Spear Trio is three instances of the same unit, not three separately authored characters).
-- Build buildings as static sprites or lightweight animated assets; most do not need a character skeleton.
+- Group humanoid cards into reusable rig families only where proportions and motion requirements genuinely match.
+- Reuse the same model/rig for repeated squads (Spear Trio is three instances of one character asset).
+- Build buildings as static sprites or lightweight component animations; most do not need a humanoid skeleton.
 - Build terrain as reusable background/edge/bridge pieces with consistent perspective.
-- Build card illustrations from canonical character/building artwork plus bespoke frames; do not create faction-specific character geometry for card art.
+- Build card illustrations from canonical character/building artwork plus bespoke frames.
 - Build event-driven combat effects and UI as separate renderer-owned assets.
 
-### Stage 4 — Integration and polish
+### Stage 5 — Integration and polish
 
 1. Replace vector placeholders incrementally using stable logical keys.
 2. Preserve the vector fallback until the imported asset passes preview.
@@ -183,6 +184,7 @@ After the Squire proof is accepted:
 4. Tune animation timing, sprite scale, sorting, alpha, shadows and effect layering.
 5. Profile texture memory, draw calls, animation cost and frame pacing on representative WeChat devices.
 6. Verify orientation, safe areas, screen scaling, pause/resume, replay and resource cleanup.
+
 
 ## 6. Runtime asset layout and naming
 

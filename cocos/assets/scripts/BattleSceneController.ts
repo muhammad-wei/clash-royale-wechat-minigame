@@ -107,7 +107,8 @@ export class BattleSceneController extends Component {
   private graphics: any;
   private backgroundGraphics: any;
   private characterSpriteLayer!: Node;
-  private squireSpriteFrame: SpriteFrame | null = null;
+  private readonly characterSpriteFrames = new Map<string, SpriteFrame>();
+  private readonly pendingCharacterSpriteLoads = new Set<string>();
   private readonly characterSprites = new Map<number, { node: Node; sprite: Sprite }>();
   private sceneDestroyed = false;
   private labels = new Map<string, any>();
@@ -224,7 +225,8 @@ export class BattleSceneController extends Component {
   onDestroy(): void {
     this.sceneDestroyed = true;
     this.characterSprites.clear();
-    this.squireSpriteFrame = null;
+    this.characterSpriteFrames.clear();
+    this.pendingCharacterSpriteLoads.clear();
     this.node.off(Node.EventType.TOUCH_END, this.touchHandler, this);
     this.miniGameApi?.offShow?.(this.miniGameShowHandler);
     this.miniGameApi = null;
@@ -235,32 +237,46 @@ export class BattleSceneController extends Component {
   }
 
   private loadBattleSpriteAssets(): void {
-    const definition = getBattleUnitSpriteDefinition({
-      cardId: 'squire',
-      side: 'player',
-      isBuilding: false,
-    });
-    if (!definition) return;
-
-    resources.load(definition.resourcePath, ImageAsset, (error, imageAsset) => {
-      if (this.sceneDestroyed || error || !imageAsset) return;
-      try {
-        this.squireSpriteFrame = SpriteFrame.createWithImage(imageAsset);
-        this.render();
-      } catch {
-        // A failed/unsupported asset remains a vector-only unit; battle play must continue.
-        this.squireSpriteFrame = null;
+    for (const side of ['player', 'enemy'] as const) {
+      const definition = getBattleUnitSpriteDefinition({
+        cardId: 'squire',
+        side,
+        isBuilding: false,
+      });
+      if (!definition
+        || this.characterSpriteFrames.has(definition.resourcePath)
+        || this.pendingCharacterSpriteLoads.has(definition.resourcePath)) {
+        continue;
       }
-    });
+
+      this.pendingCharacterSpriteLoads.add(definition.resourcePath);
+      resources.load(definition.resourcePath, ImageAsset, (error, imageAsset) => {
+        this.pendingCharacterSpriteLoads.delete(definition.resourcePath);
+        if (this.sceneDestroyed || error || !imageAsset) {
+          // Missing faction skin keeps the existing vector renderer as a safe fallback.
+          return;
+        }
+        try {
+          const spriteFrame = SpriteFrame.createWithImage(imageAsset);
+          this.characterSpriteFrames.set(definition.resourcePath, spriteFrame);
+          this.render();
+        } catch {
+          // A failed/unsupported asset remains a vector-only unit; battle play must continue.
+          this.characterSpriteFrames.delete(definition.resourcePath);
+        }
+      });
+    }
   }
 
   private syncCharacterSprites(units: readonly CombatUnit[]): void {
-    if (!this.squireSpriteFrame || !this.characterSpriteLayer) return;
+    if (!this.characterSpriteLayer) return;
     const activeSpriteIds = new Set<number>();
 
     for (const unit of units) {
       const definition = getBattleUnitSpriteDefinition(unit);
       if (!definition) continue;
+      const spriteFrame = this.characterSpriteFrames.get(definition.resourcePath);
+      if (!spriteFrame) continue;
       activeSpriteIds.add(unit.id);
 
       let entry = this.characterSprites.get(unit.id);
@@ -269,13 +285,13 @@ export class BattleSceneController extends Component {
         const transform = node.addComponent(UITransform);
         const sprite = node.addComponent(Sprite);
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-        sprite.spriteFrame = this.squireSpriteFrame;
         transform.setContentSize(definition.width, definition.height);
         this.characterSpriteLayer.addChild(node);
         entry = { node, sprite };
         this.characterSprites.set(unit.id, entry);
       }
 
+      entry.sprite.spriteFrame = spriteFrame;
       const pose = this.getUnitVisualPose(unit, this.movingUnitIds.has(unit.id));
       entry.node.setPosition(pose.x, pose.y, 0);
       entry.node.active = true;

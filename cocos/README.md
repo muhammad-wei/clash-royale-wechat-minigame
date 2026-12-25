@@ -52,6 +52,12 @@ Stage 2 choke-point waves use deterministic paired packets: a vanguard and a sup
 
 Confirmed `combat-hit` events now also produce short floating damage numbers using the resolved post-counter damage. The controller keeps a bounded label pool and clears transient combat text/effects when the match ends; this avoids creating a new Cocos Label node for every hit.
 
+## Squire faction palette pipeline
+
+The Squire remains one canonical image. The player sprite uses the existing source PNG; the enemy sprite is a palette-only derivative generated from that exact PNG with an RGB material mask. The runtime catalog keeps the same logical key and display size for both sides, while the controller loads the matching side texture. Missing files preserve the vector fallback.
+
+Author the mask and export the enemy skin using [tools/art/README.md](../tools/art/README.md). Do not create a separate enemy concept image.
+
 ## Production art contract
 
 - The current art tree is still a prototype: only the static Squire PNG is integrated; the rest of the battlefield remains vector-first.

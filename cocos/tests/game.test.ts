@@ -27,19 +27,33 @@ function completeTutorial(battle: BattleManager): void {
   for (let step = 0; step < 500; step++) battle.update(0.1);
 }
 
-test('Squire sprite catalog uses the stable unit key and preserves vector fallback for other units', () => {
-  const squire = getBattleUnitSpriteDefinition({
+test('Squire uses one canonical sprite key with palette-only player/enemy resource variants', () => {
+  const player = getBattleUnitSpriteDefinition({
     cardId: 'squire', side: 'player', isBuilding: false,
   });
-  assert.deepEqual(squire, {
+  const enemy = getBattleUnitSpriteDefinition({
+    cardId: 'squire', side: 'enemy', isBuilding: false,
+  });
+
+  assert.deepEqual(player, {
     key: 'unit-squire',
     resourcePath: 'art/characters/squire/squire',
     width: 50,
     height: 58,
+    side: 'player',
   });
-  assert.equal(getBattleUnitSpriteDefinition({
-    cardId: 'squire', side: 'enemy', isBuilding: false,
-  }), null);
+  assert.deepEqual(enemy, {
+    key: 'unit-squire',
+    resourcePath: 'art/characters/squire/skins/squire-enemy',
+    width: 50,
+    height: 58,
+    side: 'enemy',
+  });
+  assert.equal(player?.key, enemy?.key);
+  assert.equal(player?.width, enemy?.width);
+  assert.equal(player?.height, enemy?.height);
+  assert.notEqual(player?.resourcePath, enemy?.resourcePath);
+
   assert.equal(getBattleUnitSpriteDefinition({
     cardId: 'ranger', side: 'player', isBuilding: false,
   }), null);
