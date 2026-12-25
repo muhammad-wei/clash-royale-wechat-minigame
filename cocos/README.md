@@ -1,3 +1,5 @@
+> **TapTap development note (current product):** the historical `BattleSceneController.ts` instructions below describe the retained WeChat wave-defense prototype. Do not use that controller for the TapTap game. The new offline duel mode uses `assets/scripts/DuelBattleSceneController.ts`, `duel/DuelMatchRuntime.ts` and `duel/DuelScenePresenter.ts`. The repository contains Cocos source payloads, not a complete Creator project or serialized scene.
+
 # Clash Kingdom — Cocos Creator / TypeScript implementation
 
 This folder is the Cocos Creator runtime target. The root-level Canvas/JavaScript prototype is retained as a reference harness, not the production runtime. The current scene is vector-first and contains one static Squire sprite prototype; terrain, bridges, towers, most units, combat feedback and UI still use Cocos Graphics/Labels. The production art contract is documented in ART_DIRECTION.md, ART_BIBLE.md and ASSET_INVENTORY.md.
@@ -334,3 +336,22 @@ The reward request is checked again after `load()` and before `show()`. A reset 
 - The sprite layer sits above the cached battlefield and below the dynamic Graphics layer; health bars, enemy emblems, hit effects and UI remain renderer-owned overlays.
 - Missing or failed image imports leave the original vector Squire intact. Cocos Creator generates import metadata when the PNG is first imported into the editor project.
 - The image is an AI-generated style prototype, not a final approved release asset. Review orientation, silhouette, sprite scale and legibility in Cocos Preview before producing more characters.
+
+
+## Current TapTap duel scene (separate from the legacy WeChat mode)
+
+The TapTap duel vertical slice uses an isolated Cocos component:
+
+- `assets/scripts/DuelBattleSceneController.ts` — creates the portrait vector arena and HUD, handles card selection/deployment, pause/lifecycle and replay.
+- `assets/scripts/duel/DuelMatchRuntime.ts` — fixed 60 Hz stepping, AI scheduler integration, bounded frame catch-up and pause control.
+- `assets/scripts/duel/DuelScenePresenter.ts` — pure rendering projection and player-relative touch mapping. It has no Cocos imports and is covered by Node tests.
+
+To preview this mode in the host Cocos Creator 3.8.8 project:
+
+1. Copy the complete `cocos/assets/scripts/` tree into the host project's `assets/scripts/` tree. Do not replace or delete the legacy controller.
+2. Open the host project in Creator and create a portrait scene with a Canvas and its UI Camera.
+3. Set the Canvas design resolution to **750 × 1334** and add `DuelBattleSceneController` to the Canvas root.
+4. Run Creator Preview. The match begins against the baseline AI. Tap one of the four cards, then tap a legal deployment area in the lower half of the board. Use the upper-right control to pause/resume.
+5. Allow a match to end and use **PLAY AGAIN** to verify a fresh match and a reset AI schedule.
+
+The first pass uses runtime-generated vector graphics, not production tower/unit artwork or skeletal animation. Two bridge visuals are rendered, but physical bridge/pathfinding constraints are not yet part of the duel simulation. The component is not type-checked by the repository's Node-only tsconfig because the real `cc` module declarations are supplied by Creator; the editor and Preview are the source of truth for this integration. Do not mark the Cocos playable gate complete until it has been opened and exercised in Creator 3.8.8.
