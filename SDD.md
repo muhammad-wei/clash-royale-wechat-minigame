@@ -158,18 +158,28 @@ Create a new scene adapter rather than continuing to grow the legacy controller.
 
 DuelScenePresenter owns renderer-facing geometry and input conversion. It is covered by pure Node tests and must remain free of Cocos imports. DuelLocalization owns English/Simplified Chinese display copy and starter-card names, also without Cocos imports. DuelBattleSceneController owns the Cocos nodes/Graphics/Labels and calls the presenter/runtime. The TapTap controller must not import WeChat globals, ad SDKs, wave schedulers, province leaderboard code or the legacy BattleManager.
 
-## 7. Character and asset pipeline
+## 7. Painted 2.5D character and asset pipeline
 
-Art generation may run on DGX Spark; the Mac is the Cocos integration/build workstation. Transfer generated source files through SCP into a staging directory outside assets/. Review dimensions, alpha, file format, palette, masks, naming, provenance and runtime suitability before moving accepted files into the Creator asset database.
+**TapTap art direction is locked to painted 2.5D (Direction A).** Retain a fixed elevated top/front portrait battlefield rendered with 2D sprites and 2D skeletal animation. Do not pivot this production pass to full 3D models or a free camera.
+
+The quality target is a hand-painted frontier-fantasy world with weathered limestone, aged timber, moss, grass and shallow blue-green water; expressive readable characters; broad material masses; selective brush texture; soft faceting; controlled highlights; and bespoke parchment / deep blue-green / weathered-bronze UI. All art must share camera, lighting, scale, material and perspective rules. Flat procedural vector silhouettes remain fallback only, not final character art.
+
+The complete TapTap proof pack, generation brief and acceptance criteria are specified in `cocos/TAPTAP_2D_ART_PIPELINE.md`. The first proof is one canonical Squire, a same-source material-mask opponent skin, one shared 2D rig, one tower, one bridge/terrain slice and one card vignette. Do not bulk-generate the roster before the proof passes review.
+
+Art pipeline responsibilities:
+- DGX Spark: Qwen-Image-2512-Lightning concept exploration and source generation.
+- Staging: keep generated source/layers/masks/rig files in `art-source/taptap/`, outside Creator runtime resources, until reviewed.
+- Mac: source cleanup, Cocos Creator 3.8.8 import, scene integration, Preview and Android/device validation.
+- Runtime: accepted TapTap exports only under `cocos/assets/resources/taptap/art/`.
 
 Character production requirements:
-- shared base mesh/silhouette, skeleton, equipment construction and animation clips for both factions;
-- material masks that isolate faction-tinted regions from skin/leather/wood/neutral metal;
-- idle, locomotion, attack, hit and defeat animations;
-- exported runtime assets plus editable source files;
-- stable asset IDs and a catalog mapping gameplay archetypes to presentation assets.
+- One canonical model and shared 2D skeleton per archetype; both factions retain identical proportions, silhouette, equipment, attachments, pivots and animation clips.
+- Derive opponent color only through a material mask for faction cloth, painted armor and trim. Keep skin, leather, weapon, wood and neutral metal unchanged.
+- Required humanoid states: idle, move, attack, hit and death. Animation is presentation-only; simulation remains authoritative for position, cooldown, hit, damage and death.
+- Buildings use painted static sprites / lightweight component animation. Terrain uses reusable painted pieces, never a baked battle screenshot.
+- Maintain stable art keys, dimensions, ground pivots, palette paths and fallback behavior.
 
-Do not commit corrupt or unverified generated images into assets/. A failed optional art import must not prevent the simulation from loading.
+A failed or missing art import must never block the duel simulation. Keep the current vector fallback until each accepted art asset has passed Creator Preview at actual phone scale. Do not overwrite or promote quarantined/rejected prototype PNGs.
 
 ## 8. Validation
 
@@ -195,8 +205,10 @@ Required validation sequence:
 1. Run the scene-presenter, localization, full-match, simulation and runtime tests locally; confirm the full engine-independent TypeScript surface.
 2. Open the imported DuelBattleSceneController in Creator 3.8.8; resolve any editor/compiler/runtime API differences.
 3. Validate portrait layout, both UI languages, touch coordinates, player-relative orientation, pause/resume, Home → Match → Result → Replay and Main Menu in Creator Preview.
-4. Add editable eight-card deck construction, card ownership/unlock rules, local deck persistence and settings.
-5. Add replayable player/AI command logs and complete-match gameplay balance tests.
-6. Correct combat details before release: healing, status effects, squad spacing, buildings, pathfinding and actual bridge constraints.
-7. Replace vector unit/tower prototypes with approved original sprite and shared-rig assets.
-8. Profile and verify Android builds on physical devices.
+4. Produce the P0 painted 2.5D Squire/tower/bridge proof pack, verify it in Creator 3.8.8, and lock the reusable Sprite/2D-rig pipeline.
+5. Add editable eight-card deck construction, card ownership/unlock rules, local deck persistence and settings.
+6. Add replayable player/AI command logs and complete-match gameplay balance tests.
+7. Correct combat details before release: healing, status effects, squad spacing, buildings, pathfinding and actual bridge constraints.
+7. Complete and approve the painted 2.5D Squire proof pack and integrate its sprite/shared-rig pipeline; then replace vector units, towers, bridges and terrain incrementally.
+8. Complete the remaining roster art, custom card/UI assets and simulation-driven VFX after P0 approval.
+9. Profile and verify Android builds on physical devices.
