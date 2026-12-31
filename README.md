@@ -22,8 +22,8 @@ The current development line is `feat/taptap-symmetric-battle-core`.
 | Fixed 60 Hz simulation with batched simultaneous damage | Initial implementation |
 | Baseline tactical AI with lane-threat and spell-area evaluation | Initial implementation |
 | Automated duel tests | Added; local execution still required |
-| Cocos scene integration | Not started |
-| Rigged character production assets | Not started |
+| Cocos scene integration | Basic Creator 3.8.8 compile and Preview interactions user-confirmed; full result/replay and device checks remain |
+| Rigged character production assets | Not started; Squire concept proof is P0 |
 | Android build and device verification | Not started |
 
 ## Architecture
@@ -47,6 +47,14 @@ npm run test:cocos
 ```
 
 The engine-independent tests do not replace opening the project in Cocos Creator 3.8.8, Preview validation, Android export, or physical-device testing. Do not report those platform checks as passed until they have actually been run.
+
+## Art production
+
+- [Painted 2.5D art pipeline](./cocos/TAPTAP_2D_ART_PIPELINE.md) — P0 proof pack and DGX Spark generation.
+- [Art direction](./cocos/ART_DIRECTION.md) — camera, style and faction palette rules.
+- [Art Bible](./cocos/ART_BIBLE.md) — rig and animation standards.
+- [Asset inventory](./cocos/ASSET_INVENTORY.md) — current asset state.
+- [Art tooling](./tools/art/README.md) — Squire generator and palette exporter.
 
 ## Product documents
 
