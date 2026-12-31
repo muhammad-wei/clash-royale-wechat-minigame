@@ -1,6 +1,6 @@
 # Clash Kingdom — Visual Direction and Asset Contract
 
-**Status:** Production direction v1.0; proof-pack approval is pending  
+**Status:** Production direction v1.1; TapTap direction A (painted 2.5D) selected 2026-12-25; proof-pack approval is pending  
 **Engine target:** Cocos Creator 3.8.8  
 **Rendering target:** 2D sprites and 2D skeletal animation, presented through a fixed 2.5D battlefield camera  
 **Art principle:** A readable, tactile frontier-fantasy skirmish—not a glossy collectible-card clone.

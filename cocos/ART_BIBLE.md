@@ -2,10 +2,10 @@
 
 **Version:** 1.0  
 **Status:** Production contract; first rigged proof not yet approved  
-**Runtime:** Cocos Creator 3.8.8 / WeChat Mini Game  
+**Runtime:** Cocos Creator 3.8.8 / TapTap Android (primary); legacy WeChat mode remains separate  
 **Visual format:** Hand-painted 2D assets presented as a fixed-view 2.5D strategy battlefield
 
-This document turns the existing visual direction into a repeatable asset pipeline. It is aligned with the current 2D Cocos renderer and does not authorize a move to full 3D models.
+This document turns the selected painted 2.5D direction into a repeatable asset pipeline for the TapTap Android game. It is aligned with the 2D Cocos renderer and does not authorize a move to full 3D models. Legacy WeChat assets may reuse compatible approved source art, but TapTap runtime assets are staged and integrated separately.
 
 ## 1. Product and visual goals
 

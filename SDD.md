@@ -1,285 +1,213 @@
-# Software Design Document — Cocos Creator / TypeScript PvE Architecture
-
-**Product:** Clash Kingdom  
-**Platform:** WeChat Mini Game  
-**Engine target:** Cocos Creator 3.x  
-**Language:** TypeScript  
-**Product requirements:** [SPEC.md](../SPEC.md)
-
-## 1. Architecture overview
-
-The new runtime is offline-first. Battle state, deterministic waves, local ghost factions, player units, tower HP, energy, and card rotation run on the device. No real-time PvP server or matchmaking service is needed.
-
-The root-level Canvas/JavaScript prototype is retained temporarily as a reference and must not be mistaken for the Cocos production runtime.
-
-Cocos Creator owns scenes, Nodes, Prefabs, SpriteFrames, animation and input. The game simulation modules remain independent of Cocos APIs so they can be tested without rendering.
-
-    Cocos Scene / Component
-        |
-        +-- BattleManager.update(dt)
-        |      |
-        |      +-- WaveSpawner
-        |      +-- tower / unit / energy simulation
-        |      +-- card deployment and result state
-        |
-        +-- RewardedBattleHooks
-        |      |
-        |      +-- AdManager -> wx.createRewardedVideoAd
-        |
-        +-- ProvinceLeaderboard -> local storage
-        |
-        +-- Renderer / Prefab mapping -> Cocos Nodes
-
-## 2. Modules
-
-### 2.1 BattleTypes.ts
-
-Defines LaneId, BattlePhase, BattleTower, CombatUnit, EnemySpawn, BattleResult, BattleEvent, and TWO_BRIDGE_LAYOUT. The bridge layout exposes one named bridge for each lane at normalized progress 0.5.
-
-### 2.2 DeckAndCardData.ts
-
-Contains:
-- CardDefinition / UnitCardStats / SpellEffect TypeScript contracts.
-- A JSON-Schema-like card data contract for authoring tools.
-- Twelve data-driven cards: Squire, Shieldbearer, Ranger, Longbow Adept, Spear Trio, Bombardier, Bridge Runner, Field Medic, Ballista, Frost Turret, Tempest Titan, Meteor Fall.
-- An eight-card starter deck and high-cost Mythic hand options.
-
-Each card definition includes a prefabKey. The key maps to a Prefab authored in Cocos Creator; the data module does not load assets itself.
-
-### 2.3 WaveSpawner.ts
-
-Pure deterministic scheduling:
-- Tutorial waves at fixed early intervals, scaled down for the 45-second guaranteed-clear onboarding skirmish.
-- Standard warm-up waves before 60 seconds.
-- The first choke-point wave at exactly 60 seconds.
-- Increasing enemy count, cadence and composition after the choke point, bounded by the run end.
-- A daily seed and selected province/city ID select a deterministic fictional ghost faction roster. Choke-point waves deploy as deterministic two-unit packets: vanguard and support share a lane, and a second packet alternates to the other lane when the group contains four units. Vanguards spawn slightly ahead of odd-indexed support escorts.
-
-Ghost factions are local simulation templates. They do not represent actual players, recorded decks, or live provinces.
-
-### 2.4 BattleManager.ts
-
-Owns all simulation state:
-- Phase: idle, tutorial, intermission, battle, paused, result.
-- Match elapsed time and standard run duration (default 150 seconds, configurable only within 91–179 seconds).
-- A phase guard rejects startDefenseRun() during tutorial, battle, or pause. Restart is allowed from result and resets all run-scoped state before the next battle.
-- Two Princess Towers and one King Tower.
-- Player units and enemy units, each assigned to left/right lane and normalized progress.
-- Energy, energy cap, baseline regeneration, 45-second overdrive window.
-- Eight-card deck, four-card hand and card cycling, plus a separate fifth reserve card that unlocks after 90 seconds of survival and refills when played.
-- Card deployment from the normal hand or bonus reserve slot, lane spells, structure immobility, tower damage, result chest and one-time reward flags.
-- Pause/resume semantics. Simulation time only advances in tutorial/battle phases.
-
-#### Card deployment validation and feedback
-
-BattleManager exposes `getCardDeploymentFailure(cardId, lane, source)` as a read-only preflight. It returns a typed reason for an inactive phase, unknown card, insufficient energy, a card no longer present in the selected hand/reserve source, an empty spell lane, or unsupported card data. `deployCard()` uses the same preflight before it spends energy or rotates the hand. The Cocos controller displays the selected card's name/cost, continuously reflects whether current energy is sufficient, explains failed lane taps, and confirms successful use with the lane name. While a card is selected, it overlays both lane hit zones, labels them independently using the same preflight, and highlights only eligible routes. Unit/building cards show their intended player-side drop point; lane spells show the most advanced living enemy as the current target. A lane with no living enemy is visually disabled for a spell. This keeps interaction messaging out of the simulation and makes deployment rules testable without Cocos.
-
-The normalized progress axis begins at the enemy spawn edge (0) and ends at player defenses (1). The bridge in each lane is placed at 0.5. The Cocos renderer converts progress to local Node coordinates. Battle rules advance at a fixed 1/60-second step with bounded catch-up; renderer frame rate does not directly control combat step size.
-
-#### Tower health and tutorial guidance
-
-The shared `getTowerHealthStatus(hp, maxHp, alive)` contract drives both the Cocos HUD and engine-independent tests. A live tower is stable above 55% HP, warning at or below 55%, and critical at or below 30%; zero HP or an inactive tower is destroyed. The HUD shows percentage/state text, keeps warning/critical rings visible, and animates a bounded 0.48-second impact ring from `tower-damaged` events. The 45-second tutorial presents context-sensitive prompts: deploy a first defender, observe the frontline and automatic energy regeneration, then monitor tower health before the training ends. These are presentation cues only; they do not change simulation rules or wave timing.
-
-#### Enemy visual identity
-
-The vector renderer draws a compact class emblem above each enemy health bar. Scout, Raider, Brute, Elite and Siege have separate geometric marks and palettes, keyed by the typed `EnemyKind` through `getEnemyVisualMark()`. The helper is engine-independent and returns null for units without an enemy kind; the renderer also gates emblems to the enemy side. Emblems are drawn with existing Graphics primitives, so they add no sprite dependencies and create no per-unit Label nodes. These marks supplement, rather than replace, the existing body silhouettes and colors.
-
-#### Live lane-pressure readout
-
-`getLaneThreatSummary(enemies, lane)` derives a compact route warning from living enemy progress without mutating BattleManager state. Progress is normalized from enemy spawn (0) toward player defenses (1). A route is warning when its most advanced enemy reaches 55% progress or at least two living enemies reach 45%; it is critical when one enemy reaches 82% or at least four reach 45%. Otherwise it is safe. Defeated units and non-finite progress values are excluded, and left/right lanes are evaluated independently. The renderer displays both summaries and living enemy counts beside the match timer. This is an information-only HUD aid; it does not alter targeting, wave cadence, or combat balance.
-
-#### Deterministic tactical targeting
-
-- Friendly melee units acquire the nearest enemy in range.
-- Friendly ranged, support and building attackers prioritize enemy threat in range (`siege > elite > brute > raider > scout`), with distance and unit ID as deterministic tie-breakers.
-- Princess and King Towers use the same enemy threat order, then select the most advanced target.
-- Standard enemy units prefer a Shieldbearer when it is within attack range; Tempest Titan is the secondary tank preference, then nearest distance.
-- Siege enemies prefer defensive buildings in range before mobile infantry, giving Ballista/Frost Turret placements a clear counterplay interaction.
-
-These are initial AI heuristics. They do not use hidden randomness, so identical battle state produces identical target selection. The priority list must be rebalanced from playtest data rather than treated as final competitive tuning.
-
-#### Role-based damage matchups
-
-- Melee attacks deal 1.15× damage to scout and raider enemies.
-- Ranged and support attacks deal 1.20× damage to brute and elite enemies.
-- Defensive building attacks deal 1.25× damage to siege enemies.
-- Meteor Fall remains at its authored spell damage and does not inherit unit-role bonuses.
-- Splash secondary damage uses 45% of the adjusted primary damage. Damage is rounded to the nearest integer before application, and combat-hit events report the adjusted primary damage.
-
-The attacking role is stored on a launched projectile so the matchup remains correct even if the attacker is removed before impact.
-
-#### Support healing
-
-Field Medic has explicit `healAmount` and `healInterval` stats in the card definition. Each simulation step it searches living player units (excluding itself) in the same lane and within its attack range. It prioritizes the lowest HP ratio, then the largest missing HP, then stable unit ID. A heal is capped to the target's missing HP and emits `unit-healed`; the support unit holds position while an injured ally is in range and uses the same attack cooldown for healing cadence. When no ally needs healing, it returns to its ranged attack behavior. Healing resolution is deterministic and entirely local.
-
-The tutorial is 45 seconds and guaranteed to clear: enemy waves cannot destroy tutorial towers. It grants its starter chest once and transitions to province selection. The regular defensive run begins after selection and lasts 150 seconds by default. Stage 2 begins at 60 seconds into that run.
-
-### 2.5 AdManager.ts
-
-Singleton wrapper for the WeChat rewarded-video lifecycle:
-- Configure the runtime WeChat API, local storage adapter and adUnitId.
-- Create the rewarded video instance lazily.
-- Load then show on user action.
-- Grant the ad reward only when onClose returns isEnded === true.
-- Treat early close as skipped.
-- On missing API, load failure or no fill, consume at most one device-local daily fallback pass.
-- When the pass is already consumed, return an optional-share fallback state; the UI must allow the user to continue without the optional reward.
-
-The ad manager does not modify the battle directly. RewardedBattleHooks applies the reward after confirmation.
-
-### 2.6 RewardedBattleHooks.ts
-
-Orchestrates four placements:
-- Last Stand Revive: pause at King HP <15%; successful completion clears current enemy units and restores at least 50% King HP.
-- Overdrive Elixir: doubles energy regeneration for 45 simulation seconds.
-- Emergency Mythic Drop: replaces the hand with Tempest Titan / Meteor Fall options.
-- Post-match chest: multiplies the base chest by three once.
-
-The Cocos scene exposes both battle boosts as visible optional controls, offers revive-or-continue choices at Last Stand, and separates base chest claim from the video multiplier. The reward adapter and scene both guard duplicate requests; one-per-run boost availability is checked before an ad is started. Skipped or unavailable boosts resume without granting the effect; a skipped/unavailable chest video still claims only the base chest.
-
-No reward may be granted on a skipped view. Base chest remains available without an ad.
-
-### 2.7 ProvinceLeaderboard.ts
-
-Device-local contribution ledger and deterministic ghost entries. The board returns mode=local-simulation and an explicit disclaimer. This class cannot create a cross-device ranking because local storage is private to the current device.
-
-A later real shared leaderboard could use a serverless aggregation function with write validation/rate limits. That service is not part of Stage 1 and does not require real-time multiplayer networking.
-
-## 3. Runtime lifecycle
-
-### 3.1 Tutorial
-
-1. Scene creates BattleManager with a local storage adapter.
-2. Scene subscribes to BattleEvent.
-3. Call startTutorial().
-4. Call update(dt) from the Cocos component lifecycle.
-5. At 45 seconds, BattleManager transitions to intermission, persists tutorial completion, emits tutorial-completed and province-selection-required.
-6. The Cocos scene either applies a validated incoming friend-challenge province/day seed or opens the province picker; after selection, the intermission menu exposes the local board, optional share action and start-run control.
-
-### 3.2 Defensive run
-
-1. startDefenseRun() starts a new 150-second run and seeds WaveSpawner with province and daily seed.
-2. Warm-up waves appear before 60 seconds.
-3. At exactly 60 simulation seconds, BattleManager emits stage-changed(choke-point).
-4. Enemy and player units advance on their lane, attack in range, and are cleaned up when defeated.
-5. Princess towers absorb their lane. If a Princess Tower falls, that lane's enemies target the King.
-6. If King HP falls below 15%, BattleManager pauses and emits last-stand-offer once.
-7. King destruction ends in defeat; survival until timeout ends in victory.
-
-### 3.3 Local province board and seeded challenges
-
-The scene constructs `ProvinceLeaderboard` with the same local storage adapter used by `BattleManager`. A completed run contributes 3 points for victory, 2 for draw or 1 for defeat. The intermission board sorts the local device and deterministic simulated rivals, and explicitly discloses that scores are local and not shared. No real cross-device ranking is implied.
-
-The adjacent share action is user-initiated and calls `RewardedBattleHooks.shareChallenge`. Its challenge ID is a validated pair of supported province ID and calendar-day seed. `BattleSceneController` reads `getLaunchOptionsSync` / `getEnterOptionsSync`, and listens for WeChat `onShow` options when a shared link opens an already-running mini game. Valid challenges select the same province/day seed for the next run; an incoming challenge never mutates an active run. Invalid IDs are ignored. The `onShow` listener is removed when the scene is destroyed.
-
-### 3.4 Pause and rewarded ads
-
-BattleManager phase becomes paused. Its update(dt) returns immediately while paused, so match time, wave scheduling, energy, movement and attack cooldowns do not advance during a native ad overlay.
-
-Cocos UI opens a modal and calls RewardedBattleHooks from the button's user gesture. On a completed ad or daily fallback pass, the requested battle effect is applied. On skip/failure/dismissal, the run resumes without the reward.
-
-The Cocos host listens to `Game.EVENT_HIDE` and `Game.EVENT_SHOW`. Hiding the app automatically pauses an active tutorial or defensive run. Returning to the foreground does not auto-resume; the player must tap Continue. `AppLifecyclePause` tracks only pauses it initiated, so an existing manual pause or rewarded-ad pause remains owned by its original flow. Event listeners and the BattleManager subscription are removed when the scene is destroyed.
-
-## 4. Data persistence
-
-Storage is injected through a minimal getItem/setItem interface. The Cocos scene can adapt sys.localStorage.
-
-Current keys include:
-- lane-strategy:tutorial-completed
-- lane-strategy:tutorial-chest
-- lane-strategy:province
-- lane-strategy:wallet-gold
-- lane-strategy:wallet-shards
-- lane-strategy:rewarded-fallback-day
-- lane-strategy:province-points:<provinceId>:<day>
-
-Local storage is convenience persistence only. It is not tamper-resistant and must not be treated as a secure source for real-money entitlements, competitive ranking, or user identity.
-
-## 5. Cocos scene / prefab integration
-
-The repository contains the engine-independent TypeScript domain modules and a runtime-generated `BattleSceneController`, but it does not yet contain a serialized Cocos scene or production art bundle. In the Cocos Creator editor:
-- Create a portrait Canvas scene and attach `BattleSceneController` to the Canvas node.
-- The controller creates its static battlefield and dynamic graphics layers, binds touch input, subscribes to battle events and advances `BattleManager` from the component update loop.
-- Keep the Cocos editor's bundled `cc` declarations authoritative; the repository shim exists only for the plain Node typecheck and must not create duplicate declarations in the editor.
-- Production sprites/prefabs remain a separate asset-integration milestone. Preserve the stable logical prefab keys in `DeckAndCardData` when replacing vector placeholders.
-- Configure the WeChat AppID and build using Cocos Creator's WeChat Mini Game target.
-
-Prefab art and animation are intentionally separate from the simulation. Placeholder art can use original simple shapes while balancing is underway.
-
-### 5.1 Clash Kingdom art pipeline
-
-The art-production source of truth is:
-- [Visual direction and asset contract](cocos/ART_DIRECTION.md)
-- [Art Production Bible](cocos/ART_BIBLE.md)
-- [Production Art Asset Inventory](cocos/ASSET_INVENTORY.md)
-
-The project remains a **2D sprite / 2D skeletal presentation with a fixed 2.5D battlefield camera**. Do not pivot the current production pass to 3D models.
-
-1. **Playable blockout:** keep the current vector renderer while combat rules, card balance and pacing are still changing.
-2. **Canonical character rule:** create one base design per unit archetype. Friendly and enemy counterparts share the exact same proportions, silhouette, equipment, weapon, rig, attachments, pivot and animation clips. The faction change is a palette/skin swap only; never generate separate enemy geometry.
-3. **Squire proof:** upgrade the existing static Squire PNG prototype into one 2D rig with idle, move, attack, hit and death clips. Provide player and enemy palette skins on the same source rig and verify the two variants align exactly.
-4. **Cocos proof:** evaluate Spine 3.8-compatible exports through Cocos Creator 3.8.8's Spine Skeleton component. Verify editor import and WeChat Mini Game preview before committing to bulk production. The current SpriteFrame Squire remains a fallback until the rigged proof passes.
-5. **Style proof pack:** pair the Squire's two palette variants with one border-watch tower, one Squire card illustration and one terrain/bridge sample. Approve camera, material treatment, small-screen readability, pivots and alpha before producing the full art set.
-6. **Production asset pass:** produce the remaining units, structures, terrain, card illustrations, UI and event-driven effects according to ASSET_INVENTORY.md. Reuse rig families only where body proportions and motion requirements match. Spear Trio uses three instances of one character asset.
-7. **Integration and polish:** replace vector placeholders incrementally using stable logical keys. Keep collision, attack ranges, targeting, movement and damage in BattleManager; the renderer owns node placement, rig animation and visual effects. Animation callbacks never decide gameplay outcomes.
-
-Qwen image generation is a concept/reference tool, not a rigging or animation exporter. Preserve source layers and rig projects alongside Cocos runtime exports. A single generated image is not a production skeletal character.
-Changing the product brand must not rename the existing lane-strategy local-storage keys: they contain player tutorial, wallet, province and reward-fallback state from earlier builds. A storage-key migration needs an explicit copy-and-retire path, not a silent prefix change.
-
-## 6. Balancing and analytics
-
-The first tuning values are hypotheses, not balanced production numbers. Track:
-- Lane pick and card usage.
-- Enemy wave survival and tower damage by second.
-- Card deployment timing and energy overflow.
-- Win/loss and time-to-defeat distributions.
-- Last Stand offer rate and completion.
-- Overdrive / Mythic opt-in and completion.
-- Post-match chest opt-in, ad fill and eCPM.
-- D1/D7 retention and acquisition source.
-
-The choke point should create tension but remain winnable without ads by a skilled player. Optimize for return play and user trust, not maximum forced ad views per session.
-
-## 7. Build and checks
-
-Type-check the engine-independent game modules with:
-
-    npm install
-    npm run typecheck:cocos
-
-Then open the Cocos Creator project and build the WeChat Mini Game package through the editor. Verify touch, screen scaling, native ad overlay, app hide/show and data persistence in WeChat DevTools and physical devices. A TypeScript check is not a substitute for a platform build.
-
-
-### Combat anticipation layer
-
-The Cocos renderer derives a short windup cue from each combat unit's remaining attack cooldown. It appears only in the final 22% of the interval, uses team colors, and intensifies near the strike. The pure helper is unit-tested for boundaries and invalid values. This is strictly visual; attack timing and damage resolution remain in BattleManager.
-
-
-### Movement and attack animation state
-
-The renderer infers locomotion from consecutive simulation progress snapshots rather than cooldown heuristics. This keeps gait synchronized with actual movement and avoids walking-in-place while a unit is attacking. Attack follow-through uses a pure cooldown-window helper and vector weapon cues; the visual state is non-authoritative and cannot affect deterministic combat.
-
-The cold-start challenge resolver separately inspects enter and launch option queries, preferring a valid current entry and falling back to the launch query. It does not allow an empty-but-present launch options object to shadow a valid enter challenge.
-
-
-#### Cocos touch hit-test safety
-
-Modal actions are resolved before battlefield deployment. The Last Stand revive/continue buttons, three province-picker choices, pause button, result chest actions, and restart action each use a dedicated finite-coordinate hitbox matched to the rendered button bounds. Taps outside visible province choices do not coerce to the nearest option; the gap between optional chest actions is inert. These hit-test helpers are independent of Cocos and covered by unit tests.
-
-#### Rewarded ad callback isolation
-
-WeChat `RewardedVideoAd` close/error callbacks do not carry a request identifier. The manager therefore associates each callback listener with the current ad-object generation. An ad instance that times out, errors or is manually reset while active is quarantined for the remainder of the configured session; its late callbacks cannot resolve a later placement. Reconfiguration invalidates callbacks from the old generation, and an old request's `finally` block cannot clear a newer request's busy state.
-
-
-#### WeChat rewarded-video singleton setup
-
-`AdManager.configure()` is idempotent when called again with the same WeChat API object and Ad Unit ID. It preserves the existing rewarded-video instance, its one-time `onClose` / `onError` subscriptions, and a quarantined state after native failure. Only a genuinely different API object or placement invalidates that configuration generation.
-
-A manual in-flight reset resolves the active close promise as an error before invalidating the request token, allowing its caller to leave the ad overlay path immediately. The active native ad object is quarantined so its later close event cannot affect a subsequent placement.
-
-The async reward flow revalidates its request ID, ad object and ad generation after `load()` resolves and before calling `show()`. If the app reset the request during loading, the stale continuation returns without displaying native UI.
-
-
-### 5.2 First SpriteFrame resource integration
-
-The first artwork resource lives under `assets/resources/art/characters/squire/squire.png` and is addressed at runtime as `art/characters/squire/squire`. `BattleSceneController` loads it as an `ImageAsset`, creates a `SpriteFrame` and caches a custom-size Sprite Node by combat-unit ID. The dedicated character layer renders over the static arena and under dynamic Graphics overlays. Only the friendly Squire is mapped initially; vector body rendering remains the fallback for any unit with no loaded definition. Cocos generates image import metadata when the asset is opened in the editor. This integration must be visually checked in Creator Preview before further character art is commissioned.
+# Clash Kingdom — Software Design Document
+
+**Status:** Active technical source of truth  
+**Engine:** Cocos Creator 3.8.8  
+**First platform:** Android  
+**Architecture style:** Engine-independent deterministic domain simulation + Cocos presentation adapter
+
+> This document supersedes the historical WeChat PvE wave-defense architecture. The legacy BattleManager, WaveSpawner, ad hooks and WeChat lifecycle code are retained temporarily for reference only. New TapTap gameplay must not depend on them.
+
+## 1. Architecture goals
+
+- One authoritative battle simulation shared by both sides.
+- No Cocos imports in domain simulation modules.
+- Deterministic fixed-step updates and stable iteration order.
+- Commands are validated before any mutation.
+- AI produces the same command shape as human input.
+- Renderer, animation, audio and platform lifecycle remain outside gameplay rules.
+- Test simulation behavior under Node without opening Cocos Creator.
+
+## 2. Current module map
+
+```text
+cocos/assets/scripts/
+  duel/
+    DuelTypes.ts       # match, participant, unit, tower and command contracts
+    DuelBattle.ts      # match creation, deployment, fixed-step simulation and projectiles
+    DuelAI.ts          # deterministic baseline tactical decision
+    DuelAIScheduler.ts # fixed-tick AI cadence and validated command application
+    DuelMatchRuntime.ts # render-frame accumulator, pause and player command boundary
+    DuelScenePresenter.ts # pure simulation-to-screen projection and touch-to-deploy mapping
+    DuelLocalization.ts # English / Simplified Chinese UI and starter-card names
+  DuelBattleSceneController.ts # isolated Cocos TapTap duel scene component (engine API)
+  game/
+    BattleTypes.ts     # shared lane identifiers and legacy battle contracts
+    DeckAndCardData.ts # shared card catalogue and starter deck
+  BattleSceneController.ts # legacy WeChat scene controller; do not use for TapTap
+cocos/tests/
+  duel.test.ts         # duel domain tests
+  duel-runtime.test.ts # fixed-frame runtime, pause, catch-up and reset tests
+  duel-scene-presenter.test.ts # scene projection and touch mapping tests
+  duel-full-match.test.ts # full-duration AI-vs-AI result and deterministic replay
+  duel-localization.test.ts # bilingual strings and card names
+  game.test.ts         # historical battle-system tests
+```
+
+The engine-independent AI scheduler, match runtime and scene presenter are implemented. DuelMatchRuntime owns the render-frame accumulator, bounded catch-up, pause/resume, human deployment boundary and AI scheduler invocation before each fixed simulation tick. DuelScenePresenter converts simulation state into portrait-board coordinates, player-relative seat orientation, structures, units, projectiles, hand display and legal touch deployment targets. Both modules deliberately have no Cocos imports. DuelBattleSceneController is the isolated Cocos presentation component; it creates a vector-first board/HUD, English or Simplified Chinese copy from the device language, a starter-deck home screen, touch, pause, lifecycle, result, replay and main-menu navigation. It has not yet been opened or compiled in the real Creator editor. The first menu displays the fixed eight-card starter deck; editable deck construction and local settings are still pending. Do not attach the old BattleSceneController to the new duel state until its WeChat and wave-defense dependencies have been removed and its UI flow has been redesigned.
+
+## 3. Domain contracts
+
+### 3.1 Seats and symmetry
+
+DuelSide is north | south. It deliberately does not encode player/enemy, friendly/hostile or faction palette. Input ownership is supplied by the scene/controller. AI is simply a decision producer for one seat.
+
+Each participant owns:
+- energy, maximum energy and regeneration rate;
+- draw pile, four-card hand and discard pile.
+
+The battle owns:
+- seed, phase, elapsed time and tick;
+- both participant states;
+- six towers (two lane towers and one keep per side);
+- all live units, projectiles and their next entity IDs;
+- match winner and duration limit.
+
+### 3.2 Card definitions
+
+DeckAndCardData.ts remains the shared source for card IDs, cost, kind, role and combat stats. DuelBattle.ts consumes this catalogue; it does not create a second card schema.
+
+The current starter deck is eight cards and the opening hand is four cards. Shuffle uses a seeded xorshift generator and a stable Fisher–Yates pass. When discard is recycled, its order is deterministically shuffled using the match seed, side and tick.
+
+### 3.3 Deployment command
+
+DeployCardCommand contains:
+- type: deploy-card;
+- side;
+- card ID;
+- lane;
+- optional normalized deployment depth.
+
+Both human and AI must call tryDeployCard(state, command). The preflight checks match phase, catalogue membership, hand membership, energy, legal depth and supported card behavior. A rejected command returns a typed reason and does not mutate state.
+
+A successful unit/building deployment creates units from shared card stats. Squad stats are divided evenly across the configured body count. A spell applies its configured lane damage to the nearest opposing target group. Card cost is deducted and hand cycling occurs only after the effect is accepted.
+
+### 3.4 Fixed-step simulation
+
+stepDuelBattle advances exactly 1/60 second:
+1. increment tick and derive elapsed time from tick (not accumulated floating-point dt);
+2. regenerate both energy pools up to their caps;
+3. capture living entities and unit positions at tick start;
+4. advance existing projectiles and queue impacts only for targets alive at tick start;
+5. collect unit attack and movement intents from the same position snapshot;
+6. collect tower attack intents in stable tower-ID order;
+7. apply direct and projectile-impact damage as a batch, then remove defeated units;
+8. resolve keep destruction or time-limit result.
+
+Ranged/support/building unit attacks and tower attacks create projectiles with a locked target ID. A projectile that reaches a target destroyed before impact is discarded. Projectile travel is deterministic and bounded; it does not depend on render frame rate.
+
+The batched damage phase prevents unit iteration order from deciding whether an already-eligible attacker gets its strike. Attacks are not retroactively cancelled when the attacker also receives lethal damage in the same tick.
+
+stepDuelBattleSeconds is a test/helper that converts duration to whole fixed ticks. DuelMatchRuntime is the engine-independent frame boundary: it accepts finite non-negative frame deltas, caps each admitted frame delta (default 0.25 s), retains no more than 0.25 s of pending simulation time by default, and processes at most five fixed ticks per call. Excess frame time and backlog overflow are reported as dropped. Pause transitions clear the partial accumulator so suspended wall-clock time cannot become simulation catch-up. The runtime invokes the AI scheduler immediately before each fixed tick, and player card intents pass through tryDeployCard. Rendering must not write simulation state except through validated commands.
+
+## 4. Current combat behavior and known limitations
+
+Current prototype behavior:
+- units target the nearest opposing unit in the same lane when within attack range;
+- ranged/support/building attacks and tower attacks travel as deterministic projectiles and apply damage on impact;
+- direct attacks and projectile impacts are accumulated and applied as a batch, so a unit killed in a tick still completes an attack it qualified for at the start of that tick;
+- otherwise they attack the surviving lane tower, then the keep;
+- buildings do not move;
+- towers attack the nearest eligible enemy unit in range;
+- the keep can defend a lane only after that lane tower is destroyed;
+- keep destruction ends the match; timeout compares normalized remaining HP across all three structures per side.
+
+Not yet implemented:
+- splash attacks for units;
+- healing and support targeting;
+- status effects and duration ticking;
+- collision/formation spacing and pathfinding;
+- bridge crossing constraints and lane-switch behavior;
+- building lifetime/decay and placement collision;
+- richer targeting priorities, retarget cooldowns and attack telegraphs;
+- scene-level AI integration, configurable difficulty profiles and match-level policy.
+
+These are explicit follow-up engineering tasks. Do not represent the current prototype as a complete Clash Royale-like combat system.
+
+Projectiles lock a target entity ID at launch. If the target is destroyed before impact, the projectile is discarded. Projectile travel time is derived from normalized distance and clamped to a bounded interval. The renderer can interpolate the projectile from its recorded start/end positions while the simulation remains authoritative.
+
+## 5. AI design
+
+chooseDuelAICommand(state, side, options) reads only the supplied public state and returns either a deploy command or wait. Current baseline scoring:
+- estimates lane threat from enemy damage rate, remaining durability and distance to own structures;
+- estimates friendly lane pressure;
+- scores available cards against defensive or pressure situations;
+- applies an energy reserve preference;
+- resolves ties by stable card ID and lane ordering.
+
+It does not mutate the battle. DuelAIScheduler.ts owns deterministic decision timing and applies returned commands through tryDeployCard. It is called once immediately before each simulation tick; it does not depend on render-frame timing. This separation allows the AI to be tested independently and prevents AI-only combat rules.
+
+Future AI work should add explicit tactical roles (defend, counter-push, pressure, spell value, cycle), action cadence, threat horizons, resource planning and difficulty profiles. Difficulty may adjust reaction interval and decision quality, but not hidden energy or card stats.
+
+## 6. Cocos integration plan
+
+Create a new scene adapter rather than continuing to grow the legacy controller. It should:
+- create the duel with a persisted or generated match seed;
+- map local human input to one side and AI to the other;
+- own a DuelMatchRuntime and call advanceFrame(deltaTime) from update();
+- render from runtime.battle through createDuelSceneSnapshot; use interpolation only for presentation;
+- submit player card intents through deployPlayerCard(cardId, lane, depth?);
+- map touch coordinates through resolveDuelDeploymentTarget before submitting commands;
+- pause through setPaused(true/false), never by merely hiding the scene;
+- recreate a battle with createDuelBattle and pass it to runtime.reset(newBattle);
+- rely on the runtime to schedule AI decisions at explicit simulation-time intervals;
+- display the local player's energy, four-card hand and legal deployment zone; never reveal the opponent's hand;
+- display both sides' structures, units, projectiles, a match timer and a clear result;
+- provide a Home → Match → Result → Replay / Main Menu loop;
+- resolve UI language to Simplified Chinese or English and localize card names;
+- keep audio, editable deck settings and local persistence outside the authoritative simulation.
+
+DuelScenePresenter owns renderer-facing geometry and input conversion. It is covered by pure Node tests and must remain free of Cocos imports. DuelLocalization owns English/Simplified Chinese display copy and starter-card names, also without Cocos imports. DuelBattleSceneController owns the Cocos nodes/Graphics/Labels and calls the presenter/runtime. The TapTap controller must not import WeChat globals, ad SDKs, wave schedulers, province leaderboard code or the legacy BattleManager.
+
+## 7. Painted 2.5D character and asset pipeline
+
+**TapTap art direction is locked to painted 2.5D (Direction A).** Retain a fixed elevated top/front portrait battlefield rendered with 2D sprites and 2D skeletal animation. Do not pivot this production pass to full 3D models or a free camera.
+
+The quality target is a hand-painted frontier-fantasy world with weathered limestone, aged timber, moss, grass and shallow blue-green water; expressive readable characters; broad material masses; selective brush texture; soft faceting; controlled highlights; and bespoke parchment / deep blue-green / weathered-bronze UI. All art must share camera, lighting, scale, material and perspective rules. Flat procedural vector silhouettes remain fallback only, not final character art.
+
+The complete TapTap proof pack, generation brief and acceptance criteria are specified in `cocos/TAPTAP_2D_ART_PIPELINE.md`. The first proof is one canonical Squire, a same-source material-mask opponent skin, one shared 2D rig, one tower, one bridge/terrain slice and one card vignette. Do not bulk-generate the roster before the proof passes review.
+
+Art pipeline responsibilities:
+- DGX Spark: Qwen-Image-2512-Lightning concept exploration and source generation.
+- Staging: keep generated source/layers/masks/rig files in `art-source/taptap/`, outside Creator runtime resources, until reviewed.
+- Mac: source cleanup, Cocos Creator 3.8.8 import, scene integration, Preview and Android/device validation.
+- Runtime: accepted TapTap exports only under `cocos/assets/resources/taptap/art/`.
+
+Character production requirements:
+- One canonical model and shared 2D skeleton per archetype; both factions retain identical proportions, silhouette, equipment, attachments, pivots and animation clips.
+- Derive opponent color only through a material mask for faction cloth, painted armor and trim. Keep skin, leather, weapon, wood and neutral metal unchanged.
+- Required humanoid states: idle, move, attack, hit and death. Animation is presentation-only; simulation remains authoritative for position, cooldown, hit, damage and death.
+- Buildings use painted static sprites / lightweight component animation. Terrain uses reusable painted pieces, never a baked battle screenshot.
+- Maintain stable art keys, dimensions, ground pivots, palette paths and fallback behavior.
+
+A failed or missing art import must never block the duel simulation. Keep the current vector fallback until each accepted art asset has passed Creator Preview at actual phone scale. Do not overwrite or promote quarantined/rejected prototype PNGs.
+
+## 8. Validation
+
+Repository checks:
+```bash
+npm run check
+npm run test:cocos
+```
+
+These commands validate only the engine-independent TypeScript and automated Node tests. They do not validate the Cocos scene, imported assets, Android export, physical device performance or TapTap submission.
+
+Required validation sequence:
+1. automated domain tests;
+2. TypeScript check against repository config;
+3. open project in Cocos Creator 3.8.8 and resolve import/scene errors;
+4. Preview at supported device aspect ratios;
+5. build Android package;
+6. install and test on physical Android hardware;
+7. record device, OS, build hash, test scenarios and results.
+
+## 9. Technical debt and next steps
+
+1. **Done:** The user ran `npm run check` and `npm test` at `ad53e19`; TypeScript reported no errors and all 47 tests passed.
+2. **Done (basic integration):** The user opened the TapTap scene in Cocos Creator 3.8.8; editor compilation and Preview Home screen succeeded, and Start Battle, card selection, unit deployment and Pause/Resume worked without Console errors.
+3. **Partially verified:** Full match completion, result overlay, Play Again / Main Menu cycles, multiple device aspect ratios and production-art import are not yet confirmed.
+4. **Next P0:** Produce and approve the painted 2.5D Squire/tower/bridge proof pack; verify the shared sprite/2D-rig, palette-only faction and pivot pipeline in Creator 3.8.8.
+5. Add editable eight-card deck construction, card ownership/unlock rules, local deck persistence and settings.
+6. Add replayable player/AI command logs and complete-match gameplay balance tests.
+7. Correct combat details before release: healing, status effects, squad spacing, buildings, pathfinding and actual bridge constraints.
+8. Complete the remaining roster art, custom card/UI assets and simulation-driven VFX after P0 approval.
+9. Profile and verify Android builds on physical devices.

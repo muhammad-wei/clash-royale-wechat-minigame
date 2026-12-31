@@ -61,3 +61,16 @@ The Python tool requires Pillow. No model download or network connection is need
 - Enemy Squire resolves to `art/characters/squire/skins/squire-enemy`.
 - Both use the same logical key, runtime size, character pose function and vector overlays.
 - Until the generated enemy image is imported by Cocos, or if loading fails, that unit uses the existing vector fallback.
+
+
+## TapTap canonical Squire concept generation
+
+Use `generate_taptap_squire.py` on DGX Spark with the existing `~/Projects/spotdiff/.venv/bin/python` environment. The canonical prompt is `tools/art/prompts/taptap_squire_canonical_v001.txt`. The script uses the locally cached `Qwen/Qwen-Image-2512` model and the Lightning LoRA at `~/Models/Qwen-Image-2512/Qwen-Image-2512-Lightning-4steps-V1.0-bf16.safetensors`. It verifies SHA256 `de0d236e54ecf2c43b32447d13478c6eae0d361b1fed48c69675b084fa240d87`, required model shards, CUDA/BF16 and Python imports. It is offline and does not install or upgrade packages.
+
+```bash
+PY="$HOME/Projects/spotdiff/.venv/bin/python"
+"$PY" tools/art/generate_taptap_squire.py --check-only
+"$PY" tools/art/generate_taptap_squire.py
+```
+
+Defaults: 1056x1584, seed 20261225, official Lightning scheduler, 4 inference steps and true CFG 1.0. Output PNG and metadata go to `art-source/taptap/characters/squire/concept/`. The script refuses overwrite by default. Use a new seed/output filename for each iteration. Generated files are concept candidates only, not transparent layered runtime sprites, masks or a rig. Keep generated PNGs local until visual approval; model weights and caches never belong in Git. Do not write into the legacy Cocos Squire resource folder.
