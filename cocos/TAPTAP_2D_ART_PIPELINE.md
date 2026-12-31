@@ -145,3 +145,20 @@ The proof pack is not approved until:
 - All changes are original and do not reproduce protected character designs, brand marks, sounds, UI layouts or distinctive trade dress.
 
 Until then, the art pack remains **Prototype / Awaiting Review**, and TapTap remains a playable technical prototype rather than a visually release-ready game.
+
+
+## Repository-owned Squire generation workflow
+
+The reproducible DGX Spark generator is `tools/art/generate_taptap_squire.py`; its canonical prompt is `tools/art/prompts/taptap_squire_canonical_v001.txt`. The base model and Lightning LoRA remain external local dependencies and are never committed.
+
+Use the existing environment and run from the repository root:
+
+```bash
+PY="$HOME/Projects/spotdiff/.venv/bin/python"
+"$PY" tools/art/generate_taptap_squire.py --check-only
+"$PY" tools/art/generate_taptap_squire.py
+```
+
+The generator runs offline, checks the local model snapshot, all expected transformer/text-encoder shards, the exact LoRA SHA256, CUDA/BF16 support and output collisions before generation. Defaults are 1056x1584, seed 20261225, the official LightX2V Lightning scheduler, 4 steps and true CFG 1.0. It writes one PNG plus metadata into `art-source/taptap/characters/squire/concept/`, never into Cocos runtime resources. Existing outputs are not overwritten unless `--force` is explicitly passed; prefer a new output path and seed for each iteration.
+
+Generated concepts stay local for review by default. Do not commit model files or large unreviewed PNGs. After approval, choose Git LFS or an external asset store for editable source. Never overwrite or promote the legacy/quarantined Squire prototype.
